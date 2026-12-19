@@ -63,12 +63,14 @@ worker/
   - 说明：设计稿里「隐私 公开」配了一个关闭状态的开关，这里按语义修正为「公开 = 开」。
 - **外链**：`src/data/content.ts` 中 `accounts[].links` 目前只有文字（GitHub / Email / RSS），没有真实地址时不会生成可点击链接。填上 `href` 即自动变为外链。
 
-## 上线：Cloudflare Pages（前端）+ Workers（后端）
+## 上线：GitHub Pages（前端）+ Workers（后端）
 
-线上结构：
+线上结构与旧站 `sym12356.cc.cd` 相同：GitHub Pages 托管前端，DNSHE 直接 CNAME 解析，Cloudflare 只负责 Worker 后端，不需要把域名 NS 迁到 Cloudflare。
 
-- 前端静态站：Cloudflare Pages 连接 GitHub 仓库自动构建，自定义域 `https://jl0.cc.cd`
-- 后端 API：Cloudflare Worker，默认地址 `https://zerobyte-site-api.sym12356.workers.dev`
+- 前端：GitHub Pages 从 `main` 分支通过 `.github/workflows/deploy-pages.yml` 自动构建并部署 `dist/`
+- 自定义域：`public/CNAME` 写入 `jl0.cc.cd`（构建时复制到 `dist/CNAME`）
+- DNS：在 **DNSHE 控制台 → 该域名 → DNS 解析** 添加 `CNAME @ → hf-origin.github.io`
+- 后端：Cloudflare Worker，地址 `https://zerobyte-site-api.sym12356.workers.dev`
 
 ### 1. 部署 Worker
 
@@ -95,36 +97,36 @@ curl https://zerobyte-site-api.sym12356.workers.dev/api/site      # {"content":{
 | GET | `/api/health` | `{ ok: true }` |
 | GET | `/api/me` | `{ account: Account \| null }`（当前未接入认证，返回 `{ account: null }`） |
 
-### 2. 部署前端（Cloudflare Pages）
+### 2. 开启 GitHub Pages 并绑定域名
 
-1. Cloudflare 控制台 → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**
-2. 选择仓库 `hf-origin/zerobyte-site`，Production branch 填 `main`
-3. 构建配置：
-   - Build command：`npm run build`
-   - Build output directory：`dist`
-   - Environment variables：`NODE_VERSION=22`、`VITE_SITE_API_BASE=https://zerobyte-site-api.sym12356.workers.dev`
-4. 首次部署完成后，在 Pages 项目 → **Custom domains** 添加 `jl0.cc.cd`（以及可选的 `www.jl0.cc.cd`）
-5. 若 Cloudflare 没有自动创建 DNS 记录，按下面的“DNS 记录”手动添加
+1. GitHub 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**
+2. **Custom domain** 填 `jl0.cc.cd` → **Save**
+3. 推送 `main`（或在 Actions 页手动运行 `Deploy to GitHub Pages`），等 build 和 deploy 两个 job 成功
+4. 等 GitHub Pages 的 HTTPS 证书签发完成（`TLS certificate is being provisioned` 走完），再勾选 **Enforce HTTPS**
 
-前端只有配置了 `VITE_SITE_API_BASE` 才会请求 Worker；未配置时使用内置静态数据，离线 / `file://` 打开不依赖网络。
+### 3. DNSHE 解析（旧站同一做法）
 
-### 3. DNS 记录（Cloudflare DNS 页 Add record）
+打开 https://my.dnshe.com → 该域名 → **DNS 解析**：
 
-Cloudflare Pages 绑定自定义域后通常会自动创建记录；需要手动添加时：
+| 类型 | 主机记录 | 记录值 | TTL |
+| --- | --- | --- | --- |
+| CNAME | `@` | `hf-origin.github.io` | 600 或 Auto |
 
-| Type | Name | Target / Content | Proxy status | TTL |
-| --- | --- | --- | --- | --- |
-| CNAME | `@` | `<项目名>.pages.dev` | Proxied（橙云） | Auto |
-| CNAME | `www` | `<项目名>.pages.dev` | Proxied（橙云） | Auto |
+- 不要用 Cloudflare DNS 页的 Add record 加根域名记录；`jl0.cc.cd` 目前不在 wrangler 登录的 Cloudflare 账号下
+- 验证：`dig +short jl0.cc.cd`，应返回 `185.199.108~111.153`
+- 证书签发期间不要改 DNS，否则会重新排队签发
 
-如果以后想用 `api.jl0.cc.cd` 作为 API 域名：需要把 Worker 部署到拥有 `jl0.cc.cd` zone 的那个 Cloudflare 账号
-（在 `wrangler.toml` 的 `routes` 里加 `{ pattern = "api.jl0.cc.cd", custom_domain = true, zone_name = "jl0.cc.cd" }`，
-或在该账号的 Workers & Pages → `zerobyte-site-api` → Settings → Domains & Routes 里添加 Custom Domain）。
-当前账号与 zone 不匹配，所以暂时使用 workers.dev 地址。
+前端构建时 workflow 里的 `VITE_SITE_API_BASE` 指向 Worker；如果 Worker 暂时不可达，前端会回退到打包进 HTML 的静态内容（`FallbackSiteApi`），页面不会空白。
 
-如果使用 GitHub Pages 而不是 Cloudflare Pages，则改为 4 条 A 记录指向
-`185.199.108.153` / `185.199.109.153` / `185.199.110.153` / `185.199.111.153`，
-`www` CNAME 指向 `hf-origin.github.io`，并需要额外的 GitHub Actions 构建流程（当前仓库没有添加）。
+### 4. 验证
+
+- 打开 `https://jl0.cc.cd/` 和 `https://jl0.cc.cd/#/u/zerobyte`
+- 浏览器 Network 里应看到 `https://zerobyte-site-api.sym12356.workers.dev/api/site` 返回 200
+- `curl -s https://zerobyte-site-api.sym12356.workers.dev/api/health` 返回 `{"ok":true}`
+
+### 可选：以后想用 `api.jl0.cc.cd` 或 Cloudflare 橙云代理
+
+那一步才需要把 DNSHE 的 **DNS 服务器** 改成 Cloudflare 分配的两个 NS（旧文档 `cc站-建站技术文档.md` 第 6.1 节），并且 Worker 必须部署到拥有 `jl0.cc.cd` zone 的 Cloudflare 账号——目前 wrangler 登录账号 `75a0…` 不拥有这个 zone，所以先不做这一步。
 
 ### 本地 Worker 开发
 
@@ -133,7 +135,7 @@ npm run worker:dev      # 本地启动 Worker（wrangler dev）
 npm run worker:check    # 干跑打包检查
 ```
 
-让前端切到 Worker 的三种方式：Pages 构建环境变量 `VITE_SITE_API_BASE`（推荐）、部署 HTML 里加
+让前端切到 Worker 的三种方式：workflow 里的 `VITE_SITE_API_BASE`（推荐）、部署 HTML 里加
 `<meta name="site-api-base" content="https://zerobyte-site-api.sym12356.workers.dev" />`、或设置
 `window.__SITE_API_BASE__ = 'https://zerobyte-site-api.sym12356.workers.dev'`。
 

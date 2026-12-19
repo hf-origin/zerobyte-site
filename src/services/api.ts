@@ -30,6 +30,40 @@ export class StaticSessionApi implements SessionApi {
   }
 }
 
+/** 远端 API 不可达时回退到打包进前端的静态内容，避免页面空白。 */
+export class FallbackSiteApi implements SiteApi {
+  constructor(
+    private readonly remote: SiteApi,
+    private readonly local: SiteApi,
+  ) {}
+
+  async getSiteContent(): Promise<SiteContent> {
+    try {
+      return await this.remote.getSiteContent();
+    } catch (error) {
+      console.warn('Site API unavailable; falling back to bundled content.', error);
+      return this.local.getSiteContent();
+    }
+  }
+}
+
+/** 远端会话接口不可达时按未登录处理。 */
+export class FallbackSessionApi implements SessionApi {
+  constructor(
+    private readonly remote: SessionApi,
+    private readonly local: SessionApi,
+  ) {}
+
+  async getCurrentAccount(): Promise<Account | null> {
+    try {
+      return await this.remote.getCurrentAccount();
+    } catch (error) {
+      console.warn('Session API unavailable; falling back to anonymous.', error);
+      return this.local.getCurrentAccount();
+    }
+  }
+}
+
 export class HttpSiteApi implements SiteApi {
   private readonly baseUrl: string;
 
@@ -88,10 +122,14 @@ function readConfiguredApiBase(): string | null {
 
 export function createSiteApi(): SiteApi {
   const baseUrl = readConfiguredApiBase();
-  return baseUrl ? new HttpSiteApi(baseUrl) : new StaticSiteApi();
+  return baseUrl
+    ? new FallbackSiteApi(new HttpSiteApi(baseUrl), new StaticSiteApi())
+    : new StaticSiteApi();
 }
 
 export function createSessionApi(): SessionApi {
   const baseUrl = readConfiguredApiBase();
-  return baseUrl ? new HttpSessionApi(baseUrl) : new StaticSessionApi();
+  return baseUrl
+    ? new FallbackSessionApi(new HttpSessionApi(baseUrl), new StaticSessionApi())
+    : new StaticSessionApi();
 }
