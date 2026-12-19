@@ -1,0 +1,104 @@
+export type NavKey = 'home' | 'works' | 'discussions' | 'profile' | 'settings';
+
+export type Route =
+  | { name: 'home' }
+  | { name: 'works' }
+  | { name: 'work'; id: string }
+  | { name: 'discussions' }
+  | { name: 'discussion'; id: string }
+  | { name: 'profile' }
+  | { name: 'account'; handle: string }
+  | { name: 'settings' }
+  | { name: 'notFound' };
+
+/**
+ * 解析 location.hash。路径形如 `#/works/atlas`、`#/discussions/rsc`、`#/u/:handle`。
+ * 使用哈希路由是为了让纯静态单文件在 `file://` 下也能正常前进 / 后退。
+ */
+export function parseRoute(hash: string): Route {
+  const raw = hash.replace(/^#/, '');
+  const segments = raw
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => {
+      try {
+        return decodeURIComponent(segment);
+      } catch {
+        return segment;
+      }
+    });
+
+  if (segments.length === 0) return { name: 'home' };
+
+  const [head, id, ...rest] = segments;
+  if (rest.length > 0) return { name: 'notFound' };
+
+  switch (head) {
+    case 'home':
+      return id ? { name: 'notFound' } : { name: 'home' };
+    case 'works':
+      return id ? { name: 'work', id } : { name: 'works' };
+    case 'discussions':
+      return id ? { name: 'discussion', id } : { name: 'discussions' };
+    case 'profile':
+      return id ? { name: 'notFound' } : { name: 'profile' };
+    case 'u':
+      return id ? { name: 'account', handle: id } : { name: 'notFound' };
+    case 'settings':
+      return id ? { name: 'notFound' } : { name: 'settings' };
+    default:
+      return { name: 'notFound' };
+  }
+}
+
+/** 判断是否发生了路由变化（详情页之间切换也算变化）。 */
+export function routeKey(route: Route): string {
+  switch (route.name) {
+    case 'work':
+      return `work/${route.id}`;
+    case 'discussion':
+      return `discussion/${route.id}`;
+    case 'account':
+      return `account/${route.handle}`;
+    default:
+      return route.name;
+  }
+}
+
+export function navKeyOf(route: Route): NavKey | null {
+  switch (route.name) {
+    case 'home':
+      return 'home';
+    case 'works':
+    case 'work':
+      return 'works';
+    case 'discussions':
+    case 'discussion':
+      return 'discussions';
+    case 'profile':
+    case 'account':
+      return 'profile';
+    case 'settings':
+      return 'settings';
+    default:
+      return null;
+  }
+}
+
+const FOOTER_LABELS: Record<NavKey, string> = {
+  home: 'HOME',
+  works: 'WORKS',
+  discussions: 'DISCUSSION',
+  profile: 'PROFILE',
+  settings: 'SETTINGS',
+};
+
+export function footerOf(route: Route): string {
+  const nav = navKeyOf(route);
+  return nav ? `${FOOTER_LABELS[nav]} / 2026` : '';
+}
+
+/** 账号公开主页的哈希地址。 */
+export function accountHref(handle: string): string {
+  return `#/u/${encodeURIComponent(handle)}`;
+}

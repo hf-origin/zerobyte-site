@@ -1,0 +1,7 @@
+node_modules/
+dist/
+reference/
+worker/.dry-run/
+worker/.wrangler/
+.DS_Store
+*.log

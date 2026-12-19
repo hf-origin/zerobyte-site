@@ -1,0 +1,51 @@
+import type { Route } from '../app/router';
+import { escapeHtml } from '../lib/html';
+import type { ViewContext, ViewResult } from './context';
+import { renderDiscussions, renderDiscussionDetail } from './discussions';
+import { renderHome } from './home';
+import { renderAccountProfile, renderMyProfile } from './profile';
+import { renderSettings } from './settings';
+import { renderWorks, renderWorkDetail } from './works';
+
+export type { ViewContext, ViewResult } from './context';
+
+export function renderNotFound({ t }: ViewContext): ViewResult {
+  return {
+    title: t('notFound.title'),
+    html: `<div class="not-found">
+      <h1 class="page-title">${escapeHtml(t('notFound.title'))}</h1>
+      <p class="not-found-hint">${escapeHtml(t('notFound.hint'))}</p>
+      <a class="primary-link" href="#/home">${escapeHtml(t('notFound.home'))}</a>
+    </div>`,
+  };
+}
+
+/** 路由 → 视图的唯一映射点；以后加页面只需在这里加一个 case。 */
+export function resolveView(route: Route, ctx: ViewContext): ViewResult {
+  switch (route.name) {
+    case 'home':
+      return renderHome(ctx);
+    case 'works':
+      return renderWorks(ctx);
+    case 'work': {
+      const work = ctx.content.works.find((item) => item.id === route.id);
+      return work ? renderWorkDetail(work, ctx) : renderNotFound(ctx);
+    }
+    case 'discussions':
+      return renderDiscussions(ctx);
+    case 'discussion': {
+      const discussion = ctx.content.discussions.find((item) => item.id === route.id);
+      return discussion ? renderDiscussionDetail(discussion, ctx) : renderNotFound(ctx);
+    }
+    case 'profile':
+      return renderMyProfile(ctx);
+    case 'account': {
+      const account = ctx.content.accounts.find((item) => item.handle === route.handle);
+      return account ? renderAccountProfile(account, ctx) : renderNotFound(ctx);
+    }
+    case 'settings':
+      return renderSettings(ctx);
+    case 'notFound':
+      return renderNotFound(ctx);
+  }
+}

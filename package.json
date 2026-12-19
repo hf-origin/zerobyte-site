@@ -1,0 +1,22 @@
+{
+  "name": "zerobyte-personal-site",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "ZeroByte_0X00 个人站：TypeScript 前端 + 预留 Cloudflare Worker API",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "worker:dev": "wrangler dev -c worker/wrangler.toml",
+    "worker:check": "wrangler deploy --dry-run -c worker/wrangler.toml --outdir worker/.dry-run",
+    "worker:deploy": "wrangler deploy -c worker/wrangler.toml"
+  },
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-singlefile": "^2.3.4",
+    "wrangler": "^4.176.0"
+  }
+}
