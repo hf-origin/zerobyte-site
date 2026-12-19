@@ -72,21 +72,27 @@ worker/
 - DNS：DNSHE 只负责把 `jl0.cc.cd` 的 **DNS 服务器（NS）** 改成 Cloudflare 分配的两个 NS；根域名记录在 Cloudflare 管理
 - 后端：Cloudflare Worker 自定义域 `https://api.jl0.cc.cd`（`wrangler.toml` 的 `routes` 自动创建记录与证书）
 
-### 1. 在 DNSHE 把域名转接到 Cloudflare（必须）
+顺序与旧站 `sym12356.cc.cd` 已实测的流程一致，请按 A → F 执行。
 
-1. Cloudflare 控制台切到能看到 `jl0.cc.cd` 的那个账号，进入该域名 **Overview**，复制 Cloudflare 给你的两个 nameserver（形如 `xxx.ns.cloudflare.com`）
-2. 打开 https://my.dnshe.com → `jl0.cc.cd` → **DNS 服务器**，改成这两个 NS
-3. 等 Cloudflare Overview 显示域名 **Active**（几分钟到 24 小时）
+### 1. 先开启 GitHub Pages
 
-验证：`dig +short NS jl0.cc.cd`，应输出 `*.ns.cloudflare.com`。
+1. GitHub 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions** 并保存
+2. 在 Actions 页运行（或推送触发）`Deploy to GitHub Pages`，等 build 和 deploy 都成功
+3. 成功标准：`https://hf-origin.github.io/zerobyte-site/` 返回 200
 
-### 2. 开启 GitHub Pages 并绑定域名
+> 不先开启 Pages，workflow 会在 Configure Pages 一步失败。此步先不要填 Custom domain。
 
-1. GitHub 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**
-2. **Custom domain** 填 `jl0.cc.cd` → **Save**
-3. 在 Actions 页运行（或推送触发）`Deploy to GitHub Pages`，等 build 和 deploy 都成功
+### 2. 在 DNSHE 把域名的 NS 转给 Cloudflare
 
-### 3. Cloudflare DNS 记录（Add record）
+1. 打开 https://my.dnshe.com → 找到 `jl0.cc.cd`（不是 `sym12356.cc.cd`）→ **DNS 服务器 / Name Servers**
+2. 删掉默认 NS，改成 Cloudflare 给的两条：
+   - `daniella.ns.cloudflare.com`
+   - `jeremy.ns.cloudflare.com`
+3. 保存，等 Cloudflare Overview 显示 **Active**（可点 Check nameservers）
+
+验证：`dig +short NS jl0.cc.cd` 应返回这两条。DNSHE 里不需要写 CNAME，CNAME 在 Cloudflare 里加。改 NS 只影响 `jl0.cc.cd`，不影响 `sym12356.cc.cd`。
+
+### 3. Cloudflare DNS 记录（Add record，先灰云）
 
 域名 Active 后，在 Cloudflare → `jl0.cc.cd` → **DNS → Records** 添加：
 
@@ -94,29 +100,28 @@ worker/
 | --- | --- | --- | --- | --- |
 | CNAME | `@` | `hf-origin.github.io` | **先 DNS only（灰云）** | Auto |
 
-顺序很重要（旧文档 `cc站-建站技术文档.md` 6.1）：
+先保持 **DNS only（灰云）**，不要马上开橙云。
 
-1. 先保持灰云，等 GitHub Pages 证书 `1 of 3 → 3 of 3` 完成并勾选 **Enforce HTTPS**
-2. 再把这条记录改成 **Proxied（橙云）**
-3. Cloudflare **SSL/TLS → Overview** 选 **Full**（证书就绪后 Full (strict) 也可以）
-4. **Caching → Configuration → Purge Everything**
+### 4. GitHub 绑定自定义域并等证书
 
-证书没签完就开橙云会 502 / 卡在 1 of 3；之后也不要反复改 NS 或重存 GitHub 自定义域。
+仓库 **Settings → Pages → Custom domain** 填 `jl0.cc.cd` → **Save**。等 DNS 检查通过、GitHub Pages 证书 `1 of 3 → 3 of 3` 完成，然后勾选 **Enforce HTTPS**。期间不要动 DNS，也不要开橙云。
 
-### 4. 部署 Worker（必须与 zone 在同一个 Cloudflare 账号）
+### 5. 切橙云
+
+1. 把 CNAME 记录的 Proxy status 改成 **Proxied（橙云）**
+2. Cloudflare **SSL/TLS → Overview** 选 **Full (strict)**（不要用 Flexible；签发期间别开 Always Use HTTPS）
+3. **Caching → Configuration → Purge Everything**
+
+旧站已验证橙云 + GitHub Pages 可以长期使用（GitHub 证书也能在橙云下续签）；之后不要反复改 NS 或重存 GitHub 自定义域。
+
+### 6. 部署 Worker（zone 变 Active 后，与 zone 同账号）
 
 ```bash
 npx wrangler whoami
 npm run worker:deploy
 ```
 
-如果 `whoami` 显示的账号不是拥有 `jl0.cc.cd` 的账号，需要切到那个账号再部署：
-
-```bash
-CLOUDFLARE_ACCOUNT_ID=<拥有zone的账号ID> npm run worker:deploy
-```
-
-部署成功后 `https://api.jl0.cc.cd` 的 DNS 记录与证书由 Cloudflare 自动创建。验证：
+`jl0.cc.cd` 与 Worker 现在同在账号 `75a0fcce3efc274deefd8ff3ae577518`；zone 变 Active 后直接部署即可，`routes` 里已有的 `api.jl0.cc.cd` 自定义域会自动创建 DNS 记录和证书，不需要手动加 `api` 的 CNAME。验证：
 
 ```bash
 curl -s https://api.jl0.cc.cd/api/health   # {"ok":true}
@@ -133,7 +138,7 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 
 前端 workflow 的 `VITE_SITE_API_BASE` 已指向 `https://api.jl0.cc.cd`；即使 Worker 暂时没通，前端也会回退到内置静态数据（`FallbackSiteApi`），页面不会空白。
 
-### 5. 验证
+### 7. 验证
 
 - 打开 `https://jl0.cc.cd/` 和 `https://jl0.cc.cd/#/u/zerobyte`
 - `curl -sI https://jl0.cc.cd/ | grep -i "server: cloudflare"` 应看到 `server: cloudflare`
