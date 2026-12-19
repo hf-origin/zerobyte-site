@@ -36,6 +36,19 @@ jobs:
         env:
           VITE_SITE_API_BASE: https://api.jl0.cc.cd
 
+      - name: Ensure Pages source is GitHub Actions
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          curl -sS -X PUT \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -d '{"build_type":"workflow"}' \
+            "https://api.github.com/repos/${{ github.repository }}/pages" | head -c 400
+          echo
+
       - name: Configure Pages
         uses: actions/configure-pages@v5
         with:
