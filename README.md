@@ -68,7 +68,7 @@ worker/
 线上结构：
 
 - 前端静态站：Cloudflare Pages 连接 GitHub 仓库自动构建，自定义域 `https://jl0.cc.cd`
-- 后端 API：Cloudflare Worker，自定义域 `https://api.jl0.cc.cd`（由 `worker/wrangler.toml` 的 `routes` 自动创建 DNS 与证书）
+- 后端 API：Cloudflare Worker，默认地址 `https://zerobyte-site-api.sym12356.workers.dev`
 
 ### 1. 部署 Worker
 
@@ -79,12 +79,12 @@ npx wrangler login
 npm run worker:deploy
 ```
 
-部署后会得到 `https://zerobyte-site-api.<子域>.workers.dev` 以及自定义域 `https://api.jl0.cc.cd`。
+部署后会得到 `https://zerobyte-site-api.<子域>.workers.dev`。
 用一个简单的请求验证：
 
 ```bash
-curl https://api.jl0.cc.cd/api/health    # {"ok":true}
-curl https://api.jl0.cc.cd/api/site      # {"content":{...}}
+curl https://zerobyte-site-api.sym12356.workers.dev/api/health    # {"ok":true}
+curl https://zerobyte-site-api.sym12356.workers.dev/api/site      # {"content":{...}}
 ```
 
 接口：
@@ -102,7 +102,7 @@ curl https://api.jl0.cc.cd/api/site      # {"content":{...}}
 3. 构建配置：
    - Build command：`npm run build`
    - Build output directory：`dist`
-   - Environment variables：`NODE_VERSION=22`、`VITE_SITE_API_BASE=https://api.jl0.cc.cd`
+   - Environment variables：`NODE_VERSION=22`、`VITE_SITE_API_BASE=https://zerobyte-site-api.sym12356.workers.dev`
 4. 首次部署完成后，在 Pages 项目 → **Custom domains** 添加 `jl0.cc.cd`（以及可选的 `www.jl0.cc.cd`）
 5. 若 Cloudflare 没有自动创建 DNS 记录，按下面的“DNS 记录”手动添加
 
@@ -117,7 +117,10 @@ Cloudflare Pages 绑定自定义域后通常会自动创建记录；需要手动
 | CNAME | `@` | `<项目名>.pages.dev` | Proxied（橙云） | Auto |
 | CNAME | `www` | `<项目名>.pages.dev` | Proxied（橙云） | Auto |
 
-`api.jl0.cc.cd` 不需要手动加：Worker 的 `custom_domain` 路由在部署时自动创建记录。
+如果以后想用 `api.jl0.cc.cd` 作为 API 域名：需要把 Worker 部署到拥有 `jl0.cc.cd` zone 的那个 Cloudflare 账号
+（在 `wrangler.toml` 的 `routes` 里加 `{ pattern = "api.jl0.cc.cd", custom_domain = true, zone_name = "jl0.cc.cd" }`，
+或在该账号的 Workers & Pages → `zerobyte-site-api` → Settings → Domains & Routes 里添加 Custom Domain）。
+当前账号与 zone 不匹配，所以暂时使用 workers.dev 地址。
 
 如果使用 GitHub Pages 而不是 Cloudflare Pages，则改为 4 条 A 记录指向
 `185.199.108.153` / `185.199.109.153` / `185.199.110.153` / `185.199.111.153`，
@@ -131,8 +134,8 @@ npm run worker:check    # 干跑打包检查
 ```
 
 让前端切到 Worker 的三种方式：Pages 构建环境变量 `VITE_SITE_API_BASE`（推荐）、部署 HTML 里加
-`<meta name="site-api-base" content="https://api.jl0.cc.cd" />`、或设置
-`window.__SITE_API_BASE__ = 'https://api.jl0.cc.cd'`。
+`<meta name="site-api-base" content="https://zerobyte-site-api.sym12356.workers.dev" />`、或设置
+`window.__SITE_API_BASE__ = 'https://zerobyte-site-api.sym12356.workers.dev'`。
 
 `wrangler.toml` 里的 `ALLOWED_ORIGIN` 控制 CORS 来源，部署时改成自己的正式域名（或保持 `*`）。
 
