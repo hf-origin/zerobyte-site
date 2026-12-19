@@ -5,8 +5,10 @@ compatibility_date = "2026-12-19"
 # 部署后 Worker 通过自定义域 https://api.jl0.cc.cd 提供服务；
 # Cloudflare 会自动创建所需的 DNS 记录与证书，无需在 DNS 页手动添加 api 记录。
 routes = [
-  { pattern = "api.jl0.cc.cd", custom_domain = true }
+  { pattern = "api.jl0.cc.cd", custom_domain = true, zone_name = "jl0.cc.cd" }
 ]
+
+workers_dev = true
 
 [vars]
 ALLOWED_ORIGIN = "*"
