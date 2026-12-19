@@ -1,19 +1,43 @@
 import { icon } from '../components/icons';
 import { escapeHtml, pick, tagLine } from '../lib/html';
-import { canPublishWork } from '../shared/roles';
+import { canAccessAdmin, canPublishWork } from '../shared/roles';
 import type { Work } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
 
+function externalLink(work: Work): string | null {
+  return work.link && /^https?:\/\//.test(work.link) ? work.link : null;
+}
+
+function canDeleteWork(work: Work, ctx: ViewContext): boolean {
+  const account = ctx.currentAccount;
+  if (!account) return false;
+  return (
+    canAccessAdmin(account.accessRole) ||
+    (canPublishWork(account.accessRole) && work.author === account.handle)
+  );
+}
+
 function renderWorkCard(work: Work, ctx: ViewContext): string {
-  const { lang } = ctx;
-  return `<a class="project-card card" href="#/works/${encodeURIComponent(work.id)}">
-    <span class="project-badge">${icon(work.icon)}</span>
-    ${icon('arrow', 'icon arrow')}
-    <h2 class="project-title">${escapeHtml(pick(work.title, lang))}</h2>
-    <p class="project-desc">${escapeHtml(pick(work.summary, lang))}</p>
-    <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
-  </a>`;
+  const { lang, t } = ctx;
+  const link = externalLink(work);
+  const href = link ?? `#/works/${encodeURIComponent(work.id)}`;
+  const target = link ? ' target="_blank" rel="noopener noreferrer"' : '';
+  const del = canDeleteWork(work, ctx)
+    ? `<button type="button" class="danger-button small" data-action="delete-work" data-id="${escapeHtml(work.id)}">${escapeHtml(t('admin.delete'))}</button>`
+    : '';
+  return `<article class="project-card card">
+    <a class="project-card-link" href="${escapeHtml(href)}"${target}>
+      <span class="project-badge">${icon(work.icon)}</span>
+      ${icon('arrow', 'icon arrow')}
+      <h2 class="project-title">${escapeHtml(pick(work.title, lang))}</h2>
+      <p class="project-desc">${escapeHtml(pick(work.summary, lang))}</p>
+    </a>
+    <div class="project-footer">
+      <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
+      ${del}
+    </div>
+  </article>`;
 }
 
 function renderWorksHead(ctx: ViewContext): string {
@@ -47,10 +71,14 @@ export function renderWorks(ctx: ViewContext): ViewResult {
 
 export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
   const { lang, t } = ctx;
-  const visit =
-    work.link && /^https?:\/\//.test(work.link)
-      ? `<a class="primary-link" href="${escapeHtml(work.link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('works.visit'))}</a>`
-      : '';
+  const link = externalLink(work);
+  const visit = link
+    ? `<a class="primary-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('works.visit'))}</a>`
+    : '';
+  const del = canDeleteWork(work, ctx)
+    ? `<button type="button" class="danger-button" data-action="delete-work" data-id="${escapeHtml(work.id)}">${escapeHtml(t('admin.delete'))}</button>`
+    : '';
+  const actions = visit || del ? `<div class="detail-actions">${visit}${del}</div>` : '';
   return {
     title: pick(work.title, lang),
     html: `<a class="back-link" href="#/works">${icon('back')}<span>${escapeHtml(t('works.back'))}</span></a>
@@ -59,7 +87,7 @@ export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
         <h1 class="detail-title">${escapeHtml(pick(work.title, lang))}</h1>
         <p class="detail-desc">${escapeHtml(pick(work.summary, lang))}</p>
         <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
-        ${visit}
+        ${actions}
       </article>`,
   };
 }

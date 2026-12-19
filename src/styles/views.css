@@ -55,6 +55,10 @@
   box-shadow: var(--shadow-card-hover);
 }
 
+.project-card-link {
+  display: block;
+}
+
 .project-badge {
   display: inline-flex;
   align-items: center;
@@ -98,6 +102,25 @@
   color: var(--accent);
   font-size: 12px;
   font-weight: 500;
+}
+
+.project-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.project-footer .project-tags {
+  margin-top: 0;
+}
+
+.detail-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 /* 讨论 */

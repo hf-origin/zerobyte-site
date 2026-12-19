@@ -94,6 +94,8 @@ export interface ContentApi {
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
   setRole(handle: string, input: SetRoleInput): Promise<Account>;
+  deleteWork(id: string): Promise<void>;
+  deleteDiscussion(id: string): Promise<void>;
 }
 
 export class StaticSiteApi implements SiteApi {
@@ -140,6 +142,14 @@ export class StaticContentApi implements ContentApi {
   }
 
   setRole(_handle: string, _input: SetRoleInput): Promise<Account> {
+    return Promise.reject(offlineError());
+  }
+
+  deleteWork(_id: string): Promise<void> {
+    return Promise.reject(offlineError());
+  }
+
+  deleteDiscussion(_id: string): Promise<void> {
     return Promise.reject(offlineError());
   }
 }
@@ -291,6 +301,20 @@ export class HttpContentApi implements ContentApi {
     );
     if (!payload?.account) throw new ApiError(500, '权限组响应异常');
     return payload.account;
+  }
+
+  async deleteWork(id: string): Promise<void> {
+    await requestJson<{ ok: boolean }>(this.baseUrl, `/api/works/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async deleteDiscussion(id: string): Promise<void> {
+    await requestJson<{ ok: boolean }>(
+      this.baseUrl,
+      `/api/discussions/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
   }
 }
 

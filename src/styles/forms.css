@@ -43,6 +43,34 @@
   font-size: 12px;
 }
 
+.danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 36px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--danger);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease;
+}
+
+.danger-button:hover {
+  border-color: var(--danger);
+  background: var(--accent-softer);
+}
+
+.danger-button.small {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
 .text-link {
   color: var(--accent);
   font-size: 13px;
@@ -287,4 +315,56 @@
 
 .role-empty {
   padding: 16px;
+}
+
+/* 管理页面 */
+.admin-section {
+  max-width: 820px;
+  margin-top: 28px;
+}
+
+.admin-section:first-of-type {
+  margin-top: 0;
+}
+
+.admin-list {
+  margin-top: 12px;
+  padding: 6px 10px;
+}
+
+.admin-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 4px;
+}
+
+.admin-row + .admin-row {
+  border-top: 1px solid var(--border);
+}
+
+.admin-item {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.admin-item-title {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-item-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.admin-empty {
+  padding: 16px;
+  color: var(--text-muted);
+  font-size: 13px;
 }

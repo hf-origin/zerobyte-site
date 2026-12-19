@@ -31,7 +31,7 @@ export function preflight(request: Request, env: Env): Response {
     status: 204,
     headers: {
       ...corsHeaders(request, env),
-      'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
+      'Access-Control-Allow-Methods': 'GET, POST, DELETE, OPTIONS',
       'Access-Control-Allow-Headers': 'Content-Type, Accept',
       'Access-Control-Max-Age': '86400',
     },

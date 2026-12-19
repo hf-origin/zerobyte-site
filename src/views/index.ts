@@ -1,6 +1,7 @@
 import type { Route } from '../app/router';
 import { escapeHtml } from '../lib/html';
 import type { ViewContext, ViewResult } from './context';
+import { renderAdmin } from './admin';
 import { renderLogin, renderRegister } from './auth';
 import {
   renderDiscussions,
@@ -58,6 +59,8 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       return renderDiscussionNew(ctx);
     case 'settings':
       return renderSettings(ctx);
+    case 'admin':
+      return renderAdmin(ctx);
     case 'notFound':
       return renderNotFound(ctx);
   }

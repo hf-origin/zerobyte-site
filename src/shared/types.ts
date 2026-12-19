@@ -18,7 +18,8 @@ export type IconName =
   | 'palette'
   | 'globe'
   | 'bell'
-  | 'lock';
+  | 'lock'
+  | 'shield';
 
 /** 权限组：owner 站长、admin 管理员、developer 开发者、member 成员 */
 export type UserRole = 'owner' | 'admin' | 'developer' | 'member';

@@ -2,6 +2,7 @@ import { escapeHtml } from '../lib/html';
 import { accountHref } from '../app/router';
 import type { NavKey } from '../app/router';
 import type { MessageKey, Translate } from '../i18n';
+import { canAccessAdmin } from '../shared/roles';
 import type { Account, IconName } from '../shared/types';
 import { icon, iconSprite } from './icons';
 
@@ -18,6 +19,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'discussions', href: '#/discussions', iconName: 'comments', labelKey: 'nav.discussions' },
   { key: 'profile', href: '#/profile', iconName: 'card', labelKey: 'nav.profile' },
   { key: 'settings', href: '#/settings', iconName: 'gear', labelKey: 'nav.settings' },
+  { key: 'admin', href: '#/admin', iconName: 'shield', labelKey: 'nav.admin' },
 ];
 
 export interface ShellOptions {
@@ -37,7 +39,10 @@ export function renderShell({
   viewHtml,
   entering,
 }: ShellOptions): string {
-  const navHtml = NAV_ITEMS.map((item) => {
+  const visibleItems = NAV_ITEMS.filter(
+    (item) => item.key !== 'admin' || (currentAccount ? canAccessAdmin(currentAccount.accessRole) : false),
+  );
+  const navHtml = visibleItems.map((item) => {
     const isActive = item.key === active;
     const className = isActive ? 'menu-item active' : 'menu-item';
     const current = isActive ? ' aria-current="page"' : '';

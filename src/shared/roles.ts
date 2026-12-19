@@ -25,6 +25,11 @@ export function canPublishWork(role: UserRole): boolean {
   return hasRole(role, 'developer');
 }
 
+/** 管理页面（内容删除等管理操作）：管理员及以上。 */
+export function canAccessAdmin(role: UserRole): boolean {
+  return hasRole(role, 'admin');
+}
+
 /** 设置他人权限组：仅站长。 */
 export function canManageRoles(role: UserRole): boolean {
   return hasRole(role, 'owner');

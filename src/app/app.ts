@@ -220,12 +220,57 @@ export async function startApp(root: HTMLElement): Promise<void> {
     navigate('#/home');
   }
 
+  async function handleDelete(button: HTMLElement): Promise<void> {
+    const id = button.dataset.id ?? '';
+    const action = button.dataset.action;
+    if (!id) return;
+    const t = translate.bind(null, getSettings().language);
+    if (button.dataset.confirm !== 'true') {
+      button.dataset.confirm = 'true';
+      button.textContent = t('admin.confirmDelete');
+      return;
+    }
+    button.setAttribute('disabled', '');
+    try {
+      if (action === 'delete-work') {
+        await contentApi.deleteWork(id);
+      } else {
+        await contentApi.deleteDiscussion(id);
+      }
+      await refreshContent();
+      if (action === 'delete-work' && route.name === 'work' && route.id === id) {
+        navigate('#/works');
+      } else if (action === 'delete-discussion' && route.name === 'discussion' && route.id === id) {
+        navigate('#/discussions');
+      } else {
+        render({ entering: false });
+      }
+      if (getSettings().notifications) {
+        showToast(translate(getSettings().language, 'admin.deleted'));
+      }
+    } catch (error) {
+      console.error('Delete failed', error);
+      button.removeAttribute('disabled');
+      button.dataset.confirm = 'false';
+      button.textContent = t('admin.delete');
+      showToast(errorMessage(error, t));
+    }
+  }
+
   root.addEventListener('click', (event) => {
     const target = event.target as Element | null;
     const logout = target?.closest<HTMLElement>('[data-action="logout"]');
     if (logout) {
       event.preventDefault();
       void handleLogout();
+      return;
+    }
+    const deleteButton = target?.closest<HTMLElement>(
+      '[data-action="delete-work"], [data-action="delete-discussion"]',
+    );
+    if (deleteButton) {
+      event.preventDefault();
+      void handleDelete(deleteButton);
       return;
     }
     const toggle = target?.closest<HTMLElement>('[data-setting]');

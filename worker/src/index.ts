@@ -6,7 +6,12 @@ import type {
   SiteResponse,
   Work,
 } from '../../src/shared/types';
-import { canManageRoles, canPublishWork, normalizeRole } from '../../src/shared/roles';
+import {
+  canAccessAdmin,
+  canManageRoles,
+  canPublishWork,
+  normalizeRole,
+} from '../../src/shared/roles';
 import {
   clearSessionCookie,
   createSession,
@@ -40,6 +45,7 @@ const ALLOWED_ICONS: readonly IconName[] = [
   'globe',
   'bell',
   'lock',
+  'shield',
 ];
 
 function text(value: unknown, maxLength: number): string {
@@ -344,6 +350,41 @@ async function handleSetRole(
   return jsonResponse(request, env, { account });
 }
 
+async function handleDeleteWork(request: Request, env: Env, workId: string): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const work = await env.DB.prepare('SELECT id, author_id FROM works WHERE id = ?')
+    .bind(workId)
+    .first<{ id: string; author_id: string }>();
+  if (!work) return errorResponse(request, env, 404, '作品不存在');
+  const role = normalizeRole(user.access_role);
+  const canDelete = canAccessAdmin(role) || (canPublishWork(role) && work.author_id === user.id);
+  if (!canDelete) return errorResponse(request, env, 403, '没有权限删除这个作品');
+  await env.DB.prepare('DELETE FROM works WHERE id = ?').bind(workId).run();
+  return jsonResponse(request, env, { ok: true });
+}
+
+async function handleDeleteDiscussion(
+  request: Request,
+  env: Env,
+  discussionId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限执行管理操作');
+  }
+  const existing = await env.DB.prepare('SELECT id FROM discussions WHERE id = ?')
+    .bind(discussionId)
+    .first<{ id: string }>();
+  if (!existing) return errorResponse(request, env, 404, '讨论不存在');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM replies WHERE discussion_id = ?').bind(discussionId),
+    env.DB.prepare('DELETE FROM discussions WHERE id = ?').bind(discussionId),
+  ]);
+  return jsonResponse(request, env, { ok: true });
+}
+
 function methodNotAllowed(request: Request, env: Env): Response {
   return errorResponse(request, env, 405, '不支持的请求方法');
 }
@@ -420,6 +461,30 @@ export default {
           // keep raw segment
         }
         return handleSetRole(request, env, handle);
+      }
+
+      const workDeleteMatch = /^\/api\/works\/([^/]+)$/.exec(pathname);
+      if (workDeleteMatch) {
+        if (method !== 'DELETE') return methodNotAllowed(request, env);
+        let workId = workDeleteMatch[1];
+        try {
+          workId = decodeURIComponent(workId);
+        } catch {
+          // keep raw segment
+        }
+        return handleDeleteWork(request, env, workId);
+      }
+
+      const discussionDeleteMatch = /^\/api\/discussions\/([^/]+)$/.exec(pathname);
+      if (discussionDeleteMatch) {
+        if (method !== 'DELETE') return methodNotAllowed(request, env);
+        let discussionId = discussionDeleteMatch[1];
+        try {
+          discussionId = decodeURIComponent(discussionId);
+        } catch {
+          // keep raw segment
+        }
+        return handleDeleteDiscussion(request, env, discussionId);
       }
 
       return errorResponse(request, env, 404, '接口不存在');
