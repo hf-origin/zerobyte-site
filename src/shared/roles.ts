@@ -25,7 +25,7 @@ export function canPublishWork(role: UserRole): boolean {
   return hasRole(role, 'developer');
 }
 
-/** 管理权限组等全权限操作：管理员及以上。 */
+/** 设置他人权限组：仅站长。 */
 export function canManageRoles(role: UserRole): boolean {
-  return hasRole(role, 'admin');
+  return hasRole(role, 'owner');
 }

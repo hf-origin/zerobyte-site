@@ -153,7 +153,7 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | POST | `/api/works` | 登录后发布作品：`{ icon, title, titleEn?, summary, summaryEn?, tags, link? }` → `{ work }` |
 | POST | `/api/discussions` | 登录后发起讨论：`{ title, titleEn?, summary, summaryEn?, tags }` → `{ discussion }` |
 | POST | `/api/discussions/:id/replies` | 登录后回复：`{ body }` → `{ reply }` |
-| POST | `/api/users/:handle/role` | 管理员/站长修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' }` → `{ account }` |
+| POST | `/api/users/:handle/role` | 仅站长可修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' }` → `{ account }` |
 
 前端 workflow 的 `VITE_SITE_API_BASE` 已指向 `https://api.jl0.cc.cd`；即使 Worker 暂时没通，前端也会回退到内置静态数据（`FallbackSiteApi`），页面不会空白。
 
@@ -184,12 +184,12 @@ npm run worker:check    # 干跑打包检查
 ## 账号与发布功能（D1）
 
 - **注册 / 登录**：`#/register`、`#/login`，邮箱 + 密码。密码使用 PBKDF2-SHA256（10 万次迭代 + 随机盐）存储；会话是 30 天有效的 HttpOnly Cookie（`SameSite=Lax`，HTTPS 下加 `Secure`），Cookie 只保存在 `api.jl0.cc.cd` 上。
-- **权限组**：`owner` 站长、`admin` 管理员（两者全权限，可管理权限组）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长/管理员可在「设置 → 权限组」里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。
+- **权限组**：`owner` 站长（全部权限，且**只有站长**可以设置他人权限组）、`admin` 管理员（内容等全部权限，但没有权限组管理权）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长可在「设置 → 权限组」里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。
 - **我的主页**：登录后 `#/profile` 显示当前账号主页；公开主页是 `#/u/:handle`。
 - **发布作品**：作品页右上角「发布作品」→ `#/works/new`（需要开发者及以上权限组）；必填中文标题/简介，英文可选；标签用逗号分隔（最多 6 个）；外部链接仅允许 `http(s)://`。发布后进入作品详情页。
 - **发起讨论**：讨论页右上角「发起讨论」→ `#/discussions/new`；发布后进入讨论详情页。
 - **回复讨论**：讨论详情页底部有回复区；登录后可提交回复，未登录显示登录入口。
-- **权限**：发布作品需要开发者及以上；发起讨论/回复需要登录（任意权限组）；权限组管理需要管理员及以上。作者身份由会话决定（请求体里的作者字段会被忽略）。目前未实现编辑/删除、邮箱验证、找回密码、独立管理员后台页面。
+- **权限**：发布作品需要开发者及以上；发起讨论/回复需要登录（任意权限组）；权限组管理仅站长可操作。作者身份由会话决定（请求体里的作者字段会被忽略）。目前未实现编辑/删除、邮箱验证、找回密码、独立管理员后台页面。
 - **无图片上传**：头像暂时取显示名称首字符；未引入 R2。
 - **本地/静态预览**：未配置 `VITE_SITE_API_BASE` 时前端为纯静态模式，登录与发布会提示「未连接后端」。
 
