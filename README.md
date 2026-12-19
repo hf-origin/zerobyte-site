@@ -63,9 +63,31 @@ worker/
   - 说明：设计稿里「隐私 公开」配了一个关闭状态的开关，这里按语义修正为「公开 = 开」。
 - **外链**：`src/data/content.ts` 中 `accounts[].links` 目前只有文字（GitHub / Email / RSS），没有真实地址时不会生成可点击链接。填上 `href` 即自动变为外链。
 
-## 接入 Cloudflare Worker
+## 上线：Cloudflare Pages（前端）+ Workers（后端）
 
-Worker 已经是可运行实现，不是空壳：
+线上结构：
+
+- 前端静态站：Cloudflare Pages 连接 GitHub 仓库自动构建，自定义域 `https://jl0.cc.cd`
+- 后端 API：Cloudflare Worker，自定义域 `https://api.jl0.cc.cd`（由 `worker/wrangler.toml` 的 `routes` 自动创建 DNS 与证书）
+
+### 1. 部署 Worker
+
+在项目根目录执行（需要先登录一次）：
+
+```bash
+npx wrangler login
+npm run worker:deploy
+```
+
+部署后会得到 `https://zerobyte-site-api.<子域>.workers.dev` 以及自定义域 `https://api.jl0.cc.cd`。
+用一个简单的请求验证：
+
+```bash
+curl https://api.jl0.cc.cd/api/health    # {"ok":true}
+curl https://api.jl0.cc.cd/api/site      # {"content":{...}}
+```
+
+接口：
 
 | 方法 | 路径 | 返回 |
 | --- | --- | --- |
@@ -73,18 +95,44 @@ Worker 已经是可运行实现，不是空壳：
 | GET | `/api/health` | `{ ok: true }` |
 | GET | `/api/me` | `{ account: Account \| null }`（当前未接入认证，返回 `{ account: null }`） |
 
-本地开发 / 部署：
+### 2. 部署前端（Cloudflare Pages）
+
+1. Cloudflare 控制台 → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**
+2. 选择仓库 `hf-origin/zerobyte-site`，Production branch 填 `main`
+3. 构建配置：
+   - Build command：`npm run build`
+   - Build output directory：`dist`
+   - Environment variables：`NODE_VERSION=22`、`VITE_SITE_API_BASE=https://api.jl0.cc.cd`
+4. 首次部署完成后，在 Pages 项目 → **Custom domains** 添加 `jl0.cc.cd`（以及可选的 `www.jl0.cc.cd`）
+5. 若 Cloudflare 没有自动创建 DNS 记录，按下面的“DNS 记录”手动添加
+
+前端只有配置了 `VITE_SITE_API_BASE` 才会请求 Worker；未配置时使用内置静态数据，离线 / `file://` 打开不依赖网络。
+
+### 3. DNS 记录（Cloudflare DNS 页 Add record）
+
+Cloudflare Pages 绑定自定义域后通常会自动创建记录；需要手动添加时：
+
+| Type | Name | Target / Content | Proxy status | TTL |
+| --- | --- | --- | --- | --- |
+| CNAME | `@` | `<项目名>.pages.dev` | Proxied（橙云） | Auto |
+| CNAME | `www` | `<项目名>.pages.dev` | Proxied（橙云） | Auto |
+
+`api.jl0.cc.cd` 不需要手动加：Worker 的 `custom_domain` 路由在部署时自动创建记录。
+
+如果使用 GitHub Pages 而不是 Cloudflare Pages，则改为 4 条 A 记录指向
+`185.199.108.153` / `185.199.109.153` / `185.199.110.153` / `185.199.111.153`，
+`www` CNAME 指向 `hf-origin.github.io`，并需要额外的 GitHub Actions 构建流程（当前仓库没有添加）。
+
+### 本地 Worker 开发
 
 ```bash
 npm run worker:dev      # 本地启动 Worker（wrangler dev）
 npm run worker:check    # 干跑打包检查
-npm run worker:deploy   # 部署（需要先 wrangler login）
 ```
 
-让前端切到 Worker：构建时设置环境变量，或在部署的 HTML 里加
-`<meta name="site-api-base" content="https://你的-worker.workers.dev" />`，也可以在脚本前设置
-`window.__SITE_API_BASE__ = 'https://你的-worker.workers.dev'`。未配置时使用内置静态数据，
-因此离线 / `file://` 打开不依赖任何网络请求。
+让前端切到 Worker 的三种方式：Pages 构建环境变量 `VITE_SITE_API_BASE`（推荐）、部署 HTML 里加
+`<meta name="site-api-base" content="https://api.jl0.cc.cd" />`、或设置
+`window.__SITE_API_BASE__ = 'https://api.jl0.cc.cd'`。
 
 `wrangler.toml` 里的 `ALLOWED_ORIGIN` 控制 CORS 来源，部署时改成自己的正式域名（或保持 `*`）。
 
