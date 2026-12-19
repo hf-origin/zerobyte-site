@@ -19,3 +19,21 @@ export function renderLoginRequired(ctx: ViewContext, titleKey: MessageKey): Vie
       </div>`,
   };
 }
+
+/** 已登录但权限组不够时的提示页。 */
+export function renderPermissionDenied(
+  ctx: ViewContext,
+  titleKey: MessageKey,
+  titleMessageKey: MessageKey,
+  hintMessageKey: MessageKey,
+): ViewResult {
+  return {
+    title: ctx.t(titleKey),
+    html: `<h1 class="page-title">${escapeHtml(ctx.t(titleKey))}</h1>
+      <div class="gate-card card">
+        <span class="private-icon">${icon('lock')}</span>
+        <h2 class="private-title">${escapeHtml(ctx.t(titleMessageKey))}</h2>
+        <p class="private-hint">${escapeHtml(ctx.t(hintMessageKey))}</p>
+      </div>`,
+  };
+}

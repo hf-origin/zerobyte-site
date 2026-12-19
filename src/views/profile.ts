@@ -1,4 +1,5 @@
 import { icon } from '../components/icons';
+import { roleLabelKey } from '../i18n';
 import { escapeHtml, pick } from '../lib/html';
 import type { Account, IconName } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
@@ -62,6 +63,7 @@ export function renderAccountProfile(account: Account, ctx: ViewContext): ViewRe
     )
     .join('<span class="link-sep" aria-hidden="true">·</span>');
   const bioText = pick(account.bio, lang);
+  const roleText = pick(account.role, lang);
   const findMeHtml =
     account.links.length > 0
       ? `<section class="find-me" aria-labelledby="find-me-title">
@@ -76,8 +78,8 @@ export function renderAccountProfile(account: Account, ctx: ViewContext): ViewRe
       <article class="profile-card card">
         <div class="avatar" aria-hidden="true">${escapeHtml(account.avatar)}</div>
         <div class="profile-body">
-          <h2 class="profile-name">${escapeHtml(account.name)}</h2>
-          <p class="profile-role">${escapeHtml(pick(account.role, lang))}</p>
+          <h2 class="profile-name">${escapeHtml(account.name)}<span class="role-badge">${escapeHtml(t(roleLabelKey(account.accessRole)))}</span></h2>
+          ${roleText ? `<p class="profile-role">${escapeHtml(roleText)}</p>` : ''}
           ${bioText ? `<p class="profile-bio">${escapeHtml(bioText)}</p>` : ''}
         </div>
       </article>

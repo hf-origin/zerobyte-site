@@ -12,6 +12,7 @@ import type {
   MeResponse,
   RegisterInput,
   ReplyResponse,
+  SetRoleInput,
   SiteContent,
   SiteResponse,
   Work,
@@ -92,6 +93,7 @@ export interface ContentApi {
   createWork(input: CreateWorkInput): Promise<Work>;
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
+  setRole(handle: string, input: SetRoleInput): Promise<Account>;
 }
 
 export class StaticSiteApi implements SiteApi {
@@ -134,6 +136,10 @@ export class StaticContentApi implements ContentApi {
   }
 
   createReply(_discussionId: string, _input: CreateReplyInput): Promise<DiscussionReply> {
+    return Promise.reject(offlineError());
+  }
+
+  setRole(_handle: string, _input: SetRoleInput): Promise<Account> {
     return Promise.reject(offlineError());
   }
 }
@@ -275,6 +281,16 @@ export class HttpContentApi implements ContentApi {
     );
     if (!payload?.reply) throw new ApiError(500, '回复响应异常');
     return payload.reply;
+  }
+
+  async setRole(handle: string, input: SetRoleInput): Promise<Account> {
+    const payload = await requestJson<AccountResponse>(
+      this.baseUrl,
+      `/api/users/${encodeURIComponent(handle)}/role`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.account) throw new ApiError(500, '权限组响应异常');
+    return payload.account;
   }
 }
 

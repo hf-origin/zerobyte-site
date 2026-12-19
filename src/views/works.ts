@@ -1,8 +1,9 @@
 import { icon } from '../components/icons';
 import { escapeHtml, pick, tagLine } from '../lib/html';
+import { canPublishWork } from '../shared/roles';
 import type { Work } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
-import { renderLoginRequired } from './guards';
+import { renderLoginRequired, renderPermissionDenied } from './guards';
 
 function renderWorkCard(work: Work, ctx: ViewContext): string {
   const { lang } = ctx;
@@ -66,6 +67,14 @@ export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
 export function renderWorkNew(ctx: ViewContext): ViewResult {
   const { currentAccount, t } = ctx;
   if (!currentAccount) return renderLoginRequired(ctx, 'works.formTitle');
+  if (!canPublishWork(currentAccount.accessRole)) {
+    return renderPermissionDenied(
+      ctx,
+      'works.formTitle',
+      'works.noPermission',
+      'works.noPermissionHint',
+    );
+  }
   return {
     title: t('works.formTitle'),
     html: `<h1 class="page-title">${escapeHtml(t('works.formTitle'))}</h1>

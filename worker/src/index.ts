@@ -6,6 +6,7 @@ import type {
   SiteResponse,
   Work,
 } from '../../src/shared/types';
+import { canManageRoles, canPublishWork, normalizeRole } from '../../src/shared/roles';
 import {
   clearSessionCookie,
   createSession,
@@ -101,7 +102,7 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
         (id, handle, email, password_hash, name, avatar, role_zh, role_en, bio_zh, bio_en, links_json, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
-      .bind(id, handle, email, passwordHash, name, avatar, '成员', 'Member', '', '', '[]', now)
+      .bind(id, handle, email, passwordHash, name, avatar, '', '', '', '', '[]', now)
       .run();
   } catch (error) {
     console.error('register insert failed', error);
@@ -115,8 +116,9 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
     password_hash: passwordHash,
     name,
     avatar,
-    role_zh: '成员',
-    role_en: 'Member',
+    access_role: 'member',
+    role_zh: '',
+    role_en: '',
     bio_zh: '',
     bio_en: '',
     links_json: '[]',
@@ -173,6 +175,9 @@ async function handleMe(request: Request, env: Env): Promise<Response> {
 async function handleCreateWork(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canPublishWork(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有发布作品的权限（需要开发者及以上权限组）');
+  }
   const body = await readJson(request);
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
 
@@ -306,6 +311,39 @@ async function handleCreateReply(
   return jsonResponse(request, env, { reply }, 201);
 }
 
+async function handleSetRole(
+  request: Request,
+  env: Env,
+  handle: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canManageRoles(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限管理权限组');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const accessRole = body.accessRole;
+  if (accessRole !== 'member' && accessRole !== 'developer' && accessRole !== 'admin') {
+    return errorResponse(request, env, 400, '无效的权限组');
+  }
+  if (handle === user.handle) {
+    return errorResponse(request, env, 400, '不能在网页上修改自己的权限组');
+  }
+  const target = await env.DB.prepare('SELECT * FROM users WHERE handle = ?')
+    .bind(handle)
+    .first<UserRow>();
+  if (!target) return errorResponse(request, env, 404, '账号不存在');
+  if (normalizeRole(target.access_role) === 'owner') {
+    return errorResponse(request, env, 403, '不能修改站长的权限组');
+  }
+  await env.DB.prepare('UPDATE users SET access_role = ? WHERE id = ?')
+    .bind(accessRole, target.id)
+    .run();
+  const account: Account = toAccount({ ...target, access_role: accessRole });
+  return jsonResponse(request, env, { account });
+}
+
 function methodNotAllowed(request: Request, env: Env): Response {
   return errorResponse(request, env, 405, '不支持的请求方法');
 }
@@ -370,6 +408,18 @@ export default {
           // keep raw segment
         }
         return handleCreateReply(request, env, discussionId);
+      }
+
+      const roleMatch = /^\/api\/users\/([^/]+)\/role$/.exec(pathname);
+      if (roleMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let handle = roleMatch[1];
+        try {
+          handle = decodeURIComponent(handle);
+        } catch {
+          // keep raw segment
+        }
+        return handleSetRole(request, env, handle);
       }
 
       return errorResponse(request, env, 404, '接口不存在');

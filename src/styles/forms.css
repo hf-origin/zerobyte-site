@@ -36,6 +36,13 @@
   cursor: default;
 }
 
+.primary-button.small {
+  min-height: 30px;
+  padding: 0 12px;
+  border-radius: 8px;
+  font-size: 12px;
+}
+
 .text-link {
   color: var(--accent);
   font-size: 13px;
@@ -232,4 +239,52 @@
 .reply-login {
   color: var(--text-muted);
   font-size: 13px;
+}
+
+/* 权限组管理 */
+.roles-section {
+  max-width: 720px;
+  margin-top: 32px;
+}
+
+.section-title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.section-hint {
+  margin-top: 6px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.role-list {
+  margin-top: 12px;
+}
+
+.role-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.role-handle {
+  margin-left: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.role-select {
+  margin-left: auto;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.role-empty {
+  padding: 16px;
 }

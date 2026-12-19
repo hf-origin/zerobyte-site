@@ -22,6 +22,7 @@ export const siteContent: SiteContent = {
       handle: 'zerobyte',
       name: 'ZeroByte_0X00',
       avatar: '0X',
+      accessRole: 'owner',
       role: {
         zh: '开发者 / 独立创作者',
         en: 'Developer / Independent creator',

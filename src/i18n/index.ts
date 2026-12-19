@@ -1,4 +1,4 @@
-import type { Lang } from '../shared/types';
+import type { Lang, UserRole } from '../shared/types';
 
 const zh = {
   'nav.aria': '主导航',
@@ -30,6 +30,8 @@ const zh = {
   'works.icon.folder': '文件夹',
   'works.submit': '发布',
   'works.visit': '访问项目',
+  'works.noPermission': '没有发布作品的权限',
+  'works.noPermissionHint': '需要开发者及以上权限组，可联系站长或管理员在「设置 → 权限组」中调整。',
   'discussions.title': '讨论',
   'discussions.back': '返回讨论',
   'discussions.votes': '票',
@@ -66,6 +68,14 @@ const zh = {
   'form.submitting': '提交中…',
   'common.networkError': '网络错误，请稍后重试',
   'offline.unavailable': '当前未连接后端，账号与发布功能不可用。',
+  'role.owner': '站长',
+  'role.admin': '管理员',
+  'role.developer': '开发者',
+  'role.member': '成员',
+  'roles.title': '权限组',
+  'roles.hint': '站长与管理员拥有全权限；开发者可以发布作品；成员可以发起讨论和回复。',
+  'roles.save': '保存',
+  'roles.empty': '还没有其他账号。',
   'profile.title': '主页',
   'profile.stats.works': '作品',
   'profile.stats.questions': '提问',
@@ -127,6 +137,8 @@ const en: Record<MessageKey, string> = {
   'works.icon.folder': 'Folder',
   'works.submit': 'Publish',
   'works.visit': 'Visit project',
+  'works.noPermission': 'No permission to publish works',
+  'works.noPermissionHint': 'A Developer role or higher is required. Ask the site owner or an admin to update your role in Settings → Roles.',
   'discussions.title': 'Discussions',
   'discussions.back': 'Back to discussions',
   'discussions.votes': 'votes',
@@ -163,6 +175,14 @@ const en: Record<MessageKey, string> = {
   'form.submitting': 'Submitting…',
   'common.networkError': 'Network error. Please try again.',
   'offline.unavailable': 'The backend is not configured; accounts and publishing are unavailable.',
+  'role.owner': 'Owner',
+  'role.admin': 'Admin',
+  'role.developer': 'Developer',
+  'role.member': 'Member',
+  'roles.title': 'Roles',
+  'roles.hint': 'Owners and admins have full permissions; developers can publish works; members can start discussions and reply.',
+  'roles.save': 'Save',
+  'roles.empty': 'No other accounts yet.',
   'profile.title': 'Profile',
   'profile.stats.works': 'Works',
   'profile.stats.questions': 'Questions',
@@ -207,4 +227,8 @@ export function translate(lang: Lang, key: MessageKey, params?: TranslateParams)
 
 export function createTranslator(lang: Lang): Translate {
   return (key, params) => translate(lang, key, params);
+}
+
+export function roleLabelKey(role: UserRole): MessageKey {
+  return `role.${role}` as MessageKey;
 }

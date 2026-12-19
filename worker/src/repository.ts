@@ -9,6 +9,7 @@ import type {
   SiteContent,
   Work,
 } from '../../src/shared/types';
+import { normalizeRole } from '../../src/shared/roles';
 import type { Env } from './env';
 
 export interface UserRow {
@@ -18,6 +19,7 @@ export interface UserRow {
   password_hash: string;
   name: string;
   avatar: string;
+  access_role: string;
   role_zh: string;
   role_en: string;
   bio_zh: string;
@@ -100,9 +102,10 @@ export function toAccount(row: UserRow): Account {
     handle: row.handle,
     name: row.name,
     avatar: row.avatar,
+    accessRole: normalizeRole(row.access_role),
     role: {
-      zh: row.role_zh || '成员',
-      en: row.role_en || row.role_zh || 'Member',
+      zh: row.role_zh || '',
+      en: row.role_en || row.role_zh || '',
     },
     bio: {
       zh: row.bio_zh || '',
@@ -156,9 +159,20 @@ export async function buildSiteContent(env: Env): Promise<SiteContent> {
   ]);
 
   const accounts = new Map<string, Account>();
-  for (const account of siteContent.accounts ?? []) accounts.set(account.handle, account);
+  const staticAccounts = new Map<string, Account>();
+  for (const account of siteContent.accounts ?? []) {
+    staticAccounts.set(account.handle, account);
+    accounts.set(account.handle, account);
+  }
   for (const row of usersResult.results ?? []) {
     const account = toAccount(row);
+    const fallback = staticAccounts.get(account.handle);
+    if (fallback) {
+      // 注册用户覆盖同 handle 的内置资料时，空字段沿用内置资料（例如站长的角色描述/简介/链接）。
+      if (!account.role.zh && !account.role.en) account.role = fallback.role;
+      if (!account.bio.zh && !account.bio.en) account.bio = fallback.bio;
+      if (account.links.length === 0) account.links = fallback.links;
+    }
     accounts.set(account.handle, account);
   }
 

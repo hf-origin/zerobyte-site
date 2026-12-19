@@ -253,6 +253,19 @@
   line-height: 1.25;
 }
 
+.profile-name .role-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  vertical-align: middle;
+}
+
 .profile-role {
   color: var(--accent);
   font-size: 14px;

@@ -10,13 +10,13 @@ import {
   createSessionApi,
   createSiteApi,
 } from '../services/api';
-import type { Account, IconName, SiteContent } from '../shared/types';
+import type { Account, IconName, SetRoleInput, SiteContent } from '../shared/types';
 import { resolveView } from '../views';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
 import { getSettings, initSettings, updateSetting } from './store';
 
-type FormKind = 'login' | 'register' | 'work' | 'discussion' | 'reply';
+type FormKind = 'login' | 'register' | 'work' | 'discussion' | 'reply' | 'role';
 
 function showToast(message: string): void {
   const toastRoot = document.getElementById('toast-root');
@@ -189,6 +189,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
           await contentApi.createReply(discussionId, { body: raw('body').trim() });
           await refreshContent();
           render({ entering: false });
+          break;
+        }
+        case 'role': {
+          const handle = form.dataset.handle ?? '';
+          const accessRole = get('accessRole') as SetRoleInput['accessRole'];
+          await contentApi.setRole(handle, { accessRole });
+          await refreshContent();
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'toast.updated'));
+          }
           break;
         }
       }

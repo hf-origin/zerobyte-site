@@ -20,6 +20,9 @@ export type IconName =
   | 'bell'
   | 'lock';
 
+/** 权限组：owner 站长、admin 管理员、developer 开发者、member 成员 */
+export type UserRole = 'owner' | 'admin' | 'developer' | 'member';
+
 export interface Work {
   id: string;
   /** 发布者账号的 handle（对应 `SiteContent.accounts[].handle`） */
@@ -63,6 +66,8 @@ export interface Account {
   handle: string;
   name: string;
   avatar: string;
+  /** 权限组 */
+  accessRole: UserRole;
   role: Localized;
   bio: Localized;
   links: AccountLink[];
@@ -126,6 +131,10 @@ export interface CreateDiscussionInput {
 
 export interface CreateReplyInput {
   body: string;
+}
+
+export interface SetRoleInput {
+  accessRole: Exclude<UserRole, 'owner'>;
 }
 
 export interface AccountResponse {
