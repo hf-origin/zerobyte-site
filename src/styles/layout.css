@@ -62,12 +62,101 @@
   transform: translateY(-50%);
 }
 
-.side-foot {
+.side-bottom {
   margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.side-foot {
   padding-left: 4px;
   color: var(--text-muted);
   font-size: 11px;
   letter-spacing: 0.08em;
+}
+
+.side-account {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.side-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.side-avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 30px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.side-user-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.side-name {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-handle {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.side-logout {
+  flex: 0 0 auto;
+  padding: 4px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.side-logout:hover {
+  color: var(--accent);
+}
+
+.side-account-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.side-account-actions a {
+  color: var(--text-sub);
+}
+
+.side-account-actions a:hover {
+  color: var(--accent);
 }
 
 .main {
@@ -128,6 +217,22 @@
 
   .side-foot {
     display: none;
+  }
+
+  .side-bottom {
+    width: 100%;
+    align-items: center;
+  }
+
+  .side-user-text,
+  .side-account-actions {
+    display: none;
+  }
+
+  .side-account {
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
   }
 
   .main {

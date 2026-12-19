@@ -1,7 +1,8 @@
 import { escapeHtml } from '../lib/html';
+import { accountHref } from '../app/router';
 import type { NavKey } from '../app/router';
 import type { MessageKey, Translate } from '../i18n';
-import type { IconName } from '../shared/types';
+import type { Account, IconName } from '../shared/types';
 import { icon, iconSprite } from './icons';
 
 interface NavItem {
@@ -21,13 +22,21 @@ export const NAV_ITEMS: readonly NavItem[] = [
 
 export interface ShellOptions {
   t: Translate;
+  currentAccount: Account | null;
   active: NavKey | null;
   footer: string;
   viewHtml: string;
   entering: boolean;
 }
 
-export function renderShell({ t, active, footer, viewHtml, entering }: ShellOptions): string {
+export function renderShell({
+  t,
+  currentAccount,
+  active,
+  footer,
+  viewHtml,
+  entering,
+}: ShellOptions): string {
   const navHtml = NAV_ITEMS.map((item) => {
     const isActive = item.key === active;
     const className = isActive ? 'menu-item active' : 'menu-item';
@@ -35,11 +44,31 @@ export function renderShell({ t, active, footer, viewHtml, entering }: ShellOpti
     return `<a class="${className}" href="${item.href}"${current}>${icon(item.iconName)}<span>${escapeHtml(t(item.labelKey))}</span></a>`;
   }).join('');
 
+  const accountHtml = currentAccount
+    ? `<div class="side-account">
+        <a class="side-user" href="${accountHref(currentAccount.handle)}">
+          <span class="side-avatar" aria-hidden="true">${escapeHtml(currentAccount.avatar)}</span>
+          <span class="side-user-text">
+            <span class="side-name">${escapeHtml(currentAccount.name)}</span>
+            <span class="side-handle">@${escapeHtml(currentAccount.handle)}</span>
+          </span>
+        </a>
+        <button type="button" class="side-logout" data-action="logout">${escapeHtml(t('nav.logout'))}</button>
+      </div>`
+    : `<div class="side-account-actions">
+        <a href="#/login">${escapeHtml(t('nav.login'))}</a>
+        <span aria-hidden="true">·</span>
+        <a href="#/register">${escapeHtml(t('nav.register'))}</a>
+      </div>`;
+
   return `${iconSprite()}
   <div class="app">
     <aside class="sidebar">
       <nav class="menu" aria-label="${escapeHtml(t('nav.aria'))}">${navHtml}</nav>
-      ${footer ? `<div class="side-foot">${escapeHtml(footer)}</div>` : ''}
+      <div class="side-bottom">
+        ${accountHtml}
+        ${footer ? `<div class="side-foot">${escapeHtml(footer)}</div>` : ''}
+      </div>
     </aside>
     <main class="main" id="main">
       <section class="page${entering ? ' is-entering' : ''}">${viewHtml}</section>

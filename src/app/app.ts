@@ -1,14 +1,22 @@
 import { renderShell } from '../components/layout';
 import { isSettingKey } from '../data/settings';
 import { translate } from '../i18n';
-import type { MessageKey, TranslateParams } from '../i18n';
+import type { MessageKey, Translate } from '../i18n';
 import { escapeHtml } from '../lib/html';
-import { createSessionApi, createSiteApi } from '../services/api';
-import type { Account, SiteContent } from '../shared/types';
+import {
+  ApiError,
+  createAuthApi,
+  createContentApi,
+  createSessionApi,
+  createSiteApi,
+} from '../services/api';
+import type { Account, IconName, SiteContent } from '../shared/types';
 import { resolveView } from '../views';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
 import { getSettings, initSettings, updateSetting } from './store';
+
+type FormKind = 'login' | 'register' | 'work' | 'discussion' | 'reply';
 
 function showToast(message: string): void {
   const toastRoot = document.getElementById('toast-root');
@@ -25,15 +33,24 @@ function renderBootError(root: HTMLElement, message: string): void {
   root.innerHTML = `<div class="boot-error" role="alert">${escapeHtml(message)}</div>`;
 }
 
+function splitTags(value: string): string[] {
+  return [...new Set(value.split(/[,，]/).map((item) => item.trim()).filter(Boolean))].slice(0, 6);
+}
+
 export async function startApp(root: HTMLElement): Promise<void> {
   initSettings();
+
+  const siteApi = createSiteApi();
+  const sessionApi = createSessionApi();
+  const authApi = createAuthApi();
+  const contentApi = createContentApi();
 
   let content: SiteContent;
   let currentAccount: Account | null;
   try {
     [content, currentAccount] = await Promise.all([
-      createSiteApi().getSiteContent(),
-      createSessionApi().getCurrentAccount(),
+      siteApi.getSiteContent(),
+      sessionApi.getCurrentAccount(),
     ]);
   } catch (error) {
     console.error('Failed to load site content', error);
@@ -47,7 +64,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   function render(options: { entering?: boolean; focusSetting?: string } = {}): void {
     const settings = getSettings();
     const lang = settings.language;
-    const t = (key: MessageKey, params?: TranslateParams) => translate(lang, key, params);
+    const t: Translate = (key: MessageKey, params) => translate(lang, key, params);
     const view = resolveView(route, { content, currentAccount, settings, lang, t });
     const key = routeKey(route);
     const entering = options.entering ?? key !== lastRouteKey;
@@ -55,6 +72,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
     root.innerHTML = renderShell({
       t,
+      currentAccount,
       active: navKeyOf(route),
       footer: footerOf(route),
       viewHtml: view.html,
@@ -68,8 +86,137 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function refreshContent(): Promise<void> {
+    content = await siteApi.getSiteContent();
+  }
+
+  function navigate(hash: string): void {
+    if (window.location.hash === hash) {
+      route = parseRoute(hash);
+      render({ entering: false });
+    } else {
+      window.location.hash = hash;
+    }
+  }
+
+  function errorMessage(error: unknown, t: Translate): string {
+    if (error instanceof ApiError) {
+      if (error.code === 'offline') return t('offline.unavailable');
+      return error.message;
+    }
+    return t('common.networkError');
+  }
+
+  async function handleForm(form: HTMLFormElement): Promise<void> {
+    const kind = form.dataset.form as FormKind | undefined;
+    if (!kind) return;
+    const t = translate.bind(null, getSettings().language);
+    const errorEl = form.querySelector<HTMLElement>('[data-form-error]');
+    const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const showError = (message: string): void => {
+      if (!errorEl) return;
+      errorEl.textContent = message;
+      errorEl.hidden = false;
+    };
+    if (errorEl) {
+      errorEl.hidden = true;
+      errorEl.textContent = '';
+    }
+    if (submitButton) {
+      submitButton.disabled = true;
+      submitButton.dataset.label = submitButton.textContent ?? '';
+      submitButton.textContent = t('form.submitting');
+    }
+    const restoreButton = (): void => {
+      if (!submitButton) return;
+      submitButton.disabled = false;
+      if (submitButton.dataset.label) submitButton.textContent = submitButton.dataset.label;
+    };
+
+    const data = new FormData(form);
+    const get = (name: string): string => String(data.get(name) ?? '').trim();
+    const raw = (name: string): string => String(data.get(name) ?? '');
+
+    try {
+      switch (kind) {
+        case 'login': {
+          const account = await authApi.login({ email: get('email'), password: raw('password') });
+          currentAccount = account;
+          await refreshContent();
+          navigate('#/profile');
+          break;
+        }
+        case 'register': {
+          const account = await authApi.register({
+            handle: get('handle').toLowerCase(),
+            name: get('name'),
+            email: get('email'),
+            password: raw('password'),
+          });
+          currentAccount = account;
+          await refreshContent();
+          navigate('#/profile');
+          break;
+        }
+        case 'work': {
+          const work = await contentApi.createWork({
+            icon: get('icon') as IconName,
+            title: get('title'),
+            titleEn: get('titleEn'),
+            summary: get('summary'),
+            summaryEn: get('summaryEn'),
+            tags: splitTags(get('tags')),
+            link: get('link'),
+          });
+          await refreshContent();
+          navigate(`#/works/${encodeURIComponent(work.id)}`);
+          break;
+        }
+        case 'discussion': {
+          const discussion = await contentApi.createDiscussion({
+            title: get('title'),
+            titleEn: get('titleEn'),
+            summary: get('summary'),
+            summaryEn: get('summaryEn'),
+            tags: splitTags(get('tags')),
+          });
+          await refreshContent();
+          navigate(`#/discussions/${encodeURIComponent(discussion.id)}`);
+          break;
+        }
+        case 'reply': {
+          const discussionId = form.dataset.discussionId ?? '';
+          await contentApi.createReply(discussionId, { body: raw('body').trim() });
+          await refreshContent();
+          render({ entering: false });
+          break;
+        }
+      }
+    } catch (error) {
+      console.error('Form submit failed', error);
+      restoreButton();
+      showError(errorMessage(error, t));
+    }
+  }
+
+  async function handleLogout(): Promise<void> {
+    try {
+      await authApi.logout();
+    } catch (error) {
+      console.warn('Logout failed', error);
+    }
+    currentAccount = null;
+    navigate('#/home');
+  }
+
   root.addEventListener('click', (event) => {
     const target = event.target as Element | null;
+    const logout = target?.closest<HTMLElement>('[data-action="logout"]');
+    if (logout) {
+      event.preventDefault();
+      void handleLogout();
+      return;
+    }
     const toggle = target?.closest<HTMLElement>('[data-setting]');
     if (!toggle) return;
     const key = toggle.dataset.setting;
@@ -79,6 +226,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (next.notifications) {
       showToast(translate(next.language, 'toast.updated'));
     }
+  });
+
+  root.addEventListener('submit', (event) => {
+    const form = event.target as HTMLFormElement | null;
+    if (!form || !form.matches('form[data-form]')) return;
+    event.preventDefault();
+    void handleForm(form);
   });
 
   window.addEventListener('hashchange', () => {

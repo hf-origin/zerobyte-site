@@ -61,6 +61,14 @@ export function renderAccountProfile(account: Account, ctx: ViewContext): ViewRe
         : `<span class="profile-link">${escapeHtml(link.label)}</span>`,
     )
     .join('<span class="link-sep" aria-hidden="true">·</span>');
+  const bioText = pick(account.bio, lang);
+  const findMeHtml =
+    account.links.length > 0
+      ? `<section class="find-me" aria-labelledby="find-me-title">
+          <h2 class="links-title" id="find-me-title">${escapeHtml(t('profile.findMe'))}</h2>
+          <div class="links-body">${linksHtml}</div>
+        </section>`
+      : '';
 
   return {
     title: account.name,
@@ -70,14 +78,11 @@ export function renderAccountProfile(account: Account, ctx: ViewContext): ViewRe
         <div class="profile-body">
           <h2 class="profile-name">${escapeHtml(account.name)}</h2>
           <p class="profile-role">${escapeHtml(pick(account.role, lang))}</p>
-          <p class="profile-bio">${escapeHtml(pick(account.bio, lang))}</p>
+          ${bioText ? `<p class="profile-bio">${escapeHtml(bioText)}</p>` : ''}
         </div>
       </article>
       <div class="stats">${statsHtml}</div>
-      <section class="find-me" aria-labelledby="find-me-title">
-        <h2 class="links-title" id="find-me-title">${escapeHtml(t('profile.findMe'))}</h2>
-        <div class="links-body">${linksHtml}</div>
-      </section>`,
+      ${findMeHtml}`,
   };
 }
 

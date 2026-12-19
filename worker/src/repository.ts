@@ -1,0 +1,194 @@
+import { siteContent } from '../../src/data/content';
+import type {
+  Account,
+  AccountLink,
+  Discussion,
+  DiscussionReply,
+  IconName,
+  Localized,
+  SiteContent,
+  Work,
+} from '../../src/shared/types';
+import type { Env } from './env';
+
+export interface UserRow {
+  id: string;
+  handle: string;
+  email: string;
+  password_hash: string;
+  name: string;
+  avatar: string;
+  role_zh: string;
+  role_en: string;
+  bio_zh: string;
+  bio_en: string;
+  links_json: string;
+  created_at: string;
+}
+
+export interface WorkRow {
+  id: string;
+  author_id: string;
+  author_handle: string;
+  icon: string;
+  title_zh: string;
+  title_en: string;
+  summary_zh: string;
+  summary_en: string;
+  tags_json: string;
+  link: string;
+  created_at: string;
+}
+
+export interface DiscussionRow {
+  id: string;
+  author_id: string;
+  author_handle: string;
+  votes: number;
+  title_zh: string;
+  title_en: string;
+  summary_zh: string;
+  summary_en: string;
+  tags_json: string;
+  created_at: string;
+  reply_count: number;
+}
+
+export interface ReplyRow {
+  id: string;
+  discussion_id: string;
+  author_handle: string;
+  body: string;
+  created_at: string;
+}
+
+function parseStringArray(json: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is string => typeof item === 'string' && item.length > 0);
+  } catch {
+    return [];
+  }
+}
+
+function parseLinks(json: string): AccountLink[] {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is AccountLink =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof (item as AccountLink).label === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
+function localizedTags(tags: string[]): Localized[] {
+  return tags.map((tag) => ({ zh: tag, en: tag }));
+}
+
+function dateLabel(createdAt: string): string {
+  return createdAt.slice(0, 10);
+}
+
+export function toAccount(row: UserRow): Account {
+  return {
+    handle: row.handle,
+    name: row.name,
+    avatar: row.avatar,
+    role: {
+      zh: row.role_zh || '成员',
+      en: row.role_en || row.role_zh || 'Member',
+    },
+    bio: {
+      zh: row.bio_zh || '',
+      en: row.bio_en || row.bio_zh || '',
+    },
+    links: parseLinks(row.links_json),
+  };
+}
+
+export function mapWorkRow(row: WorkRow): Work {
+  const work: Work = {
+    id: row.id,
+    author: row.author_handle,
+    icon: row.icon as IconName,
+    title: { zh: row.title_zh, en: row.title_en || row.title_zh },
+    summary: { zh: row.summary_zh, en: row.summary_en || row.summary_zh },
+    tags: localizedTags(parseStringArray(row.tags_json)),
+  };
+  if (row.link) work.link = row.link;
+  return work;
+}
+
+export function mapReplyRow(row: ReplyRow): DiscussionReply {
+  return {
+    id: row.id,
+    author: row.author_handle,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+export async function buildSiteContent(env: Env): Promise<SiteContent> {
+  const [usersResult, worksResult, discussionsResult, repliesResult] = await Promise.all([
+    env.DB.prepare('SELECT * FROM users ORDER BY created_at ASC').all<UserRow>(),
+    env.DB.prepare(
+      `SELECT w.*, u.handle AS author_handle
+       FROM works w JOIN users u ON u.id = w.author_id
+       ORDER BY w.created_at DESC`,
+    ).all<WorkRow>(),
+    env.DB.prepare(
+      `SELECT d.*, u.handle AS author_handle,
+        (SELECT COUNT(*) FROM replies r WHERE r.discussion_id = d.id) AS reply_count
+       FROM discussions d JOIN users u ON u.id = d.author_id
+       ORDER BY d.created_at DESC`,
+    ).all<DiscussionRow>(),
+    env.DB.prepare(
+      `SELECT r.id, r.discussion_id, r.body, r.created_at, u.handle AS author_handle
+       FROM replies r JOIN users u ON u.id = r.author_id
+       ORDER BY r.created_at ASC`,
+    ).all<ReplyRow>(),
+  ]);
+
+  const accounts = new Map<string, Account>();
+  for (const account of siteContent.accounts ?? []) accounts.set(account.handle, account);
+  for (const row of usersResult.results ?? []) {
+    const account = toAccount(row);
+    accounts.set(account.handle, account);
+  }
+
+  const repliesByDiscussion = new Map<string, DiscussionReply[]>();
+  for (const row of repliesResult.results ?? []) {
+    const list = repliesByDiscussion.get(row.discussion_id) ?? [];
+    list.push(mapReplyRow(row));
+    repliesByDiscussion.set(row.discussion_id, list);
+  }
+
+  const works: Work[] = (worksResult.results ?? []).map(mapWorkRow);
+  const discussions: Discussion[] = (discussionsResult.results ?? []).map((row) => {
+    const repliesList = repliesByDiscussion.get(row.id) ?? [];
+    return {
+      id: row.id,
+      author: row.author_handle,
+      votes: row.votes,
+      title: { zh: row.title_zh, en: row.title_en || row.title_zh },
+      summary: { zh: row.summary_zh, en: row.summary_en || row.summary_zh },
+      tags: localizedTags(parseStringArray(row.tags_json)),
+      replies: Number(row.reply_count) || repliesList.length,
+      time: { zh: dateLabel(row.created_at), en: dateLabel(row.created_at) },
+      repliesList,
+    };
+  });
+
+  return {
+    site: siteContent.site,
+    accounts: [...accounts.values()],
+    works,
+    discussions,
+  };
+}

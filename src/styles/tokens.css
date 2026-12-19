@@ -8,6 +8,7 @@
   --text-muted: #8b93a2;
   --accent: #3f51d8;
   --on-accent: #ffffff;
+  --danger: #d14343;
   --accent-soft: #eef1ff;
   --accent-softer: #f5f7ff;
   --border: #eef0f4;
@@ -32,6 +33,7 @@
   --text-muted: #7e8797;
   --accent: #8f9cff;
   --on-accent: #0e1015;
+  --danger: #ff8f8f;
   --accent-soft: #222a55;
   --accent-softer: #1a2038;
   --border: #242a37;

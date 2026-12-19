@@ -28,6 +28,8 @@ export interface Work {
   title: Localized;
   summary: Localized;
   tags: Localized[];
+  /** 可选的外部链接（http/https） */
+  link?: string;
 }
 
 export interface Discussion {
@@ -40,6 +42,15 @@ export interface Discussion {
   tags: Localized[];
   replies: number;
   time: Localized;
+  repliesList: DiscussionReply[];
+}
+
+export interface DiscussionReply {
+  id: string;
+  /** 回复者的账号 handle */
+  author: string;
+  body: string;
+  createdAt: string;
 }
 
 export interface AccountLink {
@@ -81,6 +92,56 @@ export interface HealthResponse {
 /** Cloudflare Worker `GET /api/me` 的响应体；未登录时 `account` 为 null。 */
 export interface MeResponse {
   account: Account | null;
+}
+
+export interface RegisterInput {
+  email: string;
+  password: string;
+  handle: string;
+  name: string;
+}
+
+export interface LoginInput {
+  email: string;
+  password: string;
+}
+
+export interface CreateWorkInput {
+  icon: IconName;
+  title: string;
+  titleEn?: string;
+  summary: string;
+  summaryEn?: string;
+  tags: string[];
+  link?: string;
+}
+
+export interface CreateDiscussionInput {
+  title: string;
+  titleEn?: string;
+  summary: string;
+  summaryEn?: string;
+  tags: string[];
+}
+
+export interface CreateReplyInput {
+  body: string;
+}
+
+export interface AccountResponse {
+  account: Account;
+}
+
+export interface WorkResponse {
+  work: Work;
+}
+
+export interface DiscussionResponse {
+  discussion: Discussion;
+}
+
+export interface ReplyResponse {
+  reply: DiscussionReply;
 }
 
 /** 设置页里的四个偏好，全部持久化在本地。 */

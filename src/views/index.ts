@@ -1,11 +1,16 @@
 import type { Route } from '../app/router';
 import { escapeHtml } from '../lib/html';
 import type { ViewContext, ViewResult } from './context';
-import { renderDiscussions, renderDiscussionDetail } from './discussions';
+import { renderLogin, renderRegister } from './auth';
+import {
+  renderDiscussions,
+  renderDiscussionDetail,
+  renderDiscussionNew,
+} from './discussions';
 import { renderHome } from './home';
 import { renderAccountProfile, renderMyProfile } from './profile';
 import { renderSettings } from './settings';
-import { renderWorks, renderWorkDetail } from './works';
+import { renderWorks, renderWorkDetail, renderWorkNew } from './works';
 
 export type { ViewContext, ViewResult } from './context';
 
@@ -43,6 +48,14 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       const account = ctx.content.accounts.find((item) => item.handle === route.handle);
       return account ? renderAccountProfile(account, ctx) : renderNotFound(ctx);
     }
+    case 'login':
+      return renderLogin(ctx);
+    case 'register':
+      return renderRegister(ctx);
+    case 'workNew':
+      return renderWorkNew(ctx);
+    case 'discussionNew':
+      return renderDiscussionNew(ctx);
     case 'settings':
       return renderSettings(ctx);
     case 'notFound':

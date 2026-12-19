@@ -9,6 +9,10 @@ export type Route =
   | { name: 'profile' }
   | { name: 'account'; handle: string }
   | { name: 'settings' }
+  | { name: 'login' }
+  | { name: 'register' }
+  | { name: 'workNew' }
+  | { name: 'discussionNew' }
   | { name: 'notFound' };
 
 /**
@@ -37,15 +41,21 @@ export function parseRoute(hash: string): Route {
     case 'home':
       return id ? { name: 'notFound' } : { name: 'home' };
     case 'works':
-      return id ? { name: 'work', id } : { name: 'works' };
+      if (!id) return { name: 'works' };
+      return id === 'new' ? { name: 'workNew' } : { name: 'work', id };
     case 'discussions':
-      return id ? { name: 'discussion', id } : { name: 'discussions' };
+      if (!id) return { name: 'discussions' };
+      return id === 'new' ? { name: 'discussionNew' } : { name: 'discussion', id };
     case 'profile':
       return id ? { name: 'notFound' } : { name: 'profile' };
     case 'u':
       return id ? { name: 'account', handle: id } : { name: 'notFound' };
     case 'settings':
       return id ? { name: 'notFound' } : { name: 'settings' };
+    case 'login':
+      return id ? { name: 'notFound' } : { name: 'login' };
+    case 'register':
+      return id ? { name: 'notFound' } : { name: 'register' };
     default:
       return { name: 'notFound' };
   }
@@ -71,9 +81,11 @@ export function navKeyOf(route: Route): NavKey | null {
       return 'home';
     case 'works':
     case 'work':
+    case 'workNew':
       return 'works';
     case 'discussions':
     case 'discussion':
+    case 'discussionNew':
       return 'discussions';
     case 'profile':
     case 'account':

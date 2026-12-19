@@ -12,4 +12,10 @@ workers_dev = true
 preview_urls = false
 
 [vars]
-ALLOWED_ORIGIN = "*"
+ALLOWED_ORIGINS = "https://jl0.cc.cd,https://www.jl0.cc.cd,http://localhost:5173"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "zerobyte-site-db"
+database_id = "548fdd25-ff93-4580-9a0a-72d9bde73d44"
+migrations_dir = "migrations"

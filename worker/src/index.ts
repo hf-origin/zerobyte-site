@@ -1,57 +1,381 @@
-import { siteContent } from '../../src/data/content';
-import type { HealthResponse, MeResponse, SiteResponse } from '../../src/shared/types';
+import type {
+  Account,
+  Discussion,
+  DiscussionReply,
+  IconName,
+  SiteResponse,
+  Work,
+} from '../../src/shared/types';
+import {
+  clearSessionCookie,
+  createSession,
+  deleteSession,
+  getSessionToken,
+  getSessionUser,
+  hashPassword,
+  sessionCookie,
+  verifyPassword,
+} from './auth';
+import type { Env } from './env';
+import { errorResponse, jsonResponse, preflight, readJson } from './http';
+import { buildSiteContent, mapWorkRow, toAccount } from './repository';
+import type { UserRow, WorkRow } from './repository';
 
-export interface Env {
-  /** 允许跨域的来源，部署时在 wrangler.toml / 控制台配置；`*` 表示不限制。 */
-  ALLOWED_ORIGIN?: string;
+export type { Env } from './env';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const HANDLE_PATTERN = /^[a-z0-9_-]{3,20}$/;
+const ALLOWED_ICONS: readonly IconName[] = [
+  'code',
+  'star',
+  'folder',
+  'home',
+  'card',
+  'comments',
+  'gear',
+  'arrow',
+  'back',
+  'palette',
+  'globe',
+  'bell',
+  'lock',
+];
+
+function text(value: unknown, maxLength: number): string {
+  return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 }
 
-function json(body: unknown, status: number, env: Env): Response {
-  return new Response(JSON.stringify(body), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store',
-      'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
-    },
+function parseTags(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const tags = value
+    .filter((item): item is string => typeof item === 'string')
+    .map((item) => item.trim())
+    .filter(Boolean);
+  return [...new Set(tags)].slice(0, 6).map((tag) => tag.slice(0, 24));
+}
+
+function isHttpUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function firstChar(value: string): string {
+  return Array.from(value)[0]?.toUpperCase() ?? '?';
+}
+
+async function handleRegister(request: Request, env: Env): Promise<Response> {
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+
+  const email = text(body.email, 254).toLowerCase();
+  const password = typeof body.password === 'string' ? body.password : '';
+  const handle = text(body.handle, 20).toLowerCase();
+  const name = text(body.name, 40);
+
+  if (!EMAIL_PATTERN.test(email)) return errorResponse(request, env, 400, '邮箱格式不正确');
+  if (password.length < 8) return errorResponse(request, env, 400, '密码至少 8 位');
+  if (password.length > 128) return errorResponse(request, env, 400, '密码过长');
+  if (!HANDLE_PATTERN.test(handle)) {
+    return errorResponse(request, env, 400, '用户名需为 3–20 位小写字母、数字、- 或 _');
+  }
+  if (!name) return errorResponse(request, env, 400, '请填写显示名称');
+
+  const existing = await env.DB.prepare(
+    'SELECT id FROM users WHERE email = ? OR handle = ?',
+  )
+    .bind(email, handle)
+    .first<{ id: string }>();
+  if (existing) return errorResponse(request, env, 409, '邮箱或用户名已被使用');
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const avatar = firstChar(name);
+  const passwordHash = await hashPassword(password);
+  try {
+    await env.DB.prepare(
+      `INSERT INTO users
+        (id, handle, email, password_hash, name, avatar, role_zh, role_en, bio_zh, bio_en, links_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(id, handle, email, passwordHash, name, avatar, '成员', 'Member', '', '', '[]', now)
+      .run();
+  } catch (error) {
+    console.error('register insert failed', error);
+    return errorResponse(request, env, 409, '邮箱或用户名已被使用');
+  }
+
+  const row: UserRow = {
+    id,
+    handle,
+    email,
+    password_hash: passwordHash,
+    name,
+    avatar,
+    role_zh: '成员',
+    role_en: 'Member',
+    bio_zh: '',
+    bio_en: '',
+    links_json: '[]',
+    created_at: now,
+  };
+  const account: Account = toAccount(row);
+  const token = await createSession(env, id);
+  return jsonResponse(request, env, { account }, 201, {
+    'Set-Cookie': sessionCookie(request, token),
   });
+}
+
+async function handleLogin(request: Request, env: Env): Promise<Response> {
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const email = text(body.email, 254).toLowerCase();
+  const password = typeof body.password === 'string' ? body.password : '';
+  if (!email || !password) return errorResponse(request, env, 400, '请填写邮箱和密码');
+
+  const row = await env.DB.prepare('SELECT * FROM users WHERE email = ?')
+    .bind(email)
+    .first<UserRow>();
+  if (!row) return errorResponse(request, env, 401, '邮箱或密码错误');
+  const valid = await verifyPassword(password, row.password_hash);
+  if (!valid) return errorResponse(request, env, 401, '邮箱或密码错误');
+
+  const token = await createSession(env, row.id);
+  return jsonResponse(
+    request,
+    env,
+    { account: toAccount(row) },
+    200,
+    { 'Set-Cookie': sessionCookie(request, token) },
+  );
+}
+
+async function handleLogout(request: Request, env: Env): Promise<Response> {
+  const token = getSessionToken(request);
+  if (token) await deleteSession(env, token);
+  return jsonResponse(
+    request,
+    env,
+    { ok: true },
+    200,
+    { 'Set-Cookie': clearSessionCookie(request) },
+  );
+}
+
+async function handleMe(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  return jsonResponse(request, env, { account: user ? toAccount(user) : null });
+}
+
+async function handleCreateWork(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+
+  const icon =
+    typeof body.icon === 'string' && ALLOWED_ICONS.includes(body.icon as IconName)
+      ? (body.icon as IconName)
+      : 'code';
+  const title = text(body.title, 80);
+  const titleEn = text(body.titleEn, 80);
+  const summary = text(body.summary, 500);
+  const summaryEn = text(body.summaryEn, 500);
+  const tags = parseTags(body.tags);
+  const link = text(body.link, 500);
+
+  if (!title) return errorResponse(request, env, 400, '请填写中文标题');
+  if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
+  if (link && !isHttpUrl(link)) {
+    return errorResponse(request, env, 400, '外部链接必须以 http:// 或 https:// 开头');
+  }
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO works
+      (id, author_id, icon, title_zh, title_en, summary_zh, summary_en, tags_json, link, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      id,
+      user.id,
+      icon,
+      title,
+      titleEn,
+      summary,
+      summaryEn,
+      JSON.stringify(tags),
+      link,
+      now,
+    )
+    .run();
+
+  const row: WorkRow = {
+    id,
+    author_id: user.id,
+    author_handle: user.handle,
+    icon,
+    title_zh: title,
+    title_en: titleEn,
+    summary_zh: summary,
+    summary_en: summaryEn,
+    tags_json: JSON.stringify(tags),
+    link,
+    created_at: now,
+  };
+  const work: Work = mapWorkRow(row);
+  return jsonResponse(request, env, { work }, 201);
+}
+
+async function handleCreateDiscussion(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+
+  const title = text(body.title, 120);
+  const titleEn = text(body.titleEn, 120);
+  const summary = text(body.summary, 1000);
+  const summaryEn = text(body.summaryEn, 1000);
+  const tags = parseTags(body.tags);
+
+  if (!title) return errorResponse(request, env, 400, '请填写中文标题');
+  if (!summary) return errorResponse(request, env, 400, '请填写中文描述');
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO discussions
+      (id, author_id, votes, title_zh, title_en, summary_zh, summary_en, tags_json, created_at)
+     VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, user.id, title, titleEn, summary, summaryEn, JSON.stringify(tags), now)
+    .run();
+
+  const date = now.slice(0, 10);
+  const discussion: Discussion = {
+    id,
+    author: user.handle,
+    votes: 0,
+    title: { zh: title, en: titleEn || title },
+    summary: { zh: summary, en: summaryEn || summary },
+    tags: tags.map((tag) => ({ zh: tag, en: tag })),
+    replies: 0,
+    time: { zh: date, en: date },
+    repliesList: [],
+  };
+  return jsonResponse(request, env, { discussion }, 201);
+}
+
+async function handleCreateReply(
+  request: Request,
+  env: Env,
+  discussionId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+
+  const content = text(body.body, 2000);
+  if (!content) return errorResponse(request, env, 400, '回复内容不能为空');
+
+  const discussion = await env.DB.prepare('SELECT id FROM discussions WHERE id = ?')
+    .bind(discussionId)
+    .first<{ id: string }>();
+  if (!discussion) return errorResponse(request, env, 404, '讨论不存在');
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    'INSERT INTO replies (id, discussion_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)',
+  )
+    .bind(id, discussionId, user.id, content, now)
+    .run();
+
+  const reply: DiscussionReply = {
+    id,
+    author: user.handle,
+    body: content,
+    createdAt: now,
+  };
+  return jsonResponse(request, env, { reply }, 201);
+}
+
+function methodNotAllowed(request: Request, env: Env): Response {
+  return errorResponse(request, env, 405, '不支持的请求方法');
 }
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method === 'OPTIONS') {
-      return new Response(null, {
-        status: 204,
-        headers: {
-          'Access-Control-Allow-Origin': env.ALLOWED_ORIGIN ?? '*',
-          'Access-Control-Allow-Methods': 'GET, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Accept',
-        },
-      });
-    }
-
-    if (request.method !== 'GET') {
-      return json({ error: 'method_not_allowed' }, 405, env);
-    }
+    if (request.method === 'OPTIONS') return preflight(request, env);
 
     const { pathname } = new URL(request.url);
+    const method = request.method;
 
-    if (pathname === '/api/health') {
-      const body: HealthResponse = { ok: true };
-      return json(body, 200, env);
+    try {
+      if (pathname === '/api/health') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return jsonResponse(request, env, { ok: true });
+      }
+
+      if (pathname === '/api/site') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        const content = await buildSiteContent(env);
+        const response: SiteResponse = { content };
+        return jsonResponse(request, env, response);
+      }
+
+      if (pathname === '/api/me') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleMe(request, env);
+      }
+
+      if (pathname === '/api/auth/register') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleRegister(request, env);
+      }
+
+      if (pathname === '/api/auth/login') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleLogin(request, env);
+      }
+
+      if (pathname === '/api/auth/logout') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleLogout(request, env);
+      }
+
+      if (pathname === '/api/works') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleCreateWork(request, env);
+      }
+
+      if (pathname === '/api/discussions') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleCreateDiscussion(request, env);
+      }
+
+      const replyMatch = /^\/api\/discussions\/([^/]+)\/replies$/.exec(pathname);
+      if (replyMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let discussionId = replyMatch[1];
+        try {
+          discussionId = decodeURIComponent(discussionId);
+        } catch {
+          // keep raw segment
+        }
+        return handleCreateReply(request, env, discussionId);
+      }
+
+      return errorResponse(request, env, 404, '接口不存在');
+    } catch (error) {
+      console.error('worker request failed', error);
+      return errorResponse(request, env, 500, '服务器错误，请稍后重试');
     }
-
-    if (pathname === '/api/site') {
-      const body: SiteResponse = { content: siteContent };
-      return json(body, 200, env);
-    }
-
-    // 账号系统尚未接入认证：始终返回匿名会话。接入后在这里解析登录态并返回当前账号。
-    if (pathname === '/api/me') {
-      const body: MeResponse = { account: null };
-      return json(body, 200, env);
-    }
-
-    return json({ error: 'not_found' }, 404, env);
   },
 } satisfies { fetch: (request: Request, env: Env) => Promise<Response> };

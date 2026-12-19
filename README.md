@@ -45,8 +45,12 @@ src/
     tokens.css              颜色、阴影、圆角等设计变量（含深色主题）
     base.css / layout.css / views.css
 worker/
-  src/index.ts              Cloudflare Worker API
-  wrangler.toml             Worker 配置
+  src/index.ts              Worker 路由与接口
+  src/auth.ts               密码哈希（PBKDF2）与会话 Cookie
+  src/repository.ts         D1 查询与 SiteContent 组装
+  src/http.ts               JSON / CORS / 错误响应
+  migrations/0001_init.sql  用户、会话、作品、讨论、回复表
+  wrangler.toml             Worker / D1 / 自定义域配置
 ```
 
 ## 功能说明（纯静态模式）
@@ -114,7 +118,15 @@ worker/
 
 旧站已验证橙云 + GitHub Pages 可以长期使用（GitHub 证书也能在橙云下续签）；之后不要反复改 NS 或重存 GitHub 自定义域。
 
-### 6. 部署 Worker（zone 变 Active 后，与 zone 同账号）
+### 6. 部署 Worker 与 D1（zone 变 Active 后，与 zone 同账号）
+
+D1 数据库 `zerobyte-site-db` 与绑定已经写入 `worker/wrangler.toml`。首次部署或迁移脚本更新后先执行：
+
+```bash
+npm run worker:db:migrate    # 应用 worker/migrations 到线上 D1
+```
+
+然后部署 Worker：
 
 ```bash
 npx wrangler whoami
@@ -134,7 +146,13 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | --- | --- | --- |
 | GET | `/api/site` | `{ content: SiteContent }` |
 | GET | `/api/health` | `{ ok: true }` |
-| GET | `/api/me` | `{ account: Account \| null }`（当前未接入认证，返回 `{ account: null }`） |
+| GET | `/api/me` | `{ account: Account \| null }`（未登录返回 `{ account: null }`） |
+| POST | `/api/auth/register` | 注册并登录：`{ email, password, handle, name }` → 设置会话 Cookie，返回 `{ account }` |
+| POST | `/api/auth/login` | 登录：`{ email, password }` → 设置会话 Cookie，返回 `{ account }` |
+| POST | `/api/auth/logout` | 退出登录并清除 Cookie |
+| POST | `/api/works` | 登录后发布作品：`{ icon, title, titleEn?, summary, summaryEn?, tags, link? }` → `{ work }` |
+| POST | `/api/discussions` | 登录后发起讨论：`{ title, titleEn?, summary, summaryEn?, tags }` → `{ discussion }` |
+| POST | `/api/discussions/:id/replies` | 登录后回复：`{ body }` → `{ reply }` |
 
 前端 workflow 的 `VITE_SITE_API_BASE` 已指向 `https://api.jl0.cc.cd`；即使 Worker 暂时没通，前端也会回退到内置静态数据（`FallbackSiteApi`），页面不会空白。
 
@@ -147,15 +165,31 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 ### 本地 Worker 开发
 
 ```bash
+npm run worker:db:migrate:local   # 先应用本地 D1 迁移
 npm run worker:dev      # 本地启动 Worker（wrangler dev）
 npm run worker:check    # 干跑打包检查
 ```
+
+本地联调：`VITE_SITE_API_BASE=http://127.0.0.1:8787 npm run dev`，前端地址是
+`http://localhost:5173`（已在 Worker 的 `ALLOWED_ORIGINS` 中允许）。
 
 让前端切到 Worker 的三种方式：workflow 里的 `VITE_SITE_API_BASE`（推荐）、部署 HTML 里加
 `<meta name="site-api-base" content="https://api.jl0.cc.cd" />`、或设置
 `window.__SITE_API_BASE__ = 'https://api.jl0.cc.cd'`。
 
-`wrangler.toml` 里的 `ALLOWED_ORIGIN` 控制 CORS 来源，部署时改成自己的正式域名（或保持 `*`）。
+`wrangler.toml` 里的 `ALLOWED_ORIGINS` 是逗号分隔的精确来源白名单（带 credentials 的 CORS 不能使用 `*`），
+默认包含 `https://jl0.cc.cd`、`https://www.jl0.cc.cd`、`http://localhost:5173`。换正式域名时记得同步修改。
+
+## 账号与发布功能（D1）
+
+- **注册 / 登录**：`#/register`、`#/login`，邮箱 + 密码。密码使用 PBKDF2-SHA256（10 万次迭代 + 随机盐）存储；会话是 30 天有效的 HttpOnly Cookie（`SameSite=Lax`，HTTPS 下加 `Secure`），Cookie 只保存在 `api.jl0.cc.cd` 上。
+- **我的主页**：登录后 `#/profile` 显示当前账号主页；公开主页是 `#/u/:handle`。
+- **发布作品**：作品页右上角「发布作品」→ `#/works/new`；必填中文标题/简介，英文可选；标签用逗号分隔（最多 6 个）；外部链接仅允许 `http(s)://`。发布后进入作品详情页。
+- **发起讨论**：讨论页右上角「发起讨论」→ `#/discussions/new`；发布后进入讨论详情页。
+- **回复讨论**：讨论详情页底部有回复区；登录后可提交回复，未登录显示登录入口。
+- **权限**：发布作品/讨论/回复都需要登录；作者身份由会话决定（请求体里的作者字段会被忽略）。目前未实现编辑/删除、邮箱验证、找回密码、管理员后台。
+- **无图片上传**：头像暂时取显示名称首字符；未引入 R2。
+- **本地/静态预览**：未配置 `VITE_SITE_API_BASE` 时前端为纯静态模式，登录与发布会提示「未连接后端」。
 
 ## 未来扩展点
 
@@ -163,6 +197,6 @@ npm run worker:check    # 干跑打包检查
 - **新内容类型**：在 `src/shared/types.ts` 扩展类型与 `SiteContent`，Worker 与前端共用同一份类型。
 - **填充真实作品 / 讨论**：在 `src/data/content.ts` 按 `Work` / `Discussion` 结构追加即可（`title`、`summary`、`tags`、`time` 均需提供 `zh` 与 `en` 两份文案）。
 - **换数据源**：保持 `SiteApi` 接口不变，新增实现（D1 / KV / R2 / 第三方 CMS）并在 `createSiteApi()` 选择即可。
-- **接后端读写 / 登录系统**：在 Worker 里加 `POST/PUT` 路由并复用 `json()` 与 CORS 头；`SessionApi` 与 `/api/me` 已经就位，认证完成后把逻辑账户填进去即可；前端接口扩展写在 `src/services/api.ts`。
+- **账号与发布扩展**：编辑/删除内容、管理员后台、邮箱验证、找回密码、图片上传（R2）都可以在现有 `worker/src/` 模块与 `src/services/api.ts` 上继续加。
 - **持久化偏好**：`Settings` 是纯数据，可在有账号体系后同步到 Worker。
 - **设计系统**：主题变量集中在 `src/styles/tokens.css`；图标集中在 `src/components/icons.ts`。

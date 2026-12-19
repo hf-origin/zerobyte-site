@@ -1,5 +1,72 @@
 import { siteContent } from '../data/content';
-import type { Account, MeResponse, SiteContent, SiteResponse } from '../shared/types';
+import type {
+  Account,
+  AccountResponse,
+  CreateDiscussionInput,
+  CreateReplyInput,
+  CreateWorkInput,
+  Discussion,
+  DiscussionReply,
+  DiscussionResponse,
+  LoginInput,
+  MeResponse,
+  RegisterInput,
+  ReplyResponse,
+  SiteContent,
+  SiteResponse,
+  Work,
+  WorkResponse,
+} from '../shared/types';
+
+/** API 调用错误；`code === 'offline'` 表示当前为离线静态模式。 */
+export class ApiError extends Error {
+  constructor(
+    public readonly status: number,
+    message: string,
+    public readonly code?: string,
+  ) {
+    super(message);
+    this.name = 'ApiError';
+  }
+}
+
+function normalizeBase(baseUrl: string): string {
+  return baseUrl.replace(/\/+$/, '');
+}
+
+async function requestJson<T>(
+  baseUrl: string,
+  path: string,
+  init: RequestInit = {},
+): Promise<T> {
+  const headers: Record<string, string> = { Accept: 'application/json' };
+  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  const existing = init.headers as Record<string, string> | undefined;
+  const response = await fetch(`${normalizeBase(baseUrl)}${path}`, {
+    credentials: 'include',
+    ...init,
+    headers: { ...headers, ...(existing ?? {}) },
+  });
+  const raw = await response.text();
+  let payload: unknown;
+  if (raw) {
+    try {
+      payload = JSON.parse(raw) as unknown;
+    } catch {
+      payload = undefined;
+    }
+  }
+  if (!response.ok) {
+    const message =
+      payload &&
+      typeof payload === 'object' &&
+      typeof (payload as { error?: unknown }).error === 'string'
+        ? (payload as { error: string }).error
+        : `HTTP ${response.status}`;
+    throw new ApiError(response.status, message);
+  }
+  return payload as T;
+}
 
 /**
  * 站点内容接口。所有视图只依赖这个接口，不直接依赖数据源。
@@ -10,12 +77,21 @@ export interface SiteApi {
   getSiteContent(): Promise<SiteContent>;
 }
 
-/**
- * 当前登录会话接口。静态模式下没有登录系统，始终返回 null（匿名）。
- * 接入认证后（例如 Worker 的 Cookie 或 Bearer Token），这里会返回当前账号。
- */
+/** 当前登录会话接口。 */
 export interface SessionApi {
   getCurrentAccount(): Promise<Account | null>;
+}
+
+export interface AuthApi {
+  register(input: RegisterInput): Promise<Account>;
+  login(input: LoginInput): Promise<Account>;
+  logout(): Promise<void>;
+}
+
+export interface ContentApi {
+  createWork(input: CreateWorkInput): Promise<Work>;
+  createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
+  createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
 }
 
 export class StaticSiteApi implements SiteApi {
@@ -27,6 +103,38 @@ export class StaticSiteApi implements SiteApi {
 export class StaticSessionApi implements SessionApi {
   async getCurrentAccount(): Promise<Account | null> {
     return null;
+  }
+}
+
+function offlineError(): ApiError {
+  return new ApiError(0, 'offline', 'offline');
+}
+
+export class StaticAuthApi implements AuthApi {
+  register(_input: RegisterInput): Promise<Account> {
+    return Promise.reject(offlineError());
+  }
+
+  login(_input: LoginInput): Promise<Account> {
+    return Promise.reject(offlineError());
+  }
+
+  logout(): Promise<void> {
+    return Promise.reject(offlineError());
+  }
+}
+
+export class StaticContentApi implements ContentApi {
+  createWork(_input: CreateWorkInput): Promise<Work> {
+    return Promise.reject(offlineError());
+  }
+
+  createDiscussion(_input: CreateDiscussionInput): Promise<Discussion> {
+    return Promise.reject(offlineError());
+  }
+
+  createReply(_discussionId: string, _input: CreateReplyInput): Promise<DiscussionReply> {
+    return Promise.reject(offlineError());
   }
 }
 
@@ -68,17 +176,11 @@ export class HttpSiteApi implements SiteApi {
   private readonly baseUrl: string;
 
   constructor(baseUrl: string) {
-    this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.baseUrl = normalizeBase(baseUrl);
   }
 
   async getSiteContent(): Promise<SiteContent> {
-    const response = await fetch(`${this.baseUrl}/api/site`, {
-      headers: { Accept: 'application/json' },
-    });
-    if (!response.ok) {
-      throw new Error(`Site API responded with ${response.status}`);
-    }
-    const payload = (await response.json()) as SiteResponse;
+    const payload = await requestJson<SiteResponse>(this.baseUrl, '/api/site');
     if (!payload || typeof payload !== 'object' || !payload.content) {
       throw new Error('Site API returned an unexpected payload');
     }
@@ -90,11 +192,12 @@ export class HttpSessionApi implements SessionApi {
   private readonly baseUrl: string;
 
   constructor(baseUrl: string) {
-    this.baseUrl = baseUrl.replace(/\/+$/, '');
+    this.baseUrl = normalizeBase(baseUrl);
   }
 
   async getCurrentAccount(): Promise<Account | null> {
     const response = await fetch(`${this.baseUrl}/api/me`, {
+      credentials: 'include',
       headers: { Accept: 'application/json' },
     });
     if (response.status === 401) return null;
@@ -106,6 +209,72 @@ export class HttpSessionApi implements SessionApi {
       throw new Error('Session API returned an unexpected payload');
     }
     return payload.account ?? null;
+  }
+}
+
+export class HttpAuthApi implements AuthApi {
+  private readonly baseUrl: string;
+
+  constructor(baseUrl: string) {
+    this.baseUrl = normalizeBase(baseUrl);
+  }
+
+  async register(input: RegisterInput): Promise<Account> {
+    const payload = await requestJson<AccountResponse>(this.baseUrl, '/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!payload?.account) throw new ApiError(500, '注册响应异常');
+    return payload.account;
+  }
+
+  async login(input: LoginInput): Promise<Account> {
+    const payload = await requestJson<AccountResponse>(this.baseUrl, '/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!payload?.account) throw new ApiError(500, '登录响应异常');
+    return payload.account;
+  }
+
+  async logout(): Promise<void> {
+    await requestJson<{ ok: boolean }>(this.baseUrl, '/api/auth/logout', { method: 'POST' });
+  }
+}
+
+export class HttpContentApi implements ContentApi {
+  private readonly baseUrl: string;
+
+  constructor(baseUrl: string) {
+    this.baseUrl = normalizeBase(baseUrl);
+  }
+
+  async createWork(input: CreateWorkInput): Promise<Work> {
+    const payload = await requestJson<WorkResponse>(this.baseUrl, '/api/works', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!payload?.work) throw new ApiError(500, '发布响应异常');
+    return payload.work;
+  }
+
+  async createDiscussion(input: CreateDiscussionInput): Promise<Discussion> {
+    const payload = await requestJson<DiscussionResponse>(this.baseUrl, '/api/discussions', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!payload?.discussion) throw new ApiError(500, '发布响应异常');
+    return payload.discussion;
+  }
+
+  async createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply> {
+    const payload = await requestJson<ReplyResponse>(
+      this.baseUrl,
+      `/api/discussions/${encodeURIComponent(discussionId)}/replies`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.reply) throw new ApiError(500, '回复响应异常');
+    return payload.reply;
   }
 }
 
@@ -132,4 +301,14 @@ export function createSessionApi(): SessionApi {
   return baseUrl
     ? new FallbackSessionApi(new HttpSessionApi(baseUrl), new StaticSessionApi())
     : new StaticSessionApi();
+}
+
+export function createAuthApi(): AuthApi {
+  const baseUrl = readConfiguredApiBase();
+  return baseUrl ? new HttpAuthApi(baseUrl) : new StaticAuthApi();
+}
+
+export function createContentApi(): ContentApi {
+  const baseUrl = readConfiguredApiBase();
+  return baseUrl ? new HttpContentApi(baseUrl) : new StaticContentApi();
 }
