@@ -34,7 +34,7 @@ jobs:
       - name: Build
         run: npm run build
         env:
-          VITE_SITE_API_BASE: https://zerobyte-site-api.sym12356.workers.dev
+          VITE_SITE_API_BASE: https://api.jl0.cc.cd
 
       - name: Configure Pages
         uses: actions/configure-pages@v5

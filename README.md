@@ -63,30 +63,64 @@ worker/
   - 说明：设计稿里「隐私 公开」配了一个关闭状态的开关，这里按语义修正为「公开 = 开」。
 - **外链**：`src/data/content.ts` 中 `accounts[].links` 目前只有文字（GitHub / Email / RSS），没有真实地址时不会生成可点击链接。填上 `href` 即自动变为外链。
 
-## 上线：GitHub Pages（前端）+ Workers（后端）
+## 上线：GitHub Pages（前端）+ Cloudflare 代理 + Workers（后端）
 
-线上结构与旧站 `sym12356.cc.cd` 相同：GitHub Pages 托管前端，DNSHE 直接 CNAME 解析，Cloudflare 只负责 Worker 后端，不需要把域名 NS 迁到 Cloudflare。
+线上链路：`浏览器 → Cloudflare 代理 → GitHub Pages`；API 走 `https://api.jl0.cc.cd`（Cloudflare Worker，与主域同一个 zone，同样经过 Cloudflare）。
 
 - 前端：GitHub Pages 从 `main` 分支通过 `.github/workflows/deploy-pages.yml` 自动构建并部署 `dist/`
 - 自定义域：`public/CNAME` 写入 `jl0.cc.cd`（构建时复制到 `dist/CNAME`）
-- DNS：在 **DNSHE 控制台 → 该域名 → DNS 解析** 添加 `CNAME @ → hf-origin.github.io`
-- 后端：Cloudflare Worker，地址 `https://zerobyte-site-api.sym12356.workers.dev`
+- DNS：DNSHE 只负责把 `jl0.cc.cd` 的 **DNS 服务器（NS）** 改成 Cloudflare 分配的两个 NS；根域名记录在 Cloudflare 管理
+- 后端：Cloudflare Worker 自定义域 `https://api.jl0.cc.cd`（`wrangler.toml` 的 `routes` 自动创建记录与证书）
 
-### 1. 部署 Worker
+### 1. 在 DNSHE 把域名转接到 Cloudflare（必须）
 
-在项目根目录执行（需要先登录一次）：
+1. Cloudflare 控制台切到能看到 `jl0.cc.cd` 的那个账号，进入该域名 **Overview**，复制 Cloudflare 给你的两个 nameserver（形如 `xxx.ns.cloudflare.com`）
+2. 打开 https://my.dnshe.com → `jl0.cc.cd` → **DNS 服务器**，改成这两个 NS
+3. 等 Cloudflare Overview 显示域名 **Active**（几分钟到 24 小时）
+
+验证：`dig +short NS jl0.cc.cd`，应输出 `*.ns.cloudflare.com`。
+
+### 2. 开启 GitHub Pages 并绑定域名
+
+1. GitHub 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**
+2. **Custom domain** 填 `jl0.cc.cd` → **Save**
+3. 在 Actions 页运行（或推送触发）`Deploy to GitHub Pages`，等 build 和 deploy 都成功
+
+### 3. Cloudflare DNS 记录（Add record）
+
+域名 Active 后，在 Cloudflare → `jl0.cc.cd` → **DNS → Records** 添加：
+
+| Type | Name | Target | Proxy status | TTL |
+| --- | --- | --- | --- | --- |
+| CNAME | `@` | `hf-origin.github.io` | **先 DNS only（灰云）** | Auto |
+
+顺序很重要（旧文档 `cc站-建站技术文档.md` 6.1）：
+
+1. 先保持灰云，等 GitHub Pages 证书 `1 of 3 → 3 of 3` 完成并勾选 **Enforce HTTPS**
+2. 再把这条记录改成 **Proxied（橙云）**
+3. Cloudflare **SSL/TLS → Overview** 选 **Full**（证书就绪后 Full (strict) 也可以）
+4. **Caching → Configuration → Purge Everything**
+
+证书没签完就开橙云会 502 / 卡在 1 of 3；之后也不要反复改 NS 或重存 GitHub 自定义域。
+
+### 4. 部署 Worker（必须与 zone 在同一个 Cloudflare 账号）
 
 ```bash
-npx wrangler login
+npx wrangler whoami
 npm run worker:deploy
 ```
 
-部署后会得到 `https://zerobyte-site-api.<子域>.workers.dev`。
-用一个简单的请求验证：
+如果 `whoami` 显示的账号不是拥有 `jl0.cc.cd` 的账号，需要切到那个账号再部署：
 
 ```bash
-curl https://zerobyte-site-api.sym12356.workers.dev/api/health    # {"ok":true}
-curl https://zerobyte-site-api.sym12356.workers.dev/api/site      # {"content":{...}}
+CLOUDFLARE_ACCOUNT_ID=<拥有zone的账号ID> npm run worker:deploy
+```
+
+部署成功后 `https://api.jl0.cc.cd` 的 DNS 记录与证书由 Cloudflare 自动创建。验证：
+
+```bash
+curl -s https://api.jl0.cc.cd/api/health   # {"ok":true}
+curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 ```
 
 接口：
@@ -97,36 +131,13 @@ curl https://zerobyte-site-api.sym12356.workers.dev/api/site      # {"content":{
 | GET | `/api/health` | `{ ok: true }` |
 | GET | `/api/me` | `{ account: Account \| null }`（当前未接入认证，返回 `{ account: null }`） |
 
-### 2. 开启 GitHub Pages 并绑定域名
+前端 workflow 的 `VITE_SITE_API_BASE` 已指向 `https://api.jl0.cc.cd`；即使 Worker 暂时没通，前端也会回退到内置静态数据（`FallbackSiteApi`），页面不会空白。
 
-1. GitHub 仓库 **Settings → Pages → Build and deployment → Source** 选 **GitHub Actions**
-2. **Custom domain** 填 `jl0.cc.cd` → **Save**
-3. 推送 `main`（或在 Actions 页手动运行 `Deploy to GitHub Pages`），等 build 和 deploy 两个 job 成功
-4. 等 GitHub Pages 的 HTTPS 证书签发完成（`TLS certificate is being provisioned` 走完），再勾选 **Enforce HTTPS**
-
-### 3. DNSHE 解析（旧站同一做法）
-
-打开 https://my.dnshe.com → 该域名 → **DNS 解析**：
-
-| 类型 | 主机记录 | 记录值 | TTL |
-| --- | --- | --- | --- |
-| CNAME | `@` | `hf-origin.github.io` | 600 或 Auto |
-
-- 不要用 Cloudflare DNS 页的 Add record 加根域名记录；`jl0.cc.cd` 目前不在 wrangler 登录的 Cloudflare 账号下
-- 验证：`dig +short jl0.cc.cd`，应返回 `185.199.108~111.153`
-- 证书签发期间不要改 DNS，否则会重新排队签发
-
-前端构建时 workflow 里的 `VITE_SITE_API_BASE` 指向 Worker；如果 Worker 暂时不可达，前端会回退到打包进 HTML 的静态内容（`FallbackSiteApi`），页面不会空白。
-
-### 4. 验证
+### 5. 验证
 
 - 打开 `https://jl0.cc.cd/` 和 `https://jl0.cc.cd/#/u/zerobyte`
-- 浏览器 Network 里应看到 `https://zerobyte-site-api.sym12356.workers.dev/api/site` 返回 200
-- `curl -s https://zerobyte-site-api.sym12356.workers.dev/api/health` 返回 `{"ok":true}`
-
-### 可选：以后想用 `api.jl0.cc.cd` 或 Cloudflare 橙云代理
-
-那一步才需要把 DNSHE 的 **DNS 服务器** 改成 Cloudflare 分配的两个 NS（旧文档 `cc站-建站技术文档.md` 第 6.1 节），并且 Worker 必须部署到拥有 `jl0.cc.cd` zone 的 Cloudflare 账号——目前 wrangler 登录账号 `75a0…` 不拥有这个 zone，所以先不做这一步。
+- `curl -sI https://jl0.cc.cd/ | grep -i "server: cloudflare"` 应看到 `server: cloudflare`
+- 浏览器 Network 里 `https://api.jl0.cc.cd/api/site` 返回 200
 
 ### 本地 Worker 开发
 
@@ -136,8 +147,8 @@ npm run worker:check    # 干跑打包检查
 ```
 
 让前端切到 Worker 的三种方式：workflow 里的 `VITE_SITE_API_BASE`（推荐）、部署 HTML 里加
-`<meta name="site-api-base" content="https://zerobyte-site-api.sym12356.workers.dev" />`、或设置
-`window.__SITE_API_BASE__ = 'https://zerobyte-site-api.sym12356.workers.dev'`。
+`<meta name="site-api-base" content="https://api.jl0.cc.cd" />`、或设置
+`window.__SITE_API_BASE__ = 'https://api.jl0.cc.cd'`。
 
 `wrangler.toml` 里的 `ALLOWED_ORIGIN` 控制 CORS 来源，部署时改成自己的正式域名（或保持 `*`）。
 
