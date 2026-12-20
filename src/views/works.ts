@@ -6,6 +6,11 @@ import { renderAuthorLine, renderHandleLink } from './author';
 import type { ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
 
+function previewUrl(preview: string): string {
+  const version = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : '';
+  return version ? `${preview}?v=${encodeURIComponent(version)}` : preview;
+}
+
 function canDeleteWork(work: Work, ctx: ViewContext): boolean {
   const account = ctx.currentAccount;
   if (!account) return false;
@@ -74,18 +79,19 @@ export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
     ? `<button type="button" class="danger-button" data-action="delete-work" data-id="${escapeHtml(work.id)}">${escapeHtml(t('admin.delete'))}</button>`
     : '';
   const actions = del ? `<div class="detail-actions">${del}</div>` : '';
-  const preview = work.preview
+  const previewSrc = work.preview ? previewUrl(work.preview) : '';
+  const preview = previewSrc
     ? `<section class="preview-section" aria-labelledby="preview-title">
         <div class="preview-head">
           <h2 class="section-title" id="preview-title">${escapeHtml(t('works.previewTitle'))}</h2>
           <div class="preview-actions">
             <button type="button" class="primary-link preview-button" data-action="fullscreen-preview">${escapeHtml(t('works.fullscreen'))}</button>
-            <a class="primary-link" href="${escapeHtml(work.preview)}" target="_blank" rel="noopener">${escapeHtml(t('works.openPreview'))}</a>
+            <a class="primary-link" href="${escapeHtml(previewSrc)}" target="_blank" rel="noopener">${escapeHtml(t('works.openPreview'))}</a>
           </div>
         </div>
         <div class="preview-frame">
           <iframe
-            src="${escapeHtml(work.preview)}"
+            src="${escapeHtml(previewSrc)}"
             title="${escapeHtml(title)}"
             loading="lazy"
             sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads allow-presentation"
