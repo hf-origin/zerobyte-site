@@ -1,6 +1,6 @@
 import type { SettingKey, Settings } from '../shared/types';
 import { normalizeAccentColor } from '../lib/color';
-import { isSkinId } from '../shared/themes';
+import { normalizeThemeId } from '../shared/themes';
 
 export type { SettingKey, Settings };
 
@@ -27,7 +27,7 @@ export function normalizeSettings(raw: unknown): Settings {
         : DEFAULT_SETTINGS.notifications,
     visibility: value.visibility === 'private' ? 'private' : 'public',
     accent: normalizeAccentColor(value.accent),
-    skin: isSkinId(value.skin) ? value.skin : 'default',
+    skin: normalizeThemeId(value.skin),
   };
 }
 

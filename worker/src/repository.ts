@@ -9,6 +9,10 @@ import type {
   IconName,
   Localized,
   SiteContent,
+  ThemeCatalogItem,
+  ThemeSpec,
+  ThemeSubmission,
+  ThemeSubmissionStatus,
   TicketCategory,
   TicketReply,
   TicketStatus,
@@ -16,6 +20,7 @@ import type {
   Work,
 } from '../../src/shared/types';
 import { normalizeRole } from '../../src/shared/roles';
+import { normalizeThemeSpec } from '../../src/shared/themes';
 import type { Env } from './env';
 
 export interface UserRow {
@@ -101,6 +106,23 @@ export interface TicketReplyRow {
   author_handle: string;
   body: string;
   created_at: string;
+}
+
+export interface CustomThemeRow {
+  id: string;
+  author_id: string;
+  author_handle: string;
+  name: string;
+  name_en: string;
+  description: string;
+  description_en: string;
+  price: number;
+  spec_json: string;
+  status: string;
+  review_note: string;
+  created_at: string;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
 }
 
 function parseStringArray(json: string): string[] {
@@ -211,6 +233,54 @@ export function mapTicketReplyRow(row: TicketReplyRow): TicketReply {
     body: row.body,
     createdAt: row.created_at,
   };
+}
+
+function parseStoredThemeSpec(json: string): ThemeSpec | null {
+  try {
+    return normalizeThemeSpec(JSON.parse(json));
+  } catch {
+    return null;
+  }
+}
+
+function normalizeSubmissionStatus(value: string): ThemeSubmissionStatus {
+  return value === 'approved' || value === 'rejected' ? value : 'pending';
+}
+
+export function mapCustomThemeCatalogItem(row: CustomThemeRow): ThemeCatalogItem | null {
+  const spec = parseStoredThemeSpec(row.spec_json);
+  if (!spec) return null;
+  return {
+    id: row.id,
+    name: { zh: row.name, en: row.name_en || row.name },
+    description: { zh: row.description, en: row.description_en || row.description },
+    price: Number(row.price) || 0,
+    iconSet: spec.iconSet,
+    custom: true,
+    author: row.author_handle,
+    spec,
+  };
+}
+
+export function mapThemeSubmissionRow(row: CustomThemeRow): ThemeSubmission | null {
+  const spec = parseStoredThemeSpec(row.spec_json);
+  if (!spec) return null;
+  const submission: ThemeSubmission = {
+    id: row.id,
+    author: row.author_handle,
+    name: row.name,
+    nameEn: row.name_en,
+    description: row.description,
+    descriptionEn: row.description_en,
+    price: Number(row.price) || 0,
+    spec,
+    status: normalizeSubmissionStatus(row.status),
+    reviewNote: row.review_note || '',
+    createdAt: row.created_at,
+  };
+  if (row.reviewed_at) submission.reviewedAt = row.reviewed_at;
+  if (row.reviewed_by) submission.reviewedBy = row.reviewed_by;
+  return submission;
 }
 
 function normalizeAnnouncementKind(kind: string): AnnouncementKind {

@@ -4,6 +4,7 @@ import './styles/layout.css';
 import './styles/views.css';
 import './styles/forms.css';
 import './styles/tickets.css';
+import './styles/market.css';
 import './styles/themes.css';
 import { startApp } from './app/app';
 

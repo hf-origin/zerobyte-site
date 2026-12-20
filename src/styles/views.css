@@ -783,6 +783,59 @@ a.profile-link:hover {
   padding: 8px;
 }
 
+.settings-section {
+  max-width: 900px;
+  margin-top: 18px;
+  padding: 8px;
+}
+
+.settings-section:first-of-type {
+  margin-top: 0;
+}
+
+.settings-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 16px 4px;
+}
+
+.settings-section-head .section-title {
+  margin: 0;
+}
+
+.settings-section-head .section-hint {
+  margin: 0;
+}
+
+.themes-in-settings {
+  max-width: none;
+  margin-top: 10px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid var(--border);
+}
+
+.themes-in-settings .themes-head {
+  align-items: center;
+}
+
+.settings-subhead-title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.themes-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.theme-author {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 .accent-row {
   padding-bottom: 8px;
 }

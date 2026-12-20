@@ -40,15 +40,6 @@ function mixColors(colorA: string, colorB: string, weightA: number): string {
   );
 }
 
-function relativeLuminance(hex: string): number {
-  const toLinear = (channel: number): number => {
-    const value = channel / 255;
-    return value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  };
-  const [r, g, b] = hexToRgb(hex);
-  return 0.2126 * toLinear(r) + 0.7152 * toLinear(g) + 0.0722 * toLinear(b);
-}
-
 /**
  * 自定义强调色只覆盖 --accent / --on-accent / --focus；
  * --accent-soft / --accent-softer 由 CSS 用 color-mix 按当前主题的 surface 自动推导。
@@ -61,10 +52,9 @@ export function buildAccentPalette(
   const base = accentColor.toLowerCase();
   if (theme === 'light') {
     // 以白色为基准计算对比色；主题的深色强调色在暗色模式下自动提亮。
-    const onAccent = relativeLuminance(base) > 0.19 ? '#0e1015' : '#ffffff';
-    return { accent: base, onAccent };
+    return { accent: base, onAccent: onAccentForColor(base) };
   }
   const accent = mixColors(base, '#ffffff', 0.65);
-  const onAccent = relativeLuminance(accent) > 0.19 ? '#0e1015' : '#ffffff';
-  return { accent, onAccent };
+  return { accent, onAccent: onAccentForColor(accent) };
 }
+import { onAccentForColor } from '../shared/themes';

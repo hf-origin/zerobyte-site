@@ -11,6 +11,7 @@ import type {
   CreateReplyInput,
   CreateTicketInput,
   CreateTicketReplyInput,
+  CreateThemeSubmissionInput,
   CreateWorkInput,
   Discussion,
   DiscussionReply,
@@ -19,12 +20,18 @@ import type {
   MeResponse,
   RegisterInput,
   ReplyResponse,
+  ReviewThemeSubmissionInput,
   SetRoleInput,
   ShopResponse,
   ShopState,
-  SkinId,
   SiteContent,
   SiteResponse,
+  ThemeCatalogItem,
+  ThemeCatalogResponse,
+  ThemeId,
+  ThemeSubmission,
+  ThemeSubmissionListResponse,
+  ThemeSubmissionResponse,
   TicketDetail,
   TicketDetailResponse,
   TicketListResponse,
@@ -35,6 +42,7 @@ import type {
   Work,
   WorkResponse,
 } from '../shared/types';
+import { builtinThemeCatalog } from '../shared/themes';
 
 /** API 调用错误；`code === 'offline'` 表示当前为离线静态模式。 */
 export class ApiError extends Error {
@@ -93,6 +101,7 @@ async function requestJson<T>(
  */
 export interface SiteApi {
   getSiteContent(): Promise<SiteContent>;
+  getThemes(): Promise<ThemeCatalogItem[]>;
 }
 
 /** 当前登录会话接口。 */
@@ -114,7 +123,10 @@ export interface ContentApi {
   getCheckin(): Promise<CheckinState>;
   checkIn(): Promise<CheckinResponse>;
   getShop(): Promise<ShopState>;
-  redeemTheme(themeId: SkinId): Promise<ShopState>;
+  redeemTheme(themeId: ThemeId): Promise<ShopState>;
+  getThemeSubmissions(scope: 'mine' | 'all'): Promise<ThemeSubmission[]>;
+  createThemeSubmission(input: CreateThemeSubmissionInput): Promise<ThemeSubmission>;
+  reviewThemeSubmission(id: string, input: ReviewThemeSubmissionInput): Promise<ThemeSubmission>;
   getTickets(): Promise<TicketSummary[]>;
   getTicket(id: string): Promise<TicketDetail>;
   createTicket(input: CreateTicketInput): Promise<TicketDetail>;
@@ -128,6 +140,10 @@ export interface ContentApi {
 export class StaticSiteApi implements SiteApi {
   async getSiteContent(): Promise<SiteContent> {
     return siteContent;
+  }
+
+  async getThemes(): Promise<ThemeCatalogItem[]> {
+    return builtinThemeCatalog();
   }
 }
 
@@ -184,7 +200,22 @@ export class StaticContentApi implements ContentApi {
     return Promise.reject(offlineError());
   }
 
-  redeemTheme(_themeId: SkinId): Promise<ShopState> {
+  redeemTheme(_themeId: ThemeId): Promise<ShopState> {
+    return Promise.reject(offlineError());
+  }
+
+  getThemeSubmissions(_scope: 'mine' | 'all'): Promise<ThemeSubmission[]> {
+    return Promise.reject(offlineError());
+  }
+
+  createThemeSubmission(_input: CreateThemeSubmissionInput): Promise<ThemeSubmission> {
+    return Promise.reject(offlineError());
+  }
+
+  reviewThemeSubmission(
+    _id: string,
+    _input: ReviewThemeSubmissionInput,
+  ): Promise<ThemeSubmission> {
     return Promise.reject(offlineError());
   }
 
@@ -236,6 +267,15 @@ export class FallbackSiteApi implements SiteApi {
       return this.local.getSiteContent();
     }
   }
+
+  async getThemes(): Promise<ThemeCatalogItem[]> {
+    try {
+      return await this.remote.getThemes();
+    } catch (error) {
+      console.warn('Themes API unavailable; falling back to bundled themes.', error);
+      return this.local.getThemes();
+    }
+  }
 }
 
 /** 远端会话接口不可达时按未登录处理。 */
@@ -268,6 +308,14 @@ export class HttpSiteApi implements SiteApi {
       throw new Error('Site API returned an unexpected payload');
     }
     return payload.content;
+  }
+
+  async getThemes(): Promise<ThemeCatalogItem[]> {
+    const payload = await requestJson<ThemeCatalogResponse>(this.baseUrl, '/api/themes');
+    if (!Array.isArray(payload?.themes)) {
+      throw new Error('Themes API returned an unexpected payload');
+    }
+    return payload.themes;
   }
 }
 
@@ -389,14 +437,46 @@ export class HttpContentApi implements ContentApi {
     return payload.shop;
   }
 
-  async redeemTheme(themeId: SkinId): Promise<ShopState> {
-    const payload = await requestJson<ShopResponse & { themeId?: SkinId }>(
+  async redeemTheme(themeId: ThemeId): Promise<ShopState> {
+    const payload = await requestJson<ShopResponse & { themeId?: ThemeId }>(
       this.baseUrl,
       '/api/shop/redeem',
       { method: 'POST', body: JSON.stringify({ themeId }) },
     );
     if (!payload?.shop) throw new ApiError(500, '商店响应异常');
     return payload.shop;
+  }
+
+  async getThemeSubmissions(scope: 'mine' | 'all'): Promise<ThemeSubmission[]> {
+    const payload = await requestJson<ThemeSubmissionListResponse>(
+      this.baseUrl,
+      `/api/theme-submissions${scope === 'mine' ? '?scope=mine' : ''}`,
+    );
+    if (!Array.isArray(payload?.submissions)) throw new ApiError(500, '主题投稿响应异常');
+    return payload.submissions;
+  }
+
+  async createThemeSubmission(input: CreateThemeSubmissionInput): Promise<ThemeSubmission> {
+    const payload = await requestJson<ThemeSubmissionResponse>(
+      this.baseUrl,
+      '/api/theme-submissions',
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.submission) throw new ApiError(500, '主题投稿响应异常');
+    return payload.submission;
+  }
+
+  async reviewThemeSubmission(
+    id: string,
+    input: ReviewThemeSubmissionInput,
+  ): Promise<ThemeSubmission> {
+    const payload = await requestJson<ThemeSubmissionResponse>(
+      this.baseUrl,
+      `/api/theme-submissions/${encodeURIComponent(id)}/review`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.submission) throw new ApiError(500, '主题审核响应异常');
+    return payload.submission;
   }
 
   async getTickets(): Promise<TicketSummary[]> {

@@ -28,6 +28,88 @@ export type UserRole = 'owner' | 'admin' | 'developer' | 'member' | 'banned';
 
 /** 主题皮肤 */
 export type SkinId = 'default' | 'pixel' | 'paper' | 'aurora';
+/** 任意主题 id：内置主题或用户投稿并审核通过的主题 */
+export type ThemeId = string;
+
+export type ThemeIconSet = 'line' | 'pixel';
+export type ThemeBackground = 'plain' | 'dots' | 'grid' | 'aurora';
+export type ThemeHeadingFont = 'sans' | 'serif' | 'mono';
+export type ThemeSubmissionStatus = 'pending' | 'approved' | 'rejected';
+
+export interface ThemeColors {
+  bg: string;
+  surface: string;
+  sidebarBg: string;
+  text: string;
+  textSub: string;
+  textMuted: string;
+  accent: string;
+  onAccent: string;
+  border: string;
+  toggleOff: string;
+}
+
+export interface ThemeSpec {
+  light: ThemeColors;
+  dark: ThemeColors;
+  background: ThemeBackground;
+  headingFont: ThemeHeadingFont;
+  iconSet: ThemeIconSet;
+  radius: number;
+}
+
+export interface ThemeCatalogItem {
+  id: string;
+  name: Localized;
+  description: Localized;
+  /** 兑换所需积分；0 表示免费主题 */
+  price: number;
+  iconSet: ThemeIconSet;
+  /** true 表示用户投稿主题 */
+  custom: boolean;
+  /** 投稿者 handle（仅 custom） */
+  author?: string;
+  /** 自定义主题的配色与样式规格 */
+  spec?: ThemeSpec;
+}
+
+export interface ThemeSubmission {
+  id: string;
+  author: string;
+  name: string;
+  nameEn: string;
+  description: string;
+  descriptionEn: string;
+  price: number;
+  spec: ThemeSpec;
+  status: ThemeSubmissionStatus;
+  reviewNote: string;
+  createdAt: string;
+  reviewedAt?: string;
+  reviewedBy?: string;
+}
+
+export interface CreateThemeSubmissionInput {
+  /** 主题包 JSON 文本 */
+  format: string;
+}
+
+export interface ReviewThemeSubmissionInput {
+  status: 'approved' | 'rejected';
+  note?: string;
+}
+
+export interface ThemeCatalogResponse {
+  themes: ThemeCatalogItem[];
+}
+
+export interface ThemeSubmissionResponse {
+  submission: ThemeSubmission;
+}
+
+export interface ThemeSubmissionListResponse {
+  submissions: ThemeSubmission[];
+}
 
 export type AnnouncementKind = 'update' | 'role' | 'custom';
 
@@ -177,7 +259,7 @@ export interface CheckinResponse {
 export interface ShopState {
   points: number;
   isOwner: boolean;
-  unlocked: SkinId[];
+  unlocked: ThemeId[];
 }
 
 export interface ShopResponse {
@@ -278,7 +360,7 @@ export interface Settings {
   /** 强调色（#rrggbb）；空字符串表示使用主题默认强调色 */
   accent: string;
   /** 主题皮肤 */
-  skin: SkinId;
+  skin: ThemeId;
 }
 
 export type SettingKey = 'appearance' | 'language' | 'notifications' | 'visibility';

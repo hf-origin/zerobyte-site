@@ -77,6 +77,10 @@
 :root[data-skin='pixel'] .theme-badge,
 :root[data-skin='pixel'] .announcement-kind,
 :root[data-skin='pixel'] .role-badge,
+:root[data-skin='pixel'] .submission-status-pending,
+:root[data-skin='pixel'] .submission-status-approved,
+:root[data-skin='pixel'] .submission-status-rejected,
+:root[data-skin='pixel'] .admin-index-item,
 :root[data-skin='pixel'] .status-badge,
 :root[data-skin='pixel'] .primary-button,
 :root[data-skin='pixel'] .primary-link,
@@ -139,6 +143,7 @@
 :root[data-skin='pixel'] .announcements-heading,
 :root[data-skin='pixel'] .theme-title,
 :root[data-skin='pixel'] .ticket-detail-title,
+:root[data-skin='pixel'] .submission-title,
 :root[data-skin='pixel'] .thread-title,
 :root[data-skin='pixel'] .announcement-title {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', monospace;
@@ -214,6 +219,7 @@
 :root[data-skin='paper'] .announcements-heading,
 :root[data-skin='paper'] .theme-title,
 :root[data-skin='paper'] .ticket-detail-title,
+:root[data-skin='paper'] .submission-title,
 :root[data-skin='paper'] .thread-title,
 :root[data-skin='paper'] .announcement-title {
   font-family: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
@@ -305,6 +311,69 @@
 :root[data-skin='aurora'] .project-badge .icon,
 :root[data-skin='aurora'] .empty-icon .icon {
   filter: drop-shadow(0 0 4px color-mix(in srgb, var(--accent) 35%, transparent));
+}
+
+/* ---------- 用户投稿主题（动态配色） ---------- */
+:root[data-skin='custom'] body {
+  background-color: var(--bg);
+}
+
+:root[data-skin='custom'][data-custom-bg='dots'] body {
+  background-image: radial-gradient(
+    color-mix(in srgb, var(--text) 16%, transparent) 1px,
+    transparent 1px
+  );
+  background-size: 12px 12px;
+}
+
+:root[data-skin='custom'][data-custom-bg='grid'] body {
+  background-image:
+    linear-gradient(color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--text) 7%, transparent) 1px, transparent 1px);
+  background-size: 26px 26px;
+}
+
+:root[data-skin='custom'][data-custom-bg='aurora'] body {
+  background-image:
+    radial-gradient(
+      60% 70% at 10% 0%,
+      color-mix(in srgb, var(--accent) 32%, transparent),
+      transparent 55%
+    ),
+    radial-gradient(
+      50% 55% at 92% 8%,
+      color-mix(in srgb, var(--accent) 18%, transparent),
+      transparent 60%
+    );
+  background-attachment: fixed;
+}
+
+:root[data-skin='custom'][data-custom-heading='serif'] .statement,
+:root[data-skin='custom'][data-custom-heading='serif'] .page-title,
+:root[data-skin='custom'][data-custom-heading='serif'] .detail-title,
+:root[data-skin='custom'][data-custom-heading='serif'] .profile-name,
+:root[data-skin='custom'][data-custom-heading='serif'] .section-title,
+:root[data-skin='custom'][data-custom-heading='serif'] .announcements-heading,
+:root[data-skin='custom'][data-custom-heading='serif'] .theme-title,
+:root[data-skin='custom'][data-custom-heading='serif'] .ticket-detail-title,
+:root[data-skin='custom'][data-custom-heading='serif'] .submission-title,
+:root[data-skin='custom'][data-custom-heading='serif'] .thread-title,
+:root[data-skin='custom'][data-custom-heading='serif'] .announcement-title {
+  font-family: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;
+}
+
+:root[data-skin='custom'][data-custom-heading='mono'] .statement,
+:root[data-skin='custom'][data-custom-heading='mono'] .page-title,
+:root[data-skin='custom'][data-custom-heading='mono'] .detail-title,
+:root[data-skin='custom'][data-custom-heading='mono'] .profile-name,
+:root[data-skin='custom'][data-custom-heading='mono'] .section-title,
+:root[data-skin='custom'][data-custom-heading='mono'] .announcements-heading,
+:root[data-skin='custom'][data-custom-heading='mono'] .theme-title,
+:root[data-skin='custom'][data-custom-heading='mono'] .ticket-detail-title,
+:root[data-skin='custom'][data-custom-heading='mono'] .submission-title,
+:root[data-skin='custom'][data-custom-heading='mono'] .thread-title,
+:root[data-skin='custom'][data-custom-heading='mono'] .announcement-title {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', monospace;
 }
 
 /* ========== 主题选择与商店 ========== */
@@ -539,6 +608,16 @@
   color: var(--text-muted);
   font-size: 13px;
   line-height: 1.6;
+}
+
+.shop-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.shop-commission {
+  font-size: 12px;
 }
 
 .shop-balance {

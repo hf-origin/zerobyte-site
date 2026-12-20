@@ -3,7 +3,6 @@ import { themePreviewHtml } from '../components/theme';
 import { escapeHtml, pick } from '../lib/html';
 import type { SettingKey, Settings } from '../data/settings';
 import type { MessageKey, Translate } from '../i18n';
-import { THEME_ITEMS } from '../shared/themes';
 import type { IconName } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
 
@@ -19,7 +18,7 @@ const ROWS: readonly SettingRow[] = [
   {
     key: 'appearance',
     iconName: 'palette',
-    labelKey: 'settings.appearance',
+    labelKey: 'settings.appearanceMode',
     isOn: (settings) => settings.appearance === 'light',
     valueKey: (settings) =>
       settings.appearance === 'light' ? 'settings.appearance.light' : 'settings.appearance.dark',
@@ -49,6 +48,9 @@ const ROWS: readonly SettingRow[] = [
       settings.visibility === 'public' ? 'settings.privacy.public' : 'settings.privacy.private',
   },
 ];
+
+const APPEARANCE_ROW = ROWS[0];
+const GENERAL_ROWS = ROWS.slice(1);
 
 function renderRow(row: SettingRow, settings: Settings, t: Translate): string {
   const on = row.isOn(settings);
@@ -88,47 +90,70 @@ function renderAccent(ctx: ViewContext): string {
 }
 
 function renderThemes(ctx: ViewContext): string {
-  const { settings, currentAccount, shop, lang, t } = ctx;
-  const cards = THEME_ITEMS.map((theme) => {
-    const name = pick(theme.name, lang);
-    const description = pick(theme.description, lang);
-    const current = settings.skin === theme.id;
-    const available =
-      theme.id === 'default' ||
-      Boolean(shop?.isOwner) ||
-      Boolean(currentAccount && shop?.unlocked.includes(theme.id));
-    const status = current
-      ? t('themes.current')
-      : available
-        ? t(shop?.isOwner ? 'themes.ownerFree' : 'themes.owned')
-        : `${t('themes.locked')} · ${theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free')}`;
-    return `<button type="button" class="theme-card${current ? ' is-current' : ''}${available ? '' : ' is-locked'}" data-theme-pick="${theme.id}" data-theme-locked="${available ? 'false' : 'true'}">
-      ${themePreviewHtml(theme)}
-      <span class="theme-card-head">
-        <span class="theme-title">${escapeHtml(name)}</span>
-        ${current ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>` : ''}
-      </span>
-      <span class="theme-desc">${escapeHtml(description)}</span>
-      <span class="theme-meta">${escapeHtml(status)}</span>
-    </button>`;
-  }).join('');
-  return `<section class="themes-section" aria-labelledby="themes-title">
+  const { settings, currentAccount, shop, themes, lang, t } = ctx;
+  const cards = themes
+    .map((theme) => {
+      const name = pick(theme.name, lang);
+      const description = pick(theme.description, lang);
+      const current = settings.skin === theme.id;
+      const available =
+        theme.id === 'default' ||
+        Boolean(shop?.isOwner) ||
+        Boolean(currentAccount && shop?.unlocked.includes(theme.id));
+      const status = current
+        ? t('themes.current')
+        : available
+          ? t(shop?.isOwner ? 'themes.ownerFree' : 'themes.owned')
+          : `${t('themes.locked')} · ${theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free')}`;
+      const author =
+        theme.custom && theme.author
+          ? `<span class="theme-author">${escapeHtml(t('shop.submittedBy', { handle: theme.author }))}</span>`
+          : '';
+      return `<button type="button" class="theme-card${current ? ' is-current' : ''}${available ? '' : ' is-locked'}" data-theme-pick="${theme.id}" data-theme-locked="${available ? 'false' : 'true'}">
+        ${themePreviewHtml(theme)}
+        <span class="theme-card-head">
+          <span class="theme-title">${escapeHtml(name)}</span>
+          ${current ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>` : ''}
+        </span>
+        <span class="theme-desc">${escapeHtml(description)}</span>
+        ${author}
+        <span class="theme-meta">${escapeHtml(status)}</span>
+      </button>`;
+    })
+    .join('');
+  return `<div class="themes-section themes-in-settings">
     <div class="themes-head">
-      <h2 class="section-title" id="themes-title">${escapeHtml(t('themes.title'))}</h2>
-      <a class="text-link" href="#/shop">${escapeHtml(t('themes.goShop'))}</a>
+      <h3 class="settings-subhead-title">${escapeHtml(t('themes.title'))}</h3>
+      <span class="themes-links">
+        <a class="text-link" href="#/shop">${escapeHtml(t('themes.goShop'))}</a>
+        <a class="text-link" href="#/themes">${escapeHtml(t('themes.submitTitle'))}</a>
+      </span>
     </div>
     <p class="section-hint">${escapeHtml(t('themes.hint'))}</p>
     <div class="theme-grid">${cards}</div>
-  </section>`;
+  </div>`;
 }
 
 export function renderSettings(ctx: ViewContext): ViewResult {
   const { settings, t } = ctx;
-  const rows = ROWS.map((row) => renderRow(row, settings, t)).join('');
+  const generalRows = GENERAL_ROWS.map((row) => renderRow(row, settings, t)).join('');
   return {
     title: t('settings.title'),
     html: `<h1 class="page-title">${escapeHtml(t('settings.title'))}</h1>
-      <div class="settings-card card">${rows}${renderAccent(ctx)}</div>
-      ${renderThemes(ctx)}`,
+      <section class="settings-section card" aria-labelledby="settings-appearance-title">
+        <div class="settings-section-head">
+          <h2 class="section-title" id="settings-appearance-title">${escapeHtml(t('settings.appearance'))}</h2>
+          <p class="section-hint">${escapeHtml(t('settings.appearanceHint'))}</p>
+        </div>
+        ${renderRow(APPEARANCE_ROW, settings, t)}
+        ${renderAccent(ctx)}
+        ${renderThemes(ctx)}
+      </section>
+      <section class="settings-section card" aria-labelledby="settings-general-title">
+        <div class="settings-section-head">
+          <h2 class="section-title" id="settings-general-title">${escapeHtml(t('settings.general'))}</h2>
+        </div>
+        ${generalRows}
+      </section>`,
   };
 }

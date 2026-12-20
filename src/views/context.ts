@@ -6,6 +6,8 @@ import type {
   Lang,
   ShopState,
   SiteContent,
+  ThemeCatalogItem,
+  ThemeSubmission,
   TicketDetail,
   TicketSummary,
 } from '../shared/types';
@@ -24,6 +26,11 @@ export interface ViewContext {
   /** 当前查看的工单详情；未加载或不可用时为 null。 */
   ticket: TicketDetail | null;
   ticketError: boolean;
+  /** 当前主题目录（内置 + 审核通过的用户投稿主题）。 */
+  themes: ThemeCatalogItem[];
+  /** 主题投稿列表；未加载或不可用时为 null。 */
+  themeSubmissions: ThemeSubmission[] | null;
+  themeSubmissionsError: boolean;
   settings: Settings;
   lang: Lang;
   t: Translate;

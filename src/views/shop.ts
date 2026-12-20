@@ -1,10 +1,10 @@
 import { themePreviewHtml } from '../components/theme';
 import { escapeHtml, pick } from '../lib/html';
-import { THEME_ITEMS } from '../shared/themes';
-import type { ThemeItem } from '../shared/themes';
+import { THEME_AUTHOR_SHARE } from '../shared/themes';
+import type { ThemeCatalogItem } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
 
-function renderShopCard(theme: ThemeItem, ctx: ViewContext): string {
+function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
   const { currentAccount, shop, settings, lang, t } = ctx;
   const name = pick(theme.name, lang);
   const description = pick(theme.description, lang);
@@ -14,6 +14,11 @@ function renderShopCard(theme: ThemeItem, ctx: ViewContext): string {
     Boolean(shop?.isOwner) ||
     Boolean(currentAccount && shop?.unlocked.includes(theme.id));
   const price = theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free');
+  const mine = Boolean(theme.custom && currentAccount && theme.author === currentAccount.handle);
+  const authorLine =
+    theme.custom && theme.author
+      ? `<p class="theme-author">${escapeHtml(t('shop.submittedBy', { handle: theme.author }))}${mine ? ` · ${escapeHtml(t('shop.mySubmission'))}` : ''}</p>`
+      : '';
 
   let action: string;
   if (available) {
@@ -30,13 +35,14 @@ function renderShopCard(theme: ThemeItem, ctx: ViewContext): string {
     action = `<button type="button" class="primary-button small" disabled>${escapeHtml(t('shop.unavailable'))}</button>`;
   }
 
-  return `<article class="theme-card shop-card${current ? ' is-current' : ''}">
+  return `<article class="theme-card shop-card${current ? ' is-current' : ''}${theme.custom ? ' is-custom' : ''}">
     ${themePreviewHtml(theme)}
     <div class="theme-card-head">
       <h2 class="theme-title">${escapeHtml(name)}</h2>
       ${current ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>` : ''}
     </div>
     <p class="theme-desc">${escapeHtml(description)}</p>
+    ${authorLine}
     <div class="shop-card-footer">
       <span class="shop-price${theme.price > 0 ? '' : ' is-free'}">${escapeHtml(price)}</span>
       ${action}
@@ -45,7 +51,7 @@ function renderShopCard(theme: ThemeItem, ctx: ViewContext): string {
 }
 
 export function renderShop(ctx: ViewContext): ViewResult {
-  const { currentAccount, shop, t } = ctx;
+  const { currentAccount, shop, themes, t } = ctx;
   const hint = !currentAccount
     ? t('shop.loginHint')
     : shop
@@ -57,12 +63,18 @@ export function renderShop(ctx: ViewContext): ViewResult {
     currentAccount && shop
       ? `<span class="shop-balance">${escapeHtml(t('shop.balance'))} <strong>${shop.points}</strong></span>`
       : '';
-  const cards = THEME_ITEMS.map((theme) => renderShopCard(theme, ctx)).join('');
+  const cards = themes.map((theme) => renderShopCard(theme, ctx)).join('');
   return {
     title: t('shop.title'),
-    html: `<h1 class="page-title">${escapeHtml(t('shop.title'))}</h1>
+    html: `<div class="page-head">
+        <h1 class="page-title">${escapeHtml(t('shop.title'))}</h1>
+        <a class="primary-link" href="#/themes">${escapeHtml(t('themes.submitTitle'))}</a>
+      </div>
       <div class="shop-head">
-        <p class="shop-hint">${escapeHtml(hint)}</p>
+        <div class="shop-head-text">
+          <p class="shop-hint">${escapeHtml(hint)}</p>
+          <p class="shop-hint shop-commission">${escapeHtml(t('shop.commissionHint', { percent: Math.round(THEME_AUTHOR_SHARE * 100) }))}</p>
+        </div>
         ${balance}
       </div>
       <div class="theme-grid shop-grid">${cards}</div>`,

@@ -3,6 +3,7 @@ import { roleLabelKey } from '../i18n';
 import { ASSIGNABLE_ROLES, canAccessAdmin, canManageRoles } from '../shared/roles';
 import type { ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
+import { renderSubmissionCard } from './themes';
 
 function renderRoleSection(ctx: ViewContext): string {
   const { content, currentAccount, t } = ctx;
@@ -29,7 +30,7 @@ function renderRoleSection(ctx: ViewContext): string {
       </form>`;
     })
     .join('');
-  return `<section class="roles-section" aria-labelledby="roles-title">
+  return `<section class="roles-section" id="admin-roles" aria-labelledby="roles-title">
     <h2 class="section-title" id="roles-title">${escapeHtml(t('roles.title'))}</h2>
     <p class="section-hint">${escapeHtml(t('roles.hint'))}</p>
     <div class="settings-card card role-list">${rows || `<p class="field-hint role-empty">${escapeHtml(t('roles.empty'))}</p>`}</div>
@@ -49,7 +50,7 @@ function renderWorksSection(ctx: ViewContext): string {
       </div>`,
     )
     .join('');
-  return `<section class="admin-section" aria-labelledby="admin-works-title">
+  return `<section class="admin-section" id="admin-works" aria-labelledby="admin-works-title">
     <h2 class="section-title" id="admin-works-title">${escapeHtml(t('admin.works'))}</h2>
     <div class="admin-list card">${rows || `<p class="admin-empty">${escapeHtml(t('admin.noWorks'))}</p>`}</div>
   </section>`;
@@ -68,7 +69,7 @@ function renderDiscussionsSection(ctx: ViewContext): string {
       </div>`,
     )
     .join('');
-  return `<section class="admin-section" aria-labelledby="admin-discussions-title">
+  return `<section class="admin-section" id="admin-discussions" aria-labelledby="admin-discussions-title">
     <h2 class="section-title" id="admin-discussions-title">${escapeHtml(t('admin.discussions'))}</h2>
     <div class="admin-list card">${rows || `<p class="admin-empty">${escapeHtml(t('admin.noDiscussions'))}</p>`}</div>
   </section>`;
@@ -76,7 +77,7 @@ function renderDiscussionsSection(ctx: ViewContext): string {
 
 function renderAnnouncementSection(ctx: ViewContext): string {
   const { t } = ctx;
-  return `<section class="admin-section" aria-labelledby="admin-announcement-title">
+  return `<section class="admin-section" id="admin-announcements" aria-labelledby="admin-announcement-title">
     <h2 class="section-title" id="admin-announcement-title">${escapeHtml(t('announcements.formTitle'))}</h2>
     <p class="section-hint">${escapeHtml(t('announcements.formHint'))}</p>
     <form class="form-card card announcement-form" data-form="announcement">
@@ -104,6 +105,57 @@ function renderAnnouncementSection(ctx: ViewContext): string {
   </section>`;
 }
 
+function renderThemeReviewSection(ctx: ViewContext): string {
+  const { themeSubmissions, themeSubmissionsError, t } = ctx;
+  let body: string;
+  if (themeSubmissionsError) {
+    body = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('themes.submissionsUnavailable'))}</p></div>`;
+  } else if (themeSubmissions === null) {
+    body = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('themes.submissionsLoading'))}</p></div>`;
+  } else if (themeSubmissions.length === 0) {
+    body = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('themes.noSubmissions'))}</p></div>`;
+  } else {
+    body = `<div class="submission-list">${themeSubmissions
+      .map((submission) => renderSubmissionCard(submission, ctx, true))
+      .join('')}</div>`;
+  }
+  return `<section class="admin-section" id="admin-themes" aria-labelledby="admin-themes-title">
+    <h2 class="section-title" id="admin-themes-title">${escapeHtml(t('themes.reviewTitle'))}</h2>
+    <p class="section-hint">${escapeHtml(t('themes.reviewHint'))}</p>
+    ${body}
+  </section>`;
+}
+
+function renderAdminIndex(ctx: ViewContext, includeRoles: boolean): string {
+  const { content, themeSubmissions, t } = ctx;
+  const pending =
+    themeSubmissions === null
+      ? '…'
+      : String(themeSubmissions.filter((item) => item.status === 'pending').length);
+  const items: Array<{ target: string; label: string; count?: string }> = [
+    { target: 'admin-works', label: t('admin.works'), count: String(content.works.length) },
+    {
+      target: 'admin-discussions',
+      label: t('admin.discussions'),
+      count: String(content.discussions.length),
+    },
+    { target: 'admin-themes', label: t('themes.reviewTitle'), count: pending },
+    { target: 'admin-announcements', label: t('announcements.formTitle') },
+  ];
+  if (includeRoles) items.push({ target: 'admin-roles', label: t('roles.title') });
+  return `<nav class="admin-index card" aria-label="${escapeHtml(t('admin.indexTitle'))}">
+    <span class="admin-index-title">${escapeHtml(t('admin.indexTitle'))}</span>
+    <div class="admin-index-items">
+      ${items
+        .map(
+          (item) =>
+            `<button type="button" class="admin-index-item" data-admin-jump="${item.target}"><span>${escapeHtml(item.label)}</span>${item.count !== undefined ? `<span class="admin-index-count">${escapeHtml(item.count)}</span>` : ''}</button>`,
+        )
+        .join('')}
+    </div>
+  </nav>`;
+}
+
 export function renderAdmin(ctx: ViewContext): ViewResult {
   const { currentAccount, t } = ctx;
   if (!currentAccount) return renderLoginRequired(ctx, 'admin.title');
@@ -118,8 +170,10 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
   return {
     title: t('admin.title'),
     html: `<h1 class="page-title">${escapeHtml(t('admin.title'))}</h1>
+      ${renderAdminIndex(ctx, canManageRoles(currentAccount.accessRole))}
       ${renderWorksSection(ctx)}
       ${renderDiscussionsSection(ctx)}
+      ${renderThemeReviewSection(ctx)}
       ${renderAnnouncementSection(ctx)}
       ${renderRoleSection(ctx)}`,
   };

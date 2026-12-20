@@ -21,6 +21,7 @@ export type Route =
   | { name: 'account'; handle: string }
   | { name: 'settings' }
   | { name: 'shop' }
+  | { name: 'themes' }
   | { name: 'admin' }
   | { name: 'login' }
   | { name: 'register' }
@@ -73,6 +74,8 @@ export function parseRoute(hash: string): Route {
       return id ? { name: 'notFound' } : { name: 'admin' };
     case 'shop':
       return id ? { name: 'notFound' } : { name: 'shop' };
+    case 'themes':
+      return id ? { name: 'notFound' } : { name: 'themes' };
     case 'tickets':
       if (!id) return { name: 'tickets' };
       return id === 'new' ? { name: 'ticketNew' } : { name: 'ticket', id };
@@ -119,6 +122,7 @@ export function navKeyOf(route: Route): NavKey | null {
     case 'settings':
       return 'settings';
     case 'shop':
+    case 'themes':
       return 'shop';
     case 'admin':
       return 'admin';

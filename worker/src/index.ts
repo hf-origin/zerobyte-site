@@ -7,6 +7,8 @@ import type {
   IconName,
   ShopState,
   SiteResponse,
+  ThemeCatalogItem,
+  ThemeSubmission,
   TicketCategory,
   TicketDetail,
   TicketReply,
@@ -21,7 +23,11 @@ import {
   normalizeRole,
   ROLE_LABELS,
 } from '../../src/shared/roles';
-import { isSkinId, THEME_ITEMS } from '../../src/shared/themes';
+import {
+  builtinThemeCatalog,
+  parseThemeSubmission,
+  themeAuthorShare,
+} from '../../src/shared/themes';
 import {
   clearSessionCookie,
   createSession,
@@ -36,12 +42,20 @@ import type { Env } from './env';
 import { errorResponse, jsonResponse, preflight, readJson } from './http';
 import {
   buildSiteContent,
+  mapCustomThemeCatalogItem,
+  mapThemeSubmissionRow,
   mapTicketReplyRow,
   mapTicketSummaryRow,
   mapWorkRow,
   toAccount,
 } from './repository';
-import type { TicketReplyRow, TicketRow, UserRow, WorkRow } from './repository';
+import type {
+  CustomThemeRow,
+  TicketReplyRow,
+  TicketRow,
+  UserRow,
+  WorkRow,
+} from './repository';
 
 export type { Env } from './env';
 
@@ -659,31 +673,61 @@ async function getCheckinState(env: Env, userId: string): Promise<CheckinState> 
   };
 }
 
-/** 可用积分 = 签到累计获得的积分 - 已在商店消费的积分。 */
+/** 可用积分 = 签到累计积分 + 主题投稿分成收入 - 已消费积分。 */
 async function getAvailablePoints(env: Env, userId: string): Promise<number> {
   const row = await env.DB.prepare(
     `SELECT
-       (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) -
+       (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(amount), 0) FROM theme_earnings WHERE user_id = ?) -
        (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) AS available`,
   )
-    .bind(userId, userId)
+    .bind(userId, userId, userId)
     .first<{ available: number }>();
   return Math.max(0, Number(row?.available ?? 0));
+}
+
+const CUSTOM_THEME_SELECT = `SELECT t.*, u.handle AS author_handle
+  FROM custom_themes t JOIN users u ON u.id = t.author_id`;
+
+async function getApprovedCustomThemes(env: Env): Promise<CustomThemeRow[]> {
+  const result = await env.DB.prepare(
+    `${CUSTOM_THEME_SELECT} WHERE t.status = 'approved' ORDER BY t.created_at ASC`,
+  ).all<CustomThemeRow>();
+  return result.results ?? [];
+}
+
+/** 商店 / 设置使用的完整主题目录：内置主题 + 审核通过的用户投稿主题。 */
+async function getThemeCatalog(env: Env): Promise<ThemeCatalogItem[]> {
+  const rows = await getApprovedCustomThemes(env);
+  const custom = rows
+    .map(mapCustomThemeCatalogItem)
+    .filter((item): item is ThemeCatalogItem => Boolean(item));
+  return [...builtinThemeCatalog(), ...custom];
+}
+
+async function handleGetThemes(request: Request, env: Env): Promise<Response> {
+  return jsonResponse(request, env, { themes: await getThemeCatalog(env) });
 }
 
 async function getShopState(env: Env, user: UserRow): Promise<ShopState> {
   const isOwner = normalizeRole(user.access_role) === 'owner';
   const points = await getAvailablePoints(env, user.id);
+  const catalog = await getThemeCatalog(env);
   if (isOwner) {
-    return { points, isOwner: true, unlocked: THEME_ITEMS.map((theme) => theme.id) };
+    return { points, isOwner: true, unlocked: catalog.map((theme) => theme.id) };
   }
   const result = await env.DB.prepare('SELECT theme_id FROM user_themes WHERE user_id = ?')
     .bind(user.id)
     .all<{ theme_id: string }>();
   const owned = new Set((result.results ?? []).map((row) => row.theme_id));
-  const unlocked = THEME_ITEMS.map((theme) => theme.id).filter(
-    (id) => id === 'default' || owned.has(id),
-  );
+  const unlocked = catalog
+    .filter(
+      (theme) =>
+        theme.id === 'default' ||
+        owned.has(theme.id) ||
+        (theme.custom && theme.author === user.handle),
+    )
+    .map((theme) => theme.id);
   return { points, isOwner: false, unlocked };
 }
 
@@ -700,14 +744,20 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
   const body = await readJson(request);
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
   const themeId = body.themeId;
-  if (!isSkinId(themeId)) return errorResponse(request, env, 400, '无效的主题');
-  const theme = THEME_ITEMS.find((item) => item.id === themeId);
+  if (typeof themeId !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(themeId)) {
+    return errorResponse(request, env, 400, '无效的主题');
+  }
+  const catalog = await getThemeCatalog(env);
+  const theme = catalog.find((item) => item.id === themeId);
   if (!theme) return errorResponse(request, env, 400, '无效的主题');
-  if (theme.id === 'default' || theme.price <= 0) {
+  if (theme.price <= 0) {
     return errorResponse(request, env, 400, '该主题无需兑换');
   }
   if (normalizeRole(user.access_role) === 'owner') {
     return errorResponse(request, env, 400, '站长无需兑换主题');
+  }
+  if (theme.custom && theme.author === user.handle) {
+    return errorResponse(request, env, 409, '这是你投稿的主题，无需兑换');
   }
   const existing = await env.DB.prepare(
     'SELECT 1 AS owned FROM user_themes WHERE user_id = ? AND theme_id = ?',
@@ -717,17 +767,46 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
   if (existing) return errorResponse(request, env, 409, '已经拥有该主题');
 
   const now = new Date().toISOString();
-  const result = await env.DB.prepare(
+  const purchaseStatement = env.DB.prepare(
     `INSERT INTO user_themes (user_id, theme_id, price_paid, unlocked_at)
      SELECT ?, ?, ?, ?
      WHERE (
-       (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) -
+       (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(amount), 0) FROM theme_earnings WHERE user_id = ?) -
        (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?)
      ) >= ?`,
-  )
-    .bind(user.id, theme.id, theme.price, now, user.id, user.id, theme.price)
-    .run();
-  if (!result.meta?.changes) {
+  ).bind(user.id, theme.id, theme.price, now, user.id, user.id, user.id, theme.price);
+  const statements = [purchaseStatement];
+  const commission = theme.custom ? themeAuthorShare(theme.price) : 0;
+  if (commission > 0 && theme.author) {
+    const author = await env.DB.prepare('SELECT id FROM users WHERE handle = ?')
+      .bind(theme.author)
+      .first<{ id: string }>();
+    if (author && author.id !== user.id) {
+      statements.push(
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO theme_earnings
+            (id, user_id, theme_id, buyer_id, amount, created_at)
+           SELECT ?, ?, ?, ?, ?, ?
+           WHERE EXISTS (
+             SELECT 1 FROM user_themes WHERE user_id = ? AND theme_id = ? AND price_paid = ?
+           )`,
+        ).bind(
+          crypto.randomUUID(),
+          author.id,
+          theme.id,
+          user.id,
+          commission,
+          now,
+          user.id,
+          theme.id,
+          theme.price,
+        ),
+      );
+    }
+  }
+  const results = await env.DB.batch(statements);
+  if (!results[0]?.meta?.changes) {
     const owned = await env.DB.prepare(
       'SELECT 1 AS owned FROM user_themes WHERE user_id = ? AND theme_id = ?',
     )
@@ -738,6 +817,111 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
   }
   const shop = await getShopState(env, user);
   return jsonResponse(request, env, { shop, themeId: theme.id }, 201);
+}
+
+async function handleListThemeSubmissions(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const mineOnly = new URL(request.url).searchParams.get('scope') === 'mine';
+  const manager = canAccessAdmin(normalizeRole(user.access_role));
+  const result =
+    !manager || mineOnly
+      ? await env.DB.prepare(
+          `${CUSTOM_THEME_SELECT} WHERE t.author_id = ? ORDER BY t.created_at DESC`,
+        )
+          .bind(user.id)
+          .all<CustomThemeRow>()
+      : await env.DB.prepare(`${CUSTOM_THEME_SELECT} ORDER BY t.created_at DESC`).all<CustomThemeRow>();
+  const submissions = (result.results ?? [])
+    .map(mapThemeSubmissionRow)
+    .filter((item): item is ThemeSubmission => Boolean(item));
+  return jsonResponse(request, env, { submissions });
+}
+
+async function handleCreateThemeSubmission(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const format = typeof body.format === 'string' ? body.format : '';
+  if (!format) return errorResponse(request, env, 400, '请填写主题包 JSON');
+  if (format.length > 20000) return errorResponse(request, env, 400, '主题包内容过长');
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(format);
+  } catch {
+    return errorResponse(request, env, 400, 'JSON 格式不正确');
+  }
+  const draft = parseThemeSubmission(parsed);
+  if (!draft) {
+    return errorResponse(request, env, 400, '主题格式不正确，请检查名称、描述、价格和颜色字段');
+  }
+  const id = `theme-${crypto.randomUUID()}`;
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO custom_themes
+      (id, author_id, name, name_en, description, description_en, price, spec_json, status, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?)`,
+  )
+    .bind(
+      id,
+      user.id,
+      draft.name,
+      draft.nameEn,
+      draft.description,
+      draft.descriptionEn,
+      draft.price,
+      JSON.stringify(draft.spec),
+      now,
+    )
+    .run();
+  const submission: ThemeSubmission = {
+    id,
+    author: user.handle,
+    name: draft.name,
+    nameEn: draft.nameEn,
+    description: draft.description,
+    descriptionEn: draft.descriptionEn,
+    price: draft.price,
+    spec: draft.spec,
+    status: 'pending',
+    reviewNote: '',
+    createdAt: now,
+  };
+  return jsonResponse(request, env, { submission }, 201);
+}
+
+async function handleReviewThemeSubmission(
+  request: Request,
+  env: Env,
+  submissionId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限审核主题');
+  }
+  const existing = await env.DB.prepare('SELECT id FROM custom_themes WHERE id = ?')
+    .bind(submissionId)
+    .first<{ id: string }>();
+  if (!existing) return errorResponse(request, env, 404, '投稿不存在');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  if (body.status !== 'approved' && body.status !== 'rejected') {
+    return errorResponse(request, env, 400, '无效的审核结果');
+  }
+  const note = text(body.note, 200);
+  await env.DB.prepare(
+    'UPDATE custom_themes SET status = ?, review_note = ?, reviewed_at = ?, reviewed_by = ? WHERE id = ?',
+  )
+    .bind(body.status, note, new Date().toISOString(), user.handle, submissionId)
+    .run();
+  const row = await env.DB.prepare(`${CUSTOM_THEME_SELECT} WHERE t.id = ?`)
+    .bind(submissionId)
+    .first<CustomThemeRow>();
+  const submission = row ? mapThemeSubmissionRow(row) : null;
+  if (!submission) return errorResponse(request, env, 404, '投稿不存在');
+  return jsonResponse(request, env, { submission });
 }
 
 async function handleGetCheckin(request: Request, env: Env): Promise<Response> {
@@ -778,9 +962,9 @@ async function handleDeleteWork(request: Request, env: Env, workId: string): Pro
     .bind(workId)
     .first<{ id: string; author_id: string }>();
   if (!work) return errorResponse(request, env, 404, '作品不存在');
-  const role = normalizeRole(user.access_role);
-  const canDelete = canAccessAdmin(role) || (canPublishWork(role) && work.author_id === user.id);
-  if (!canDelete) return errorResponse(request, env, 403, '没有权限删除这个作品');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限删除这个作品');
+  }
   await env.DB.prepare('DELETE FROM works WHERE id = ?').bind(workId).run();
   return jsonResponse(request, env, { ok: true });
 }
@@ -879,6 +1063,29 @@ export default {
       if (pathname === '/api/shop/redeem') {
         if (method !== 'POST') return methodNotAllowed(request, env);
         return handleRedeemTheme(request, env);
+      }
+
+      if (pathname === '/api/themes') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleGetThemes(request, env);
+      }
+
+      if (pathname === '/api/theme-submissions') {
+        if (method === 'GET') return handleListThemeSubmissions(request, env);
+        if (method === 'POST') return handleCreateThemeSubmission(request, env);
+        return methodNotAllowed(request, env);
+      }
+
+      const themeReviewMatch = /^\/api\/theme-submissions\/([^/]+)\/review$/.exec(pathname);
+      if (themeReviewMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let submissionId = themeReviewMatch[1];
+        try {
+          submissionId = decodeURIComponent(submissionId);
+        } catch {
+          // keep raw segment
+        }
+        return handleReviewThemeSubmission(request, env, submissionId);
       }
 
       if (pathname === '/api/tickets') {

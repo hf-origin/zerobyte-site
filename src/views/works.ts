@@ -1,6 +1,6 @@
 import { icon } from '../components/icons';
 import { escapeHtml, pick, tagLine } from '../lib/html';
-import { canAccessAdmin, canPublishWork } from '../shared/roles';
+import { canPublishWork } from '../shared/roles';
 import type { Work } from '../shared/types';
 import { renderAuthorLine, renderHandleLink } from './author';
 import type { ViewContext, ViewResult } from './context';
@@ -11,21 +11,9 @@ function previewUrl(preview: string): string {
   return version ? `${preview}?v=${encodeURIComponent(version)}` : preview;
 }
 
-function canDeleteWork(work: Work, ctx: ViewContext): boolean {
-  const account = ctx.currentAccount;
-  if (!account) return false;
-  return (
-    canAccessAdmin(account.accessRole) ||
-    (canPublishWork(account.accessRole) && work.author === account.handle)
-  );
-}
-
 function renderWorkCard(work: Work, ctx: ViewContext): string {
-  const { lang, t } = ctx;
+  const { lang } = ctx;
   const href = `#/works/${encodeURIComponent(work.id)}`;
-  const del = canDeleteWork(work, ctx)
-    ? `<button type="button" class="danger-button small" data-action="delete-work" data-id="${escapeHtml(work.id)}">${escapeHtml(t('admin.delete'))}</button>`
-    : '';
   return `<article class="project-card card">
     <a class="project-card-link" href="${escapeHtml(href)}">
       <span class="project-badge">${icon(work.icon)}</span>
@@ -38,7 +26,6 @@ function renderWorkCard(work: Work, ctx: ViewContext): string {
         <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
         ${renderHandleLink(work.author)}
       </div>
-      ${del}
     </div>
   </article>`;
 }
@@ -75,10 +62,6 @@ export function renderWorks(ctx: ViewContext): ViewResult {
 export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
   const { lang, t } = ctx;
   const title = pick(work.title, lang);
-  const del = canDeleteWork(work, ctx)
-    ? `<button type="button" class="danger-button" data-action="delete-work" data-id="${escapeHtml(work.id)}">${escapeHtml(t('admin.delete'))}</button>`
-    : '';
-  const actions = del ? `<div class="detail-actions">${del}</div>` : '';
   const previewSrc = work.preview ? previewUrl(work.preview) : '';
   const preview = previewSrc
     ? `<section class="preview-section" aria-labelledby="preview-title">
@@ -116,7 +99,6 @@ export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
         ${renderAuthorLine(work.author, ctx)}
         <p class="detail-desc">${escapeHtml(pick(work.summary, lang))}</p>
         <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
-        ${actions}
       </article>
       ${preview}`,
   };

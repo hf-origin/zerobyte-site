@@ -11,19 +11,27 @@ import {
   createSiteApi,
 } from '../services/api';
 import type { Account, CheckinState, IconName, SetRoleInput, SiteContent } from '../shared/types';
-import { isSkinId, THEME_ITEMS } from '../shared/themes';
+import { builtinThemeCatalog } from '../shared/themes';
 import type {
   ShopState,
-  SkinId,
+  ThemeCatalogItem,
   TicketCategory,
   TicketDetail,
   TicketStatus,
   TicketSummary,
+  ThemeSubmission,
 } from '../shared/types';
 import { resolveView } from '../views';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
-import { getSettings, initSettings, setAccentColor, setSkin, updateSetting } from './store';
+import {
+  getSettings,
+  initSettings,
+  setAccentColor,
+  setSkin,
+  setThemeCatalog,
+  updateSetting,
+} from './store';
 
 type FormKind =
   | 'login'
@@ -36,7 +44,8 @@ type FormKind =
   | 'role'
   | 'ticket'
   | 'ticket-reply'
-  | 'ticket-status';
+  | 'ticket-status'
+  | 'theme-submit';
 
 function showToast(message: string): void {
   const toastRoot = document.getElementById('toast-root');
@@ -67,16 +76,21 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   let content: SiteContent;
   let currentAccount: Account | null;
+  let initialThemes: ThemeCatalogItem[];
   try {
-    [content, currentAccount] = await Promise.all([
+    [content, currentAccount, initialThemes] = await Promise.all([
       siteApi.getSiteContent(),
       sessionApi.getCurrentAccount(),
+      siteApi.getThemes(),
     ]);
   } catch (error) {
     console.error('Failed to load site content', error);
     renderBootError(root, translate(getSettings().language, 'error.load'));
     return;
   }
+  let themes: ThemeCatalogItem[] =
+    initialThemes.length > 0 ? initialThemes : builtinThemeCatalog();
+  setThemeCatalog(themes);
 
   let checkinState: CheckinState | null = null;
   let shopState: ShopState | null = null;
@@ -84,6 +98,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let ticketsError = false;
   let ticket: TicketDetail | null = null;
   let ticketError = false;
+  let themeSubmissions: ThemeSubmission[] | null = null;
+  let themeSubmissionsError = false;
   async function refreshCheckin(): Promise<void> {
     if (!currentAccount) {
       checkinState = null;
@@ -110,11 +126,23 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function refreshThemes(): Promise<void> {
+    try {
+      const list = await siteApi.getThemes();
+      if (list.length > 0) {
+        themes = list;
+        setThemeCatalog(themes);
+      }
+    } catch (error) {
+      console.warn('Themes unavailable', error);
+    }
+  }
+
   function enforceSkinAccess(): void {
     if (!canUseSkin(getSettings().skin)) setSkin('default');
   }
 
-  function canUseSkin(id: SkinId): boolean {
+  function canUseSkin(id: string): boolean {
     return id === 'default' || Boolean(currentAccount && shopState?.unlocked.includes(id));
   }
 
@@ -137,6 +165,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
       ticketsError,
       ticket,
       ticketError,
+      themes,
+      themeSubmissions,
+      themeSubmissionsError,
       settings,
       lang,
       t,
@@ -170,6 +201,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       route = parseRoute(hash);
       render({ entering: false });
       void loadTicketRouteData();
+      void loadThemeSubmissionsRouteData();
     } else {
       window.location.hash = hash;
     }
@@ -226,6 +258,35 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function loadThemeSubmissionsRouteData(): Promise<void> {
+    const currentRoute = route;
+    if (currentRoute.name !== 'themes' && currentRoute.name !== 'admin') return;
+    if (!currentAccount) {
+      themeSubmissions = null;
+      themeSubmissionsError = false;
+      return;
+    }
+    const scope = currentRoute.name === 'admin' ? 'all' : 'mine';
+    themeSubmissions = null;
+    themeSubmissionsError = false;
+    render({ entering: false });
+    try {
+      const list = await contentApi.getThemeSubmissions(scope);
+      if (route.name === currentRoute.name) {
+        themeSubmissions = list;
+        themeSubmissionsError = false;
+        render({ entering: false });
+      }
+    } catch (error) {
+      console.warn('Theme submissions unavailable', error);
+      if (route.name === currentRoute.name) {
+        themeSubmissions = null;
+        themeSubmissionsError = true;
+        render({ entering: false });
+      }
+    }
+  }
+
   function errorMessage(error: unknown, t: Translate): string {
     if (error instanceof ApiError) {
       if (error.code === 'offline') return t('offline.unavailable');
@@ -273,6 +334,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
           ticketsError = false;
           ticket = null;
           ticketError = false;
+          themeSubmissions = null;
+          themeSubmissionsError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
           navigate('#/profile');
@@ -290,6 +353,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
           ticketsError = false;
           ticket = null;
           ticketError = false;
+          themeSubmissions = null;
+          themeSubmissionsError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
           navigate('#/profile');
@@ -412,6 +477,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
           }
           break;
         }
+        case 'theme-submit': {
+          await contentApi.createThemeSubmission({ format: raw('format') });
+          themeSubmissions = await contentApi.getThemeSubmissions('mine');
+          themeSubmissionsError = false;
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'themes.submitSuccess'));
+          }
+          break;
+        }
       }
     } catch (error) {
       console.error('Form submit failed', error);
@@ -433,15 +508,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
     ticketsError = false;
     ticket = null;
     ticketError = false;
+    themeSubmissions = null;
+    themeSubmissionsError = false;
     if (getSettings().skin !== 'default') setSkin('default');
     navigate('#/home');
   }
 
   async function handleRedeem(button: HTMLElement): Promise<void> {
     const themeId = button.dataset.redeemTheme;
-    if (!isSkinId(themeId)) return;
+    if (!themeId) return;
     const t = translate.bind(null, getSettings().language);
-    const theme = THEME_ITEMS.find((item) => item.id === themeId);
+    const theme = themes.find((item) => item.id === themeId);
     button.setAttribute('disabled', '');
     try {
       shopState = await contentApi.redeemTheme(themeId);
@@ -456,6 +533,40 @@ export async function startApp(root: HTMLElement): Promise<void> {
       }
     } catch (error) {
       console.error('Redeem failed', error);
+      button.removeAttribute('disabled');
+      showToast(errorMessage(error, t));
+    }
+  }
+
+  async function handleThemeReview(button: HTMLElement): Promise<void> {
+    const id = button.dataset.id ?? '';
+    const decision = button.dataset.themeReview;
+    if (!id || (decision !== 'approved' && decision !== 'rejected')) return;
+    const t = translate.bind(null, getSettings().language);
+    const card = button.closest<HTMLElement>('[data-submission-id]');
+    const note =
+      card?.querySelector<HTMLInputElement>('[data-review-note]')?.value.trim() ?? '';
+    button.setAttribute('disabled', '');
+    try {
+      const updated = await contentApi.reviewThemeSubmission(id, {
+        status: decision,
+        note: note || undefined,
+      });
+      if (themeSubmissions) {
+        themeSubmissions = themeSubmissions.map((item) => (item.id === id ? updated : item));
+      }
+      if (decision === 'approved') await Promise.all([refreshThemes(), refreshShop()]);
+      render({ entering: false });
+      if (getSettings().notifications) {
+        showToast(
+          translate(
+            getSettings().language,
+            decision === 'approved' ? 'themes.reviewApproved' : 'themes.reviewRejected',
+          ),
+        );
+      }
+    } catch (error) {
+      console.error('Theme review failed', error);
       button.removeAttribute('disabled');
       showToast(errorMessage(error, t));
     }
@@ -541,7 +652,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (themePick) {
       event.preventDefault();
       const id = themePick.dataset.themePick;
-      if (!isSkinId(id)) return;
+      if (!id || !themes.some((item) => item.id === id)) return;
       if (!canUseSkin(id)) {
         navigate('#/shop');
         return;
@@ -551,7 +662,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       if (getSettings().notifications) {
         showToast(
           translate(getSettings().language, 'themes.switched', {
-            name: THEME_ITEMS.find((item) => item.id === id)?.name[getSettings().language] ?? id,
+            name: themes.find((item) => item.id === id)?.name[getSettings().language] ?? id,
           }),
         );
       }
@@ -561,14 +672,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (themeApply) {
       event.preventDefault();
       const id = themeApply.dataset.themeApply;
-      if (!isSkinId(id)) return;
+      if (!id || !themes.some((item) => item.id === id)) return;
       if (!canUseSkin(id)) return;
       setSkin(id);
       render({ entering: false });
       if (getSettings().notifications) {
         showToast(
           translate(getSettings().language, 'themes.switched', {
-            name: THEME_ITEMS.find((item) => item.id === id)?.name[getSettings().language] ?? id,
+            name: themes.find((item) => item.id === id)?.name[getSettings().language] ?? id,
           }),
         );
       }
@@ -578,6 +689,19 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (redeemButton) {
       event.preventDefault();
       void handleRedeem(redeemButton);
+      return;
+    }
+    const reviewButton = target?.closest<HTMLElement>('[data-theme-review]');
+    if (reviewButton) {
+      event.preventDefault();
+      void handleThemeReview(reviewButton);
+      return;
+    }
+    const adminJump = target?.closest<HTMLElement>('[data-admin-jump]');
+    if (adminJump) {
+      event.preventDefault();
+      const targetId = adminJump.dataset.adminJump ?? '';
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
     const filterButton = target?.closest<HTMLElement>('[data-action="filter-announcements"]');
@@ -630,8 +754,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
     render({ entering: true });
     window.scrollTo({ top: 0 });
     void loadTicketRouteData();
+    void loadThemeSubmissionsRouteData();
   });
 
   render({ entering: true });
   void loadTicketRouteData();
+  void loadThemeSubmissionsRouteData();
 }

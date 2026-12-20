@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-theme-market',
+    kind: 'update',
+    title: { zh: '主题投稿商店、管理页索引与设置整理', en: 'Theme submissions, admin index and settings tidy-up' },
+    body: {
+      zh: '管理页新增快速索引，作品删除统一集中到管理页；设置页「外观」整合深浅模式、强调色与主题；用户可按 JSON 格式投稿主题，管理员/站长审核通过后上架商店，其他用户购买时投稿者获得售价 70% 的积分分成。',
+      en: 'The admin page now has a quick index and work deletion lives only there. Appearance settings group light/dark mode, accent color and themes together. Users can submit themes in a JSON format; once an admin or the owner approves them they appear in the shop, and the submitter earns 70% of the price in points when another user buys one.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T07:30:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-tickets',
     kind: 'update',
     title: { zh: '工单系统上线', en: 'Support tickets are live' },
@@ -22,8 +33,8 @@ export const siteUpdates: Announcement[] = [
     kind: 'update',
     title: { zh: '主题皮肤与积分商店上线', en: 'Theme skins and points shop' },
     body: {
-      zh: '新增默认、像素街机、纸感手账、玻璃极光四套主题，界面配色、背景、卡片和图标会随主题切换；侧边栏新增「商店」，除站长外可用签到积分兑换主题，站长可免费使用全部主题。',
-      en: 'Added four themes — Default, Pixel Arcade, Paper Notes and Aurora Glass — changing colors, backgrounds, cards and icons. A new Shop lets non-owner accounts unlock themes with check-in points; the owner can use all themes for free.',
+      zh: '新增默认、像素街机、纸感手账、玻璃极光四套主题，界面配色、背景、卡片和图标会随主题切换；侧边栏新增「商店」。',
+      en: 'Added four themes — Default, Pixel Arcade, Paper Notes and Aurora Glass — changing colors, backgrounds, cards and icons. A new Shop is available in the sidebar.',
     },
     author: 'system',
     createdAt: '2026-12-20T06:30:00.000Z',
