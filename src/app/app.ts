@@ -10,7 +10,7 @@ import {
   createSessionApi,
   createSiteApi,
 } from '../services/api';
-import type { Account, IconName, SetRoleInput, SiteContent } from '../shared/types';
+import type { Account, CheckinState, IconName, SetRoleInput, SiteContent } from '../shared/types';
 import { resolveView } from '../views';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
@@ -23,6 +23,7 @@ type FormKind =
   | 'discussion'
   | 'reply'
   | 'announcement'
+  | 'checkin'
   | 'role';
 
 function showToast(message: string): void {
@@ -65,6 +66,21 @@ export async function startApp(root: HTMLElement): Promise<void> {
     return;
   }
 
+  let checkinState: CheckinState | null = null;
+  async function refreshCheckin(): Promise<void> {
+    if (!currentAccount) {
+      checkinState = null;
+      return;
+    }
+    try {
+      checkinState = await contentApi.getCheckin();
+    } catch (error) {
+      console.warn('Check-in unavailable', error);
+      checkinState = null;
+    }
+  }
+  if (currentAccount) await refreshCheckin();
+
   let route: Route = parseRoute(window.location.hash);
   let lastRouteKey = '';
 
@@ -72,7 +88,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const settings = getSettings();
     const lang = settings.language;
     const t: Translate = (key: MessageKey, params) => translate(lang, key, params);
-    const view = resolveView(route, { content, currentAccount, settings, lang, t });
+    const view = resolveView(route, {
+      content,
+      currentAccount,
+      checkin: checkinState,
+      settings,
+      lang,
+      t,
+    });
     const key = routeKey(route);
     const entering = options.entering ?? key !== lastRouteKey;
     lastRouteKey = key;
@@ -149,7 +172,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
         case 'login': {
           const account = await authApi.login({ email: get('email'), password: raw('password') });
           currentAccount = account;
-          await refreshContent();
+          await Promise.all([refreshContent(), refreshCheckin()]);
           navigate('#/profile');
           break;
         }
@@ -161,7 +184,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
             password: raw('password'),
           });
           currentAccount = account;
-          await refreshContent();
+          await Promise.all([refreshContent(), refreshCheckin()]);
           navigate('#/profile');
           break;
         }
@@ -212,10 +235,32 @@ export async function startApp(root: HTMLElement): Promise<void> {
           }
           break;
         }
+        case 'checkin': {
+          const result = await contentApi.checkIn();
+          checkinState = result.checkin;
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(
+              translate(getSettings().language, 'checkin.success', {
+                points: result.earned ?? result.checkin.checkInPoints,
+              }),
+            );
+          }
+          break;
+        }
         case 'role': {
           const handle = form.dataset.handle ?? '';
           const accessRole = get('accessRole') as SetRoleInput['accessRole'];
-          await contentApi.setRole(handle, { accessRole });
+          const reason = get('reason');
+          if (accessRole === 'banned' && !reason) {
+            showError(t('roles.reasonRequired'));
+            restoreButton();
+            break;
+          }
+          await contentApi.setRole(handle, {
+            accessRole,
+            reason: accessRole === 'banned' ? reason : undefined,
+          });
           await refreshContent();
           render({ entering: false });
           if (getSettings().notifications) {
@@ -238,6 +283,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       console.warn('Logout failed', error);
     }
     currentAccount = null;
+    checkinState = null;
     navigate('#/home');
   }
 
@@ -292,6 +338,26 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (deleteButton) {
       event.preventDefault();
       void handleDelete(deleteButton);
+      return;
+    }
+    const filterButton = target?.closest<HTMLElement>('[data-action="filter-announcements"]');
+    if (filterButton) {
+      event.preventDefault();
+      const kind = filterButton.dataset.kind ?? 'all';
+      root.querySelectorAll<HTMLElement>('.announcement-tab').forEach((tab) => {
+        const active = tab.dataset.kind === kind;
+        tab.classList.toggle('is-active', active);
+        tab.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      root.querySelectorAll<HTMLElement>('.announcement-card').forEach((card) => {
+        card.hidden = kind !== 'all' && card.dataset.kind !== kind;
+      });
+      const empty = root.querySelector<HTMLElement>('.announcement-empty');
+      if (empty) {
+        empty.hidden = [...root.querySelectorAll<HTMLElement>('.announcement-card')].some(
+          (card) => !card.hidden,
+        );
+      }
       return;
     }
     const toggle = target?.closest<HTMLElement>('[data-setting]');

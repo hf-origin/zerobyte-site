@@ -1,11 +1,13 @@
 import type { Settings } from '../data/settings';
 import type { Translate } from '../i18n';
-import type { Account, Lang, SiteContent } from '../shared/types';
+import type { Account, CheckinState, Lang, SiteContent } from '../shared/types';
 
 export interface ViewContext {
   content: SiteContent;
   /** 当前登录账号；静态模式 / 未登录时为 null。 */
   currentAccount: Account | null;
+  /** 当前账号的签到状态；未登录或签到服务不可用时为 null。 */
+  checkin: CheckinState | null;
   settings: Settings;
   lang: Lang;
   t: Translate;

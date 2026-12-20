@@ -81,6 +81,8 @@ export interface Account {
   avatar: string;
   /** 权限组 */
   accessRole: UserRole;
+  /** 封禁原因（仅封禁状态返回） */
+  banReason?: string;
   role: Localized;
   bio: Localized;
   links: AccountLink[];
@@ -149,6 +151,21 @@ export interface CreateReplyInput {
 
 export interface SetRoleInput {
   accessRole: Exclude<UserRole, 'owner'>;
+  /** 设为封禁时必填 */
+  reason?: string;
+}
+
+export interface CheckinState {
+  today: string;
+  checkedInToday: boolean;
+  points: number;
+  streak: number;
+  checkInPoints: number;
+}
+
+export interface CheckinResponse {
+  checkin: CheckinState;
+  earned?: number;
 }
 
 export interface CreateAnnouncementInput {

@@ -22,6 +22,7 @@ export interface UserRow {
   name: string;
   avatar: string;
   access_role: string;
+  ban_reason: string;
   role_zh: string;
   role_en: string;
   bio_zh: string;
@@ -111,11 +112,12 @@ function dateLabel(createdAt: string): string {
 }
 
 export function toAccount(row: UserRow): Account {
-  return {
+  const accessRole = normalizeRole(row.access_role);
+  const account: Account = {
     handle: row.handle,
     name: row.name,
     avatar: row.avatar,
-    accessRole: normalizeRole(row.access_role),
+    accessRole,
     role: {
       zh: row.role_zh || '',
       en: row.role_en || row.role_zh || '',
@@ -126,6 +128,8 @@ export function toAccount(row: UserRow): Account {
     },
     links: parseLinks(row.links_json),
   };
+  if (accessRole === 'banned' && row.ban_reason) account.banReason = row.ban_reason;
+  return account;
 }
 
 export function mapWorkRow(row: WorkRow): Work {

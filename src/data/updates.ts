@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-home-checkin',
+    kind: 'update',
+    title: { zh: '首页改版：每日签到与公告筛选', en: 'Home update: check-in and announcement filters' },
+    body: {
+      zh: '标语上移至页面上半部分；公告栏移到下半部分左侧并支持按类型筛选；右侧新增每日签到，每次签到 +5 积分（积分暂未开放用途）。另外封禁账号时需要填写原因。',
+      en: 'The tagline now occupies the top half of the home page. Announcements moved to the lower-left and can be filtered by type. A daily check-in on the lower-right grants +5 points per day (points have no other use yet). Banning an account now requires a reason.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T03:30:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-announcements',
     kind: 'update',
     title: { zh: '公告系统与「封禁」权限组上线', en: 'Announcements and Banned role' },

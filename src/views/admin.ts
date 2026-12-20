@@ -16,10 +16,16 @@ function renderRoleSection(ctx: ViewContext): string {
         (role) =>
           `<option value="${role}"${account.accessRole === role ? ' selected' : ''}>${escapeHtml(t(roleLabelKey(role)))}</option>`,
       ).join('');
+      const banReason =
+        account.accessRole === 'banned' && account.banReason
+          ? `<span class="role-ban-reason">${escapeHtml(t('roles.banReason', { reason: account.banReason }))}</span>`
+          : '';
       return `<form class="row role-row" data-form="role" data-handle="${escapeHtml(account.handle)}">
-        <span class="row-label">${escapeHtml(account.name)}<span class="role-handle">@${escapeHtml(account.handle)}</span></span>
+        <span class="row-label">${escapeHtml(account.name)}<span class="role-handle">@${escapeHtml(account.handle)}</span>${banReason}</span>
+        <input class="role-reason" name="reason" type="text" maxlength="120" placeholder="${escapeHtml(t('roles.reasonPlaceholder'))}" aria-label="${escapeHtml(t('roles.reasonLabel'))}" />
         <select name="accessRole" class="role-select" aria-label="${escapeHtml(t('roles.title'))}">${options}</select>
         <button type="submit" class="primary-button small">${escapeHtml(t('roles.save'))}</button>
+        <p class="form-error role-form-error" data-form-error role="alert" hidden></p>
       </form>`;
     })
     .join('');

@@ -317,6 +317,30 @@
   padding: 16px;
 }
 
+.role-reason {
+  flex: 1 1 150px;
+  min-width: 120px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.role-ban-reason {
+  display: block;
+  margin-top: 2px;
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.role-form-error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
 .announcement-form {
   max-width: 720px;
   margin-top: 12px;

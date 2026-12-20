@@ -159,8 +159,10 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | POST | `/api/works` | 登录后发布作品：`{ icon, title, titleEn?, summary, summaryEn?, tags, link? }` → `{ work }` |
 | POST | `/api/discussions` | 登录后发起讨论：`{ title, titleEn?, summary, summaryEn?, tags }` → `{ discussion }` |
 | POST | `/api/discussions/:id/replies` | 登录后回复：`{ body }` → `{ reply }` |
-| POST | `/api/users/:handle/role` | 仅站长可修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' \| 'banned' }` → `{ account }`，并自动生成权限组调整公告 |
+| POST | `/api/users/:handle/role` | 仅站长可修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' \| 'banned', reason? }` → `{ account }`；设为 `banned` 时 `reason` 必填，并自动生成权限组调整公告 |
 | POST | `/api/announcements` | 管理员/站长发布自定义公告：`{ title, titleEn?, body, bodyEn? }` → `{ announcement }` |
+| GET | `/api/checkin` | 登录后获取签到状态：`{ checkin: { today, checkedInToday, points, streak, checkInPoints } }` |
+| POST | `/api/checkin` | 登录后每日签到（每次 +5 积分，重复签到返回 409）：`{ checkin, earned }` |
 | DELETE | `/api/works/:id` | 管理员/站长删除任意作品；开发者可删除自己的作品 → `{ ok: true }` |
 | DELETE | `/api/discussions/:id` | 管理员/站长删除讨论（连同其回复） → `{ ok: true }` |
 
@@ -193,8 +195,9 @@ npm run worker:check    # 干跑打包检查
 ## 账号与发布功能（D1）
 
 - **注册 / 登录**：`#/register`、`#/login`，邮箱 + 密码。密码使用 PBKDF2-SHA256（10 万次迭代 + 随机盐）存储；会话是 30 天有效的 HttpOnly Cookie（`SameSite=Lax`，HTTPS 下加 `Secure`），Cookie 只保存在 `api.jl0.cc.cd` 上。
-- **权限组**：`owner` 站长（全部权限，且**只有站长**可以设置他人权限组）、`admin` 管理员（内容等全部权限，但没有权限组管理权）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）、`banned` 封禁（无法登录，已有会话在封禁时清除）。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长可在管理页面的「权限组」区块里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。
-- **公告**：显示在首页。分三类：`update` 更新（由助手在 `src/data/updates.ts` 维护）、`role` 权限组调整（站长在管理页修改他人权限组时自动生成）、`custom` 自定义（管理员/站长在管理页「发布公告」表单发布，存入 D1 的 `announcements` 表）。迁移 `0003_announcements.sql` 创建该表。
+- **权限组**：`owner` 站长（全部权限，且**只有站长**可以设置他人权限组）、`admin` 管理员（内容等全部权限，但没有权限组管理权）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）、`banned` 封禁（无法登录，已有会话在封禁时清除；设为封禁时必须填写原因，登录失败会提示原因）。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长可在管理页面的「权限组」区块里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。
+- **公告**：显示在首页下半部分左侧（约 1/4 宽），支持按类型筛选（全部 / 更新 / 权限组调整 / 公告）。分三类：`update` 更新（由助手在 `src/data/updates.ts` 维护）、`role` 权限组调整（站长在管理页修改他人权限组时自动生成）、`custom` 自定义（管理员/站长在管理页「发布公告」表单发布，存入 D1 的 `announcements` 表）。迁移 `0003_announcements.sql` 创建该表。
+- **每日签到**：首页下半部分右侧。登录后每天可签到一次，每次 +5 积分（按北京时间自然日计算），显示当前积分和连续签到天数；未登录显示登录入口。积分目前仅记录，暂无用途。迁移 `0004_checkin_and_ban_reason.sql` 创建 `check_ins` 表并给 users 增加 `ban_reason` 字段。
 - **管理页面**：`#/admin`，只有站长和管理员在侧边栏能看到「管理」入口；页面列出全部作品和讨论，可两段式确认删除（点一次变成「确认删除」，再点一次真正删除）；管理员/站长可发布自定义公告；站长还会看到「权限组」区块（可设为成员/开发者/管理员/封禁）；管理员看不到权限组区块。
 - **我的主页**：登录后 `#/profile` 显示当前账号主页；公开主页是 `#/u/:handle`。
 - **发布作品**：作品页右上角「发布作品」→ `#/works/new`（需要开发者及以上权限组）；必填中文标题/简介，英文可选；标签用逗号分隔（最多 6 个）；外部链接仅允许 `http(s)://`。发布后进入作品详情页；作品卡片在填写了外部链接时点击直接跳转到外链（否则进入详情页）。开发者可以在作品卡片或详情页删除自己的作品（两次点击确认）。

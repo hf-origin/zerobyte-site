@@ -4,6 +4,8 @@ import type {
   AccountResponse,
   Announcement,
   AnnouncementResponse,
+  CheckinResponse,
+  CheckinState,
   CreateAnnouncementInput,
   CreateDiscussionInput,
   CreateReplyInput,
@@ -97,6 +99,8 @@ export interface ContentApi {
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
   createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
+  getCheckin(): Promise<CheckinState>;
+  checkIn(): Promise<CheckinResponse>;
   setRole(handle: string, input: SetRoleInput): Promise<Account>;
   deleteWork(id: string): Promise<void>;
   deleteDiscussion(id: string): Promise<void>;
@@ -146,6 +150,14 @@ export class StaticContentApi implements ContentApi {
   }
 
   createAnnouncement(_input: CreateAnnouncementInput): Promise<Announcement> {
+    return Promise.reject(offlineError());
+  }
+
+  getCheckin(): Promise<CheckinState> {
+    return Promise.reject(offlineError());
+  }
+
+  checkIn(): Promise<CheckinResponse> {
     return Promise.reject(offlineError());
   }
 
@@ -308,6 +320,20 @@ export class HttpContentApi implements ContentApi {
     });
     if (!payload?.announcement) throw new ApiError(500, '公告响应异常');
     return payload.announcement;
+  }
+
+  async getCheckin(): Promise<CheckinState> {
+    const payload = await requestJson<CheckinResponse>(this.baseUrl, '/api/checkin');
+    if (!payload?.checkin) throw new ApiError(500, '签到响应异常');
+    return payload.checkin;
+  }
+
+  async checkIn(): Promise<CheckinResponse> {
+    const payload = await requestJson<CheckinResponse>(this.baseUrl, '/api/checkin', {
+      method: 'POST',
+    });
+    if (!payload?.checkin) throw new ApiError(500, '签到响应异常');
+    return payload;
   }
 
   async setRole(handle: string, input: SetRoleInput): Promise<Account> {

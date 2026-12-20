@@ -1,34 +1,95 @@
 /* 首页 */
-.statement-wrap {
+.home-layout {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px;
+  height: calc(100vh - 152px);
+  min-height: 600px;
+}
+
+.home-top {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 32px 0 0;
+  min-height: 0;
+}
+
+.home-bottom {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 3fr);
+  gap: 24px;
+  min-height: 0;
 }
 
 .announcements {
-  width: 900px;
-  max-width: 100%;
-  margin: 44px auto 0;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.announcements-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
 }
 
 .announcements-heading {
-  margin-bottom: 14px;
   font-size: 16px;
   font-weight: 600;
 }
 
+.announcement-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.announcement-tab {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-sub);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.5;
+  cursor: pointer;
+}
+
+.announcement-tab:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.announcement-tab.is-active {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
 .announcement-list {
   display: flex;
+  flex: 1;
   flex-direction: column;
-  gap: 14px;
+  gap: 10px;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 4px;
 }
 
 .announcement-card {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 20px 24px;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.announcement-card[hidden] {
+  display: none;
 }
 
 .announcement-head {
@@ -61,15 +122,15 @@
 }
 
 .announcement-title {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
 }
 
 .announcement-body {
   color: var(--text-sub);
-  font-size: 13px;
-  line-height: 1.7;
+  font-size: 12.5px;
+  line-height: 1.6;
   overflow-wrap: anywhere;
   white-space: pre-line;
 }
@@ -82,6 +143,128 @@
   font-size: 12px;
 }
 
+.announcement-empty {
+  padding: 14px 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.announcement-empty[hidden] {
+  display: none;
+}
+
+.checkin-panel {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 26px 30px;
+  overflow: auto;
+}
+
+.checkin-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.checkin-points {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.checkin-points strong {
+  color: var(--accent);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.checkin-hint {
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.checkin-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.checkin-stat {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.checkin-stat-value {
+  color: var(--accent);
+  font-size: 40px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.checkin-stat-label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.checkin-action {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.checkin-status {
+  color: var(--text-sub);
+  font-size: 13px;
+}
+
+.checkin-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  margin: 0;
+}
+
+.checkin-form .form-error {
+  margin: 0;
+}
+
+.checkin-button {
+  min-width: 120px;
+  min-height: 40px;
+  text-decoration: none;
+}
+
+.checkin-footnote {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.checkin-login {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.checkin-login .primary-button {
+  text-decoration: none;
+}
+
 .statement-panel {
   display: flex;
   flex-direction: column;
@@ -89,7 +272,7 @@
   gap: 28px;
   width: 900px;
   max-width: 100%;
-  padding: 26px 32px 72px;
+  padding: 26px 32px 40px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 32px;
@@ -597,8 +780,31 @@ a.profile-link:hover {
 }
 
 @media (max-width: 900px) {
-  .statement-wrap {
-    padding-top: 16px;
+  .home-layout {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+    height: auto;
+    min-height: 0;
+  }
+
+  .home-bottom {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .announcement-list {
+    overflow: visible;
+  }
+
+  .checkin-panel {
+    padding: 22px 20px;
+  }
+
+  .checkin-action,
+  .checkin-form {
+    align-items: flex-start;
   }
 
   .statement {

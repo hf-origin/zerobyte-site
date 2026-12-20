@@ -1,6 +1,7 @@
 import type {
   Account,
   Announcement,
+  CheckinState,
   Discussion,
   DiscussionReply,
   IconName,
@@ -126,6 +127,7 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
     name,
     avatar,
     access_role: 'member',
+    ban_reason: '',
     role_zh: '',
     role_en: '',
     bio_zh: '',
@@ -154,7 +156,13 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
   const valid = await verifyPassword(password, row.password_hash);
   if (!valid) return errorResponse(request, env, 401, '邮箱或密码错误');
   if (isBanned(normalizeRole(row.access_role))) {
-    return errorResponse(request, env, 403, '账号已被封禁');
+    const reason = row.ban_reason?.trim();
+    return errorResponse(
+      request,
+      env,
+      403,
+      reason ? `账号已被封禁：${reason}` : '账号已被封禁',
+    );
   }
 
   const token = await createSession(env, row.id);
@@ -344,6 +352,10 @@ async function handleSetRole(
   ) {
     return errorResponse(request, env, 400, '无效的权限组');
   }
+  const reason = text(body.reason, 120);
+  if (accessRole === 'banned' && !reason) {
+    return errorResponse(request, env, 400, '请填写封禁原因');
+  }
   if (handle === user.handle) {
     return errorResponse(request, env, 400, '不能在网页上修改自己的权限组');
   }
@@ -355,25 +367,32 @@ async function handleSetRole(
     return errorResponse(request, env, 403, '不能修改站长的权限组');
   }
   const oldRole = normalizeRole(target.access_role);
-  await env.DB.prepare('UPDATE users SET access_role = ? WHERE id = ?')
-    .bind(accessRole, target.id)
+  const banReason = accessRole === 'banned' ? reason : '';
+  await env.DB.prepare('UPDATE users SET access_role = ?, ban_reason = ? WHERE id = ?')
+    .bind(accessRole, banReason, target.id)
     .run();
   if (accessRole === 'banned') {
     await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id).run();
   }
   if (oldRole !== accessRole) {
+    const reasonSuffixZh = accessRole === 'banned' ? `（原因：${reason}）` : '';
+    const reasonSuffixEn = accessRole === 'banned' ? ` (reason: ${reason})` : '';
     await createAnnouncementRow(
       env,
       'role',
       { zh: `@${handle} 的权限变更`, en: `Role change for @${handle}` },
       {
-        zh: `@${handle} 的权限组由「${ROLE_LABELS[oldRole].zh}」调整为「${ROLE_LABELS[accessRole].zh}」。`,
-        en: `@${handle} was changed from ${ROLE_LABELS[oldRole].en} to ${ROLE_LABELS[accessRole].en}.`,
+        zh: `@${handle} 的权限组由「${ROLE_LABELS[oldRole].zh}」调整为「${ROLE_LABELS[accessRole].zh}」${reasonSuffixZh}。`,
+        en: `@${handle} was changed from ${ROLE_LABELS[oldRole].en} to ${ROLE_LABELS[accessRole].en}${reasonSuffixEn}.`,
       },
       user.handle,
     );
   }
-  const account: Account = toAccount({ ...target, access_role: accessRole });
+  const account: Account = toAccount({
+    ...target,
+    access_role: accessRole,
+    ban_reason: banReason,
+  });
   return jsonResponse(request, env, { account });
 }
 
@@ -432,6 +451,76 @@ async function handleCreateAnnouncement(request: Request, env: Env): Promise<Res
     user.handle,
   );
   return jsonResponse(request, env, { announcement }, 201);
+}
+
+const CHECKIN_POINTS = 5;
+const CHECKIN_TZ_OFFSET_MS = 8 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function checkinDate(offsetDays = 0): string {
+  return new Date(Date.now() + CHECKIN_TZ_OFFSET_MS - offsetDays * DAY_MS)
+    .toISOString()
+    .slice(0, 10);
+}
+
+function previousCheckinDate(date: string): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
+}
+
+async function getCheckinState(env: Env, userId: string): Promise<CheckinState> {
+  const today = checkinDate();
+  const result = await env.DB.prepare(
+    'SELECT checkin_date, points FROM check_ins WHERE user_id = ? ORDER BY checkin_date DESC',
+  )
+    .bind(userId)
+    .all<{ checkin_date: string; points: number }>();
+  const rows = result.results ?? [];
+  const dates = new Set(rows.map((row) => row.checkin_date));
+  const points = rows.reduce((sum, row) => sum + (Number(row.points) || 0), 0);
+  let cursor = dates.has(today) ? today : checkinDate(1);
+  let streak = 0;
+  while (dates.has(cursor)) {
+    streak += 1;
+    cursor = previousCheckinDate(cursor);
+  }
+  return {
+    today,
+    checkedInToday: dates.has(today),
+    points,
+    streak,
+    checkInPoints: CHECKIN_POINTS,
+  };
+}
+
+async function handleGetCheckin(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const checkin = await getCheckinState(env, user.id);
+  return jsonResponse(request, env, { checkin });
+}
+
+async function handleCheckIn(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const today = checkinDate();
+  const existing = await env.DB.prepare(
+    'SELECT id FROM check_ins WHERE user_id = ? AND checkin_date = ?',
+  )
+    .bind(user.id, today)
+    .first<{ id: string }>();
+  if (existing) return errorResponse(request, env, 409, '今天已经签到过了');
+  try {
+    await env.DB.prepare(
+      'INSERT INTO check_ins (id, user_id, checkin_date, points, created_at) VALUES (?, ?, ?, ?, ?)',
+    )
+      .bind(crypto.randomUUID(), user.id, today, CHECKIN_POINTS, new Date().toISOString())
+      .run();
+  } catch (error) {
+    console.error('checkin insert failed', error);
+    return errorResponse(request, env, 409, '今天已经签到过了');
+  }
+  const checkin = await getCheckinState(env, user.id);
+  return jsonResponse(request, env, { checkin, earned: CHECKIN_POINTS }, 201);
 }
 
 async function handleDeleteWork(request: Request, env: Env, workId: string): Promise<Response> {
@@ -526,6 +615,12 @@ export default {
       if (pathname === '/api/announcements') {
         if (method !== 'POST') return methodNotAllowed(request, env);
         return handleCreateAnnouncement(request, env);
+      }
+
+      if (pathname === '/api/checkin') {
+        if (method === 'GET') return handleGetCheckin(request, env);
+        if (method === 'POST') return handleCheckIn(request, env);
+        return methodNotAllowed(request, env);
       }
 
       const replyMatch = /^\/api\/discussions\/([^/]+)\/replies$/.exec(pathname);
