@@ -1,7 +1,9 @@
 import { icon } from '../components/icons';
-import { escapeHtml } from '../lib/html';
+import { themePreviewHtml } from '../components/theme';
+import { escapeHtml, pick } from '../lib/html';
 import type { SettingKey, Settings } from '../data/settings';
 import type { MessageKey, Translate } from '../i18n';
+import { THEME_ITEMS } from '../shared/themes';
 import type { IconName } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
 
@@ -85,12 +87,48 @@ function renderAccent(ctx: ViewContext): string {
   </div>`;
 }
 
+function renderThemes(ctx: ViewContext): string {
+  const { settings, currentAccount, shop, lang, t } = ctx;
+  const cards = THEME_ITEMS.map((theme) => {
+    const name = pick(theme.name, lang);
+    const description = pick(theme.description, lang);
+    const current = settings.skin === theme.id;
+    const available =
+      theme.id === 'default' ||
+      Boolean(shop?.isOwner) ||
+      Boolean(currentAccount && shop?.unlocked.includes(theme.id));
+    const status = current
+      ? t('themes.current')
+      : available
+        ? t(shop?.isOwner ? 'themes.ownerFree' : 'themes.owned')
+        : `${t('themes.locked')} · ${theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free')}`;
+    return `<button type="button" class="theme-card${current ? ' is-current' : ''}${available ? '' : ' is-locked'}" data-theme-pick="${theme.id}" data-theme-locked="${available ? 'false' : 'true'}">
+      ${themePreviewHtml(theme)}
+      <span class="theme-card-head">
+        <span class="theme-title">${escapeHtml(name)}</span>
+        ${current ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>` : ''}
+      </span>
+      <span class="theme-desc">${escapeHtml(description)}</span>
+      <span class="theme-meta">${escapeHtml(status)}</span>
+    </button>`;
+  }).join('');
+  return `<section class="themes-section" aria-labelledby="themes-title">
+    <div class="themes-head">
+      <h2 class="section-title" id="themes-title">${escapeHtml(t('themes.title'))}</h2>
+      <a class="text-link" href="#/shop">${escapeHtml(t('themes.goShop'))}</a>
+    </div>
+    <p class="section-hint">${escapeHtml(t('themes.hint'))}</p>
+    <div class="theme-grid">${cards}</div>
+  </section>`;
+}
+
 export function renderSettings(ctx: ViewContext): ViewResult {
   const { settings, t } = ctx;
   const rows = ROWS.map((row) => renderRow(row, settings, t)).join('');
   return {
     title: t('settings.title'),
     html: `<h1 class="page-title">${escapeHtml(t('settings.title'))}</h1>
-      <div class="settings-card card">${rows}${renderAccent(ctx)}</div>`,
+      <div class="settings-card card">${rows}${renderAccent(ctx)}</div>
+      ${renderThemes(ctx)}`,
   };
 }

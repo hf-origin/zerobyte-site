@@ -1,5 +1,6 @@
 import type { SettingKey, Settings } from '../shared/types';
 import { normalizeAccentColor } from '../lib/color';
+import { isSkinId } from '../shared/themes';
 
 export type { SettingKey, Settings };
 
@@ -11,6 +12,7 @@ export const DEFAULT_SETTINGS: Settings = {
   notifications: true,
   visibility: 'public',
   accent: '',
+  skin: 'default',
 };
 
 /** 校验 localStorage 里读出来的任意值，拼回一个完整合法的 Settings。 */
@@ -25,6 +27,7 @@ export function normalizeSettings(raw: unknown): Settings {
         : DEFAULT_SETTINGS.notifications,
     visibility: value.visibility === 'private' ? 'private' : 'public',
     accent: normalizeAccentColor(value.accent),
+    skin: isSkinId(value.skin) ? value.skin : 'default',
   };
 }
 

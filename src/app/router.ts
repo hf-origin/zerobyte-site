@@ -1,4 +1,4 @@
-export type NavKey = 'home' | 'works' | 'discussions' | 'profile' | 'settings' | 'admin';
+export type NavKey = 'home' | 'works' | 'discussions' | 'shop' | 'profile' | 'settings' | 'admin';
 
 export type Route =
   | { name: 'home' }
@@ -9,6 +9,7 @@ export type Route =
   | { name: 'profile' }
   | { name: 'account'; handle: string }
   | { name: 'settings' }
+  | { name: 'shop' }
   | { name: 'admin' }
   | { name: 'login' }
   | { name: 'register' }
@@ -59,6 +60,8 @@ export function parseRoute(hash: string): Route {
       return id ? { name: 'notFound' } : { name: 'register' };
     case 'admin':
       return id ? { name: 'notFound' } : { name: 'admin' };
+    case 'shop':
+      return id ? { name: 'notFound' } : { name: 'shop' };
     default:
       return { name: 'notFound' };
   }
@@ -95,6 +98,8 @@ export function navKeyOf(route: Route): NavKey | null {
       return 'profile';
     case 'settings':
       return 'settings';
+    case 'shop':
+      return 'shop';
     case 'admin':
       return 'admin';
     default:
@@ -108,6 +113,7 @@ const FOOTER_LABELS: Record<NavKey, string> = {
   discussions: 'DISCUSSION',
   profile: 'PROFILE',
   settings: 'SETTINGS',
+  shop: 'SHOP',
   admin: 'ADMIN',
 };
 

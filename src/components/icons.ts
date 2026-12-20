@@ -20,15 +20,60 @@ const SYMBOLS: Record<IconName, string> = {
   bell: '<path d="M18 8a6 6 0 1 0-12 0c0 6-3 7-3 7h18s-3-1-3-7Z"/><path d="M10 19a2 2 0 0 0 4 0"/>',
   lock: '<rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
   shield: '<path d="M12 3 4.5 6v5.5c0 4.5 3.1 7.7 7.5 9.5 4.4-1.8 7.5-5 7.5-9.5V6L12 3Z"/>',
+  store: '<path d="M5 8h14l1 12H4L5 8Z"/><path d="M9 8a3 3 0 0 1 6 0"/>',
 };
 
+/** 像素风图标（8×8 像素格，每格 3px，填充当前文字色）。 */
+const PIXEL_BITMAPS: Record<IconName, readonly string[]> = {
+  home: ['...##...', '..####..', '.######.', '########', '#..##..#', '#..##..#', '#..##..#', '########'],
+  folder: ['.###....', '#####...', '########', '########', '########', '########', '########', '########'],
+  comments: ['.######.', '########', '########', '########', '.######.', '..#.....', '.#......', '#.......'],
+  card: ['########', '#......#', '#.##...#', '#.##...#', '#......#', '#..###.#', '#......#', '########'],
+  gear: ['..#..#..', '########', '.######.', '###..###', '###..###', '.######.', '########', '..#..#..'],
+  arrow: ['....####', '.....###', '....####', '...#.#..', '..#.....', '.#......', '#.......', '........'],
+  back: ['...#....', '..##....', '.#######', '########', '.#######', '..##....', '...#....', '........'],
+  code: ['..#..#..', '.#....#.', '#......#', '........', '........', '#......#', '.#....#.', '..#..#..'],
+  star: ['...##...', '...##...', '########', '.######.', '..####..', '.##..##.', '##....##', '........'],
+  palette: ['.######.', '#.#..#.#', '#......#', '###..###', '#......#', '#.#..#.#', '.######.', '........'],
+  globe: ['..####..', '.#....#.', '#.#..#.#', '#......#', '#.#..#.#', '.#....#.', '..####..', '........'],
+  bell: ['...##...', '..####..', '..####..', '..####..', '.######.', '########', '...##...', '........'],
+  lock: ['..####..', '.#....#.', '.#....#.', '########', '###..###', '###..###', '########', '........'],
+  shield: ['########', '########', '########', '########', '.######.', '..####..', '...##...', '........'],
+  store: ['..#..#..', '.######.', '########', '#.#..#.#', '########', '#......#', '#......#', '########'],
+};
+
+function pixelBitmap(rows: readonly string[]): string {
+  const rects: string[] = [];
+  rows.forEach((row, y) => {
+    let start = -1;
+    for (let x = 0; x <= 8; x += 1) {
+      const on = row[x] === '#';
+      if (on && start === -1) start = x;
+      if (!on && start !== -1) {
+        rects.push(
+          `<rect x="${start * 3}" y="${y * 3}" width="${(x - start) * 3}" height="3"/>`,
+        );
+        start = -1;
+      }
+    }
+  });
+  return `<g fill="currentColor" stroke="none">${rects.join('')}</g>`;
+}
+
 export function iconSprite(): string {
-  const symbols = (Object.keys(SYMBOLS) as IconName[])
-    .map((name) => `<symbol id="i-${name}" viewBox="0 0 24 24">${SYMBOLS[name]}</symbol>`)
+  const names = Object.keys(SYMBOLS) as IconName[];
+  const symbols = names
+    .map(
+      (name) =>
+        `<symbol id="i-${name}" viewBox="0 0 24 24">${SYMBOLS[name]}</symbol>` +
+        `<symbol id="i-pixel-${name}" viewBox="0 0 24 24">${pixelBitmap(PIXEL_BITMAPS[name])}</symbol>`,
+    )
     .join('');
   return `<svg class="svg-defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">${symbols}</svg>`;
 }
 
 export function icon(name: IconName, className = 'icon'): string {
-  return `<svg class="${className}" aria-hidden="true" focusable="false"><use href="#i-${name}"></use></svg>`;
+  const pixel =
+    typeof document !== 'undefined' && document.documentElement.dataset.iconSet === 'pixel';
+  return `<svg class="${className}" aria-hidden="true" focusable="false"><use href="#i-${pixel ? 'pixel-' : ''}${name}"></use></svg>`;
 }

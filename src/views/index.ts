@@ -11,6 +11,7 @@ import {
 import { renderHome } from './home';
 import { renderAccountProfile, renderMyProfile } from './profile';
 import { renderSettings } from './settings';
+import { renderShop } from './shop';
 import { renderWorks, renderWorkDetail, renderWorkNew } from './works';
 
 export type { ViewContext, ViewResult } from './context';
@@ -59,6 +60,8 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       return renderDiscussionNew(ctx);
     case 'settings':
       return renderSettings(ctx);
+    case 'shop':
+      return renderShop(ctx);
     case 'admin':
       return renderAdmin(ctx);
     case 'notFound':

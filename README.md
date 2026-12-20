@@ -24,6 +24,7 @@ public/previews/            站内作品预览文件（每个作品一个子目�
 src/
   main.ts                   引入样式并启动应用
   shared/types.ts           前后端共享的数据类型（Account / SiteContent / Work / Discussion …）
+  shared/themes.ts          主题目录（名称、价格、图标风格）
   data/
     content.ts              全站内容源（站点名、账号、作品、讨论）
     updates.ts              更新类公告（由助手随版本维护）
@@ -51,6 +52,7 @@ src/
   styles/
     tokens.css              颜色、阴影、圆角等设计变量（含深色主题）
     base.css / layout.css / views.css
+    forms.css / themes.css  表单与管理页样式、四套主题皮肤与商店/主题选择样式
 worker/
   src/index.ts              Worker 路由与接口
   src/auth.ts               密码哈希（PBKDF2）与会话 Cookie
@@ -166,6 +168,8 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | POST | `/api/announcements` | 管理员/站长发布自定义公告：`{ title, titleEn?, body, bodyEn? }` → `{ announcement }` |
 | GET | `/api/checkin` | 登录后获取签到状态：`{ checkin: { today, checkedInToday, points, streak, checkInPoints } }` |
 | POST | `/api/checkin` | 登录后每日签到（每次 +5 积分，重复签到返回 409）：`{ checkin, earned }` |
+| GET | `/api/shop` | 登录后获取商店状态：`{ shop: { points, isOwner, unlocked } }`；points 为可用积分 |
+| POST | `/api/shop/redeem` | 登录后兑换主题：`{ themeId }` → `{ shop, themeId }`；积分不足 400，已拥有 409，站长无需兑换 |
 | DELETE | `/api/works/:id` | 管理员/站长删除任意作品；开发者可删除自己的作品 → `{ ok: true }` |
 | DELETE | `/api/discussions/:id` | 管理员/站长删除讨论（连同其回复） → `{ ok: true }` |
 
@@ -200,7 +204,9 @@ npm run worker:check    # 干跑打包检查
 - **注册 / 登录**：`#/register`、`#/login`，邮箱 + 密码。密码使用 PBKDF2-SHA256（10 万次迭代 + 随机盐）存储；会话是 30 天有效的 HttpOnly Cookie（`SameSite=Lax`，HTTPS 下加 `Secure`），Cookie 只保存在 `api.jl0.cc.cd` 上。
 - **权限组**：`owner` 站长（全部权限，且**只有站长**可以设置他人权限组）、`admin` 管理员（内容等全部权限，但没有权限组管理权）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）、`banned` 封禁（无法登录，已有会话在封禁时清除；设为封禁时必须填写原因，登录失败会提示原因）。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长可在管理页面的「权限组」区块里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。
 - **公告**：显示在首页下半部分左侧（与右侧签到各占一半），支持按类型筛选（全部 / 更新 / 权限组调整 / 公告）。分三类：`update` 更新（由助手在 `src/data/updates.ts` 维护）、`role` 权限组调整（站长在管理页修改他人权限组时自动生成）、`custom` 自定义（管理员/站长在管理页「发布公告」表单发布，存入 D1 的 `announcements` 表）。迁移 `0003_announcements.sql` 创建该表。
-- **每日签到**：首页下半部分右侧。登录后每天可签到一次，每次 +5 积分（按北京时间自然日计算），显示当前积分和连续签到天数；未登录显示登录入口。积分目前仅记录，暂无用途。迁移 `0004_checkin_and_ban_reason.sql` 创建 `check_ins` 表并给 users 增加 `ban_reason` 字段。
+- **每日签到**：首页下半部分右侧。登录后每天可签到一次，每次 +5 积分（按北京时间自然日计算），显示可用积分和连续签到天数；未登录显示登录入口。积分可在商店兑换主题。迁移 `0004_checkin_and_ban_reason.sql` 创建 `check_ins` 表并给 users 增加 `ban_reason` 字段。
+- **主题皮肤**：设置页「主题」提供四套主题：默认简约、像素街机、纸感手账、玻璃极光。每套主题定义浅色/深色配色、背景纹理、卡片/按钮形状、标题字体和图标风格（像素街机使用独立的像素图标集，其余主题对线性图标做不同处理）。主题存本地设置，强调色覆盖主题默认强调色。默认主题免费；其余主题在商店用积分兑换，未解锁主题不能应用（切换主题时按账号兑换状态校验）。迁移 `0006_user_themes.sql` 创建 `user_themes` 表记录每个账号已兑换的主题与花费。
+- **积分商店**：侧边栏「商店」（`#/shop`）。除站长外，登录账号可用签到积分兑换主题（像素街机 20、纸感手账 30、玻璃极光 50 积分）；站长显示全部主题已解锁且兑换不扣积分；未登录可查看商店但需登录后兑换。可用积分 = 签到累计积分 - 已消费积分，签到面板和商店显示同一余额。兑换后可在商店或设置中切换使用。
 - **管理页面**：`#/admin`，只有站长和管理员在侧边栏能看到「管理」入口；页面列出全部作品和讨论，可两段式确认删除（点一次变成「确认删除」，再点一次真正删除）；管理员/站长可发布自定义公告；站长还会看到「权限组」区块（可设为成员/开发者/管理员/封禁）；管理员看不到权限组区块。
 - **我的主页**：登录后 `#/profile` 显示当前账号主页；公开主页是 `#/u/:handle`。
 - **发布作品与站内预览**：作品页右上角「发布作品」→ `#/works/new`（需要开发者及以上权限组）；必填中文标题/简介/站内预览目录（`previews/<目录名>/`），英文可选；标签用逗号分隔（最多 6 个）。作品文件（含 `index.html`）放在仓库 `public/previews/<目录名>/`，构建后随站点一起部署。点击作品卡片始终进入站内详情页，详情页用 `iframe` 直接预览小游戏 / 工具，并提供全屏和新窗口预览按钮。已去掉作品外链功能（旧测试作品的外链已清空）。开发者可以在作品卡片或详情页删除自己的作品（两次点击确认）。迭代迁移 `0005_work_preview.sql` 给 works 增加 `preview` 列。

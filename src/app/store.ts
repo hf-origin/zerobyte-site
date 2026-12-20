@@ -5,8 +5,9 @@ import {
   toggleSetting,
 } from '../data/settings';
 import { buildAccentPalette, normalizeAccentColor } from '../lib/color';
+import { getThemeItem } from '../shared/themes';
 import { readJson, writeJson } from '../services/storage';
-import type { SettingKey, Settings } from '../shared/types';
+import type { SettingKey, Settings, SkinId } from '../shared/types';
 
 let current: Settings = { ...DEFAULT_SETTINGS };
 
@@ -35,19 +36,28 @@ export function setAccentColor(accent: string): Settings {
   return current;
 }
 
+export function setSkin(skin: SkinId): Settings {
+  current = { ...current, skin };
+  writeJson(SETTINGS_STORAGE_KEY, current);
+  applySettings(current);
+  return current;
+}
+
 function applySettings(settings: Settings): void {
   const root = document.documentElement;
   root.dataset.theme = settings.appearance;
+  root.dataset.skin = settings.skin;
+  root.dataset.iconSet = getThemeItem(settings.skin).iconSet;
   root.lang = settings.language === 'zh' ? 'zh-CN' : 'en';
   const palette = buildAccentPalette(settings.accent, settings.appearance);
-  const accentVars = ['--accent', '--on-accent', '--accent-soft', '--accent-softer', '--focus'];
+  const accentVars = ['--accent', '--on-accent', '--focus'];
   if (palette) {
     root.style.setProperty('--accent', palette.accent);
     root.style.setProperty('--on-accent', palette.onAccent);
-    root.style.setProperty('--accent-soft', palette.accentSoft);
-    root.style.setProperty('--accent-softer', palette.accentSofter);
     root.style.setProperty('--focus', palette.accent);
   } else {
     for (const name of accentVars) root.style.removeProperty(name);
   }
+  root.style.removeProperty('--accent-soft');
+  root.style.removeProperty('--accent-softer');
 }

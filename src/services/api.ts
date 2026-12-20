@@ -18,6 +18,9 @@ import type {
   RegisterInput,
   ReplyResponse,
   SetRoleInput,
+  ShopResponse,
+  ShopState,
+  SkinId,
   SiteContent,
   SiteResponse,
   Work,
@@ -101,6 +104,8 @@ export interface ContentApi {
   createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
   getCheckin(): Promise<CheckinState>;
   checkIn(): Promise<CheckinResponse>;
+  getShop(): Promise<ShopState>;
+  redeemTheme(themeId: SkinId): Promise<ShopState>;
   setRole(handle: string, input: SetRoleInput): Promise<Account>;
   deleteWork(id: string): Promise<void>;
   deleteDiscussion(id: string): Promise<void>;
@@ -158,6 +163,14 @@ export class StaticContentApi implements ContentApi {
   }
 
   checkIn(): Promise<CheckinResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  getShop(): Promise<ShopState> {
+    return Promise.reject(offlineError());
+  }
+
+  redeemTheme(_themeId: SkinId): Promise<ShopState> {
     return Promise.reject(offlineError());
   }
 
@@ -334,6 +347,22 @@ export class HttpContentApi implements ContentApi {
     });
     if (!payload?.checkin) throw new ApiError(500, '签到响应异常');
     return payload;
+  }
+
+  async getShop(): Promise<ShopState> {
+    const payload = await requestJson<ShopResponse>(this.baseUrl, '/api/shop');
+    if (!payload?.shop) throw new ApiError(500, '商店响应异常');
+    return payload.shop;
+  }
+
+  async redeemTheme(themeId: SkinId): Promise<ShopState> {
+    const payload = await requestJson<ShopResponse & { themeId?: SkinId }>(
+      this.baseUrl,
+      '/api/shop/redeem',
+      { method: 'POST', body: JSON.stringify({ themeId }) },
+    );
+    if (!payload?.shop) throw new ApiError(500, '商店响应异常');
+    return payload.shop;
   }
 
   async setRole(handle: string, input: SetRoleInput): Promise<Account> {

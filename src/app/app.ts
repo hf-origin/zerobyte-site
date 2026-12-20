@@ -11,10 +11,12 @@ import {
   createSiteApi,
 } from '../services/api';
 import type { Account, CheckinState, IconName, SetRoleInput, SiteContent } from '../shared/types';
+import { isSkinId, THEME_ITEMS } from '../shared/themes';
+import type { ShopState, SkinId } from '../shared/types';
 import { resolveView } from '../views';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
-import { getSettings, initSettings, setAccentColor, updateSetting } from './store';
+import { getSettings, initSettings, setAccentColor, setSkin, updateSetting } from './store';
 
 type FormKind =
   | 'login'
@@ -67,6 +69,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   let checkinState: CheckinState | null = null;
+  let shopState: ShopState | null = null;
   async function refreshCheckin(): Promise<void> {
     if (!currentAccount) {
       checkinState = null;
@@ -79,7 +82,30 @@ export async function startApp(root: HTMLElement): Promise<void> {
       checkinState = null;
     }
   }
-  if (currentAccount) await refreshCheckin();
+
+  async function refreshShop(): Promise<void> {
+    if (!currentAccount) {
+      shopState = null;
+      return;
+    }
+    try {
+      shopState = await contentApi.getShop();
+    } catch (error) {
+      console.warn('Shop unavailable', error);
+      shopState = null;
+    }
+  }
+
+  function enforceSkinAccess(): void {
+    if (!canUseSkin(getSettings().skin)) setSkin('default');
+  }
+
+  function canUseSkin(id: SkinId): boolean {
+    return id === 'default' || Boolean(currentAccount && shopState?.unlocked.includes(id));
+  }
+
+  if (currentAccount) await Promise.all([refreshCheckin(), refreshShop()]);
+  enforceSkinAccess();
 
   let route: Route = parseRoute(window.location.hash);
   let lastRouteKey = '';
@@ -92,6 +118,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       content,
       currentAccount,
       checkin: checkinState,
+      shop: shopState,
       settings,
       lang,
       t,
@@ -172,7 +199,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
         case 'login': {
           const account = await authApi.login({ email: get('email'), password: raw('password') });
           currentAccount = account;
-          await Promise.all([refreshContent(), refreshCheckin()]);
+          await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
+          enforceSkinAccess();
           navigate('#/profile');
           break;
         }
@@ -184,7 +212,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
             password: raw('password'),
           });
           currentAccount = account;
-          await Promise.all([refreshContent(), refreshCheckin()]);
+          await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
+          enforceSkinAccess();
           navigate('#/profile');
           break;
         }
@@ -284,7 +313,33 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
     currentAccount = null;
     checkinState = null;
+    shopState = null;
+    if (getSettings().skin !== 'default') setSkin('default');
     navigate('#/home');
+  }
+
+  async function handleRedeem(button: HTMLElement): Promise<void> {
+    const themeId = button.dataset.redeemTheme;
+    if (!isSkinId(themeId)) return;
+    const t = translate.bind(null, getSettings().language);
+    const theme = THEME_ITEMS.find((item) => item.id === themeId);
+    button.setAttribute('disabled', '');
+    try {
+      shopState = await contentApi.redeemTheme(themeId);
+      await refreshCheckin();
+      render({ entering: false });
+      if (getSettings().notifications) {
+        showToast(
+          translate(getSettings().language, 'shop.redeemSuccess', {
+            name: theme?.name[getSettings().language] ?? themeId,
+          }),
+        );
+      }
+    } catch (error) {
+      console.error('Redeem failed', error);
+      button.removeAttribute('disabled');
+      showToast(errorMessage(error, t));
+    }
   }
 
   async function handleDelete(button: HTMLElement): Promise<void> {
@@ -361,6 +416,49 @@ export async function startApp(root: HTMLElement): Promise<void> {
       event.preventDefault();
       setAccentColor(accentButton.dataset.accent ?? '');
       render({ entering: false });
+      return;
+    }
+    const themePick = target?.closest<HTMLElement>('[data-theme-pick]');
+    if (themePick) {
+      event.preventDefault();
+      const id = themePick.dataset.themePick;
+      if (!isSkinId(id)) return;
+      if (!canUseSkin(id)) {
+        navigate('#/shop');
+        return;
+      }
+      setSkin(id);
+      render({ entering: false });
+      if (getSettings().notifications) {
+        showToast(
+          translate(getSettings().language, 'themes.switched', {
+            name: THEME_ITEMS.find((item) => item.id === id)?.name[getSettings().language] ?? id,
+          }),
+        );
+      }
+      return;
+    }
+    const themeApply = target?.closest<HTMLElement>('[data-theme-apply]');
+    if (themeApply) {
+      event.preventDefault();
+      const id = themeApply.dataset.themeApply;
+      if (!isSkinId(id)) return;
+      if (!canUseSkin(id)) return;
+      setSkin(id);
+      render({ entering: false });
+      if (getSettings().notifications) {
+        showToast(
+          translate(getSettings().language, 'themes.switched', {
+            name: THEME_ITEMS.find((item) => item.id === id)?.name[getSettings().language] ?? id,
+          }),
+        );
+      }
+      return;
+    }
+    const redeemButton = target?.closest<HTMLElement>('[data-redeem-theme]');
+    if (redeemButton) {
+      event.preventDefault();
+      void handleRedeem(redeemButton);
       return;
     }
     const filterButton = target?.closest<HTMLElement>('[data-action="filter-announcements"]');

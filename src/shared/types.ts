@@ -19,10 +19,14 @@ export type IconName =
   | 'globe'
   | 'bell'
   | 'lock'
-  | 'shield';
+  | 'shield'
+  | 'store';
 
 /** 权限组：owner 站长、admin 管理员、developer 开发者、member 成员、banned 封禁 */
 export type UserRole = 'owner' | 'admin' | 'developer' | 'member' | 'banned';
+
+/** 主题皮肤 */
+export type SkinId = 'default' | 'pixel' | 'paper' | 'aurora';
 
 export type AnnouncementKind = 'update' | 'role' | 'custom';
 
@@ -168,6 +172,17 @@ export interface CheckinResponse {
   earned?: number;
 }
 
+/** 积分商店状态：points 为可用积分（已获得减去已消费）。 */
+export interface ShopState {
+  points: number;
+  isOwner: boolean;
+  unlocked: SkinId[];
+}
+
+export interface ShopResponse {
+  shop: ShopState;
+}
+
 export interface CreateAnnouncementInput {
   title: string;
   titleEn?: string;
@@ -207,6 +222,8 @@ export interface Settings {
   visibility: 'public' | 'private';
   /** 强调色（#rrggbb）；空字符串表示使用主题默认强调色 */
   accent: string;
+  /** 主题皮肤 */
+  skin: SkinId;
 }
 
 export type SettingKey = 'appearance' | 'language' | 'notifications' | 'visibility';

@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-themes-shop',
+    kind: 'update',
+    title: { zh: '主题皮肤与积分商店上线', en: 'Theme skins and points shop' },
+    body: {
+      zh: '新增默认、像素街机、纸感手账、玻璃极光四套主题，界面配色、背景、卡片和图标会随主题切换；侧边栏新增「商店」，除站长外可用签到积分兑换主题，站长可免费使用全部主题。',
+      en: 'Added four themes — Default, Pixel Arcade, Paper Notes and Aurora Glass — changing colors, backgrounds, cards and icons. A new Shop lets non-owner accounts unlock themes with check-in points; the owner can use all themes for free.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T06:30:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-profiles-accent',
     kind: 'update',
     title: { zh: '主页互访与强调色设置', en: 'Profile links and accent colors' },

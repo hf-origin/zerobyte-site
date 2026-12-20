@@ -5,6 +5,7 @@ import type {
   Discussion,
   DiscussionReply,
   IconName,
+  ShopState,
   SiteResponse,
   Work,
 } from '../../src/shared/types';
@@ -16,6 +17,7 @@ import {
   normalizeRole,
   ROLE_LABELS,
 } from '../../src/shared/roles';
+import { isSkinId, THEME_ITEMS } from '../../src/shared/themes';
 import {
   clearSessionCookie,
   createSession,
@@ -469,7 +471,7 @@ async function getCheckinState(env: Env, userId: string): Promise<CheckinState> 
     .all<{ checkin_date: string; points: number }>();
   const rows = result.results ?? [];
   const dates = new Set(rows.map((row) => row.checkin_date));
-  const points = rows.reduce((sum, row) => sum + (Number(row.points) || 0), 0);
+  const points = await getAvailablePoints(env, userId);
   let cursor = dates.has(today) ? today : checkinDate(1);
   let streak = 0;
   while (dates.has(cursor)) {
@@ -483,6 +485,87 @@ async function getCheckinState(env: Env, userId: string): Promise<CheckinState> 
     streak,
     checkInPoints: CHECKIN_POINTS,
   };
+}
+
+/** 可用积分 = 签到累计获得的积分 - 已在商店消费的积分。 */
+async function getAvailablePoints(env: Env, userId: string): Promise<number> {
+  const row = await env.DB.prepare(
+    `SELECT
+       (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) -
+       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) AS available`,
+  )
+    .bind(userId, userId)
+    .first<{ available: number }>();
+  return Math.max(0, Number(row?.available ?? 0));
+}
+
+async function getShopState(env: Env, user: UserRow): Promise<ShopState> {
+  const isOwner = normalizeRole(user.access_role) === 'owner';
+  const points = await getAvailablePoints(env, user.id);
+  if (isOwner) {
+    return { points, isOwner: true, unlocked: THEME_ITEMS.map((theme) => theme.id) };
+  }
+  const result = await env.DB.prepare('SELECT theme_id FROM user_themes WHERE user_id = ?')
+    .bind(user.id)
+    .all<{ theme_id: string }>();
+  const owned = new Set((result.results ?? []).map((row) => row.theme_id));
+  const unlocked = THEME_ITEMS.map((theme) => theme.id).filter(
+    (id) => id === 'default' || owned.has(id),
+  );
+  return { points, isOwner: false, unlocked };
+}
+
+async function handleGetShop(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const shop = await getShopState(env, user);
+  return jsonResponse(request, env, { shop });
+}
+
+async function handleRedeemTheme(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const themeId = body.themeId;
+  if (!isSkinId(themeId)) return errorResponse(request, env, 400, '无效的主题');
+  const theme = THEME_ITEMS.find((item) => item.id === themeId);
+  if (!theme) return errorResponse(request, env, 400, '无效的主题');
+  if (theme.id === 'default' || theme.price <= 0) {
+    return errorResponse(request, env, 400, '该主题无需兑换');
+  }
+  if (normalizeRole(user.access_role) === 'owner') {
+    return errorResponse(request, env, 400, '站长无需兑换主题');
+  }
+  const existing = await env.DB.prepare(
+    'SELECT 1 AS owned FROM user_themes WHERE user_id = ? AND theme_id = ?',
+  )
+    .bind(user.id, themeId)
+    .first<{ owned: number }>();
+  if (existing) return errorResponse(request, env, 409, '已经拥有该主题');
+
+  const now = new Date().toISOString();
+  const result = await env.DB.prepare(
+    `INSERT INTO user_themes (user_id, theme_id, price_paid, unlocked_at)
+     SELECT ?, ?, ?, ?
+     WHERE (
+       (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) -
+       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?)
+     ) >= ?`,
+  )
+    .bind(user.id, theme.id, theme.price, now, user.id, user.id, theme.price)
+    .run();
+  if (!result.meta?.changes) {
+    const owned = await env.DB.prepare(
+      'SELECT 1 AS owned FROM user_themes WHERE user_id = ? AND theme_id = ?',
+    )
+      .bind(user.id, theme.id)
+      .first<{ owned: number }>();
+    if (owned) return errorResponse(request, env, 409, '已经拥有该主题');
+    return errorResponse(request, env, 400, '积分不足');
+  }
+  const shop = await getShopState(env, user);
+  return jsonResponse(request, env, { shop, themeId: theme.id }, 201);
 }
 
 async function handleGetCheckin(request: Request, env: Env): Promise<Response> {
@@ -614,6 +697,16 @@ export default {
         if (method === 'GET') return handleGetCheckin(request, env);
         if (method === 'POST') return handleCheckIn(request, env);
         return methodNotAllowed(request, env);
+      }
+
+      if (pathname === '/api/shop') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleGetShop(request, env);
+      }
+
+      if (pathname === '/api/shop/redeem') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleRedeemTheme(request, env);
       }
 
       const replyMatch = /^\/api\/discussions\/([^/]+)\/replies$/.exec(pathname);
