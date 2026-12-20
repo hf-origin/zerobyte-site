@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-work-preview',
+    kind: 'update',
+    title: { zh: '作品站内预览上线', en: 'In-site work previews' },
+    body: {
+      zh: '作品不再跳转外链：点击作品卡片进入详情页，直接预览小游戏和工具。发布作品时填写站内预览目录，把作品文件放在仓库 public/previews/<目录名>/ 即可。',
+      en: 'Works no longer jump to external links. Open a work to preview games and tools directly in the detail page. When publishing, enter the in-site preview folder; place the work files under public/previews/<name>/ in the repo.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T03:40:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-home-checkin',
     kind: 'update',
     title: { zh: '首页改版：每日签到与公告筛选', en: 'Home update: check-in and announcement filters' },

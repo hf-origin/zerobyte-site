@@ -43,7 +43,7 @@ function renderWorksSection(ctx: ViewContext): string {
       (work) => `<div class="admin-row">
         <div class="admin-item">
           <span class="admin-item-title">${escapeHtml(pick(work.title, lang))}</span>
-          <span class="admin-item-meta">@${escapeHtml(work.author)}${work.link ? ` · ${escapeHtml(work.link)}` : ''}</span>
+          <span class="admin-item-meta">@${escapeHtml(work.author)}${work.preview ? ` · ${escapeHtml(work.preview)}` : ''}</span>
         </div>
         <button type="button" class="danger-button small" data-action="delete-work" data-id="${escapeHtml(work.id)}">${escapeHtml(t('admin.delete'))}</button>
       </div>`,

@@ -35,6 +35,7 @@ export type { Env } from './env';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HANDLE_PATTERN = /^[a-z0-9_-]{3,20}$/;
+const PREVIEW_PATTERN = /^previews\/[A-Za-z0-9][A-Za-z0-9_-]*\/$/;
 const ALLOWED_ICONS: readonly IconName[] = [
   'code',
   'star',
@@ -63,15 +64,6 @@ function parseTags(value: unknown): string[] {
     .map((item) => item.trim())
     .filter(Boolean);
   return [...new Set(tags)].slice(0, 6).map((tag) => tag.slice(0, 24));
-}
-
-function isHttpUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:';
-  } catch {
-    return false;
-  }
 }
 
 function firstChar(value: string): string {
@@ -210,19 +202,20 @@ async function handleCreateWork(request: Request, env: Env): Promise<Response> {
   const summary = text(body.summary, 500);
   const summaryEn = text(body.summaryEn, 500);
   const tags = parseTags(body.tags);
-  const link = text(body.link, 500);
+  const preview = text(body.preview, 120);
 
   if (!title) return errorResponse(request, env, 400, '请填写中文标题');
   if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
-  if (link && !isHttpUrl(link)) {
-    return errorResponse(request, env, 400, '外部链接必须以 http:// 或 https:// 开头');
+  if (!preview) return errorResponse(request, env, 400, '请填写站内预览目录');
+  if (!PREVIEW_PATTERN.test(preview)) {
+    return errorResponse(request, env, 400, '预览目录格式不正确，应为 previews/目录名/');
   }
 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   await env.DB.prepare(
     `INSERT INTO works
-      (id, author_id, icon, title_zh, title_en, summary_zh, summary_en, tags_json, link, created_at)
+      (id, author_id, icon, title_zh, title_en, summary_zh, summary_en, tags_json, preview, created_at)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
@@ -234,7 +227,7 @@ async function handleCreateWork(request: Request, env: Env): Promise<Response> {
       summary,
       summaryEn,
       JSON.stringify(tags),
-      link,
+      preview,
       now,
     )
     .run();
@@ -249,7 +242,7 @@ async function handleCreateWork(request: Request, env: Env): Promise<Response> {
     summary_zh: summary,
     summary_en: summaryEn,
     tags_json: JSON.stringify(tags),
-    link,
+    preview,
     created_at: now,
   };
   const work: Work = mapWorkRow(row);

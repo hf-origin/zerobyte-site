@@ -196,7 +196,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
             summary: get('summary'),
             summaryEn: get('summaryEn'),
             tags: splitTags(get('tags')),
-            link: get('link'),
+            preview: get('preview'),
           });
           await refreshContent();
           navigate(`#/works/${encodeURIComponent(work.id)}`);
@@ -338,6 +338,22 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (deleteButton) {
       event.preventDefault();
       void handleDelete(deleteButton);
+      return;
+    }
+    const fullscreenButton = target?.closest<HTMLElement>('[data-action="fullscreen-preview"]');
+    if (fullscreenButton) {
+      event.preventDefault();
+      const frame = root.querySelector<HTMLElement>('.preview-frame');
+      if (frame) {
+        if (document.fullscreenElement) {
+          void document.exitFullscreen();
+        } else if (typeof frame.requestFullscreen === 'function') {
+          void frame.requestFullscreen().catch(() => {});
+        } else {
+          const legacy = frame as HTMLElement & { webkitRequestFullscreen?: () => void };
+          legacy.webkitRequestFullscreen?.();
+        }
+      }
       return;
     }
     const filterButton = target?.closest<HTMLElement>('[data-action="filter-announcements"]');

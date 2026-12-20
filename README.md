@@ -20,6 +20,7 @@ npm run typecheck  # 仅类型检查
 ```
 index.html                  Vite 入口（含 #app、#toast-root、内嵌 PNG favicon 和入口脚本）
 design/logo-original.svg    惊澜 / JING LAN 标志原始 SVG（品牌素材源文件）
+public/previews/            站内作品预览文件（每个作品一个子目录，含 index.html）
 src/
   main.ts                   引入样式并启动应用
   shared/types.ts           前后端共享的数据类型（Account / SiteContent / Work / Discussion …）
@@ -156,7 +157,7 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | POST | `/api/auth/register` | 注册并登录：`{ email, password, handle, name }` → 设置会话 Cookie，返回 `{ account }` |
 | POST | `/api/auth/login` | 登录：`{ email, password }` → 设置会话 Cookie，返回 `{ account }` |
 | POST | `/api/auth/logout` | 退出登录并清除 Cookie |
-| POST | `/api/works` | 登录后发布作品：`{ icon, title, titleEn?, summary, summaryEn?, tags, link? }` → `{ work }` |
+| POST | `/api/works` | 登录后发布作品：`{ icon, title, titleEn?, summary, summaryEn?, tags, preview }` → `{ work }`；`preview` 必须为 `previews/<目录名>/` 格式 |
 | POST | `/api/discussions` | 登录后发起讨论：`{ title, titleEn?, summary, summaryEn?, tags }` → `{ discussion }` |
 | POST | `/api/discussions/:id/replies` | 登录后回复：`{ body }` → `{ reply }` |
 | POST | `/api/users/:handle/role` | 仅站长可修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' \| 'banned', reason? }` → `{ account }`；设为 `banned` 时 `reason` 必填，并自动生成权限组调整公告 |
@@ -200,7 +201,7 @@ npm run worker:check    # 干跑打包检查
 - **每日签到**：首页下半部分右侧。登录后每天可签到一次，每次 +5 积分（按北京时间自然日计算），显示当前积分和连续签到天数；未登录显示登录入口。积分目前仅记录，暂无用途。迁移 `0004_checkin_and_ban_reason.sql` 创建 `check_ins` 表并给 users 增加 `ban_reason` 字段。
 - **管理页面**：`#/admin`，只有站长和管理员在侧边栏能看到「管理」入口；页面列出全部作品和讨论，可两段式确认删除（点一次变成「确认删除」，再点一次真正删除）；管理员/站长可发布自定义公告；站长还会看到「权限组」区块（可设为成员/开发者/管理员/封禁）；管理员看不到权限组区块。
 - **我的主页**：登录后 `#/profile` 显示当前账号主页；公开主页是 `#/u/:handle`。
-- **发布作品**：作品页右上角「发布作品」→ `#/works/new`（需要开发者及以上权限组）；必填中文标题/简介，英文可选；标签用逗号分隔（最多 6 个）；外部链接仅允许 `http(s)://`。发布后进入作品详情页；作品卡片在填写了外部链接时点击直接跳转到外链（否则进入详情页）。开发者可以在作品卡片或详情页删除自己的作品（两次点击确认）。
+- **发布作品与站内预览**：作品页右上角「发布作品」→ `#/works/new`（需要开发者及以上权限组）；必填中文标题/简介/站内预览目录（`previews/<目录名>/`），英文可选；标签用逗号分隔（最多 6 个）。作品文件（含 `index.html`）放在仓库 `public/previews/<目录名>/`，构建后随站点一起部署。点击作品卡片始终进入站内详情页，详情页用 `iframe` 直接预览小游戏 / 工具，并提供全屏和新窗口预览按钮。已去掉作品外链功能（旧测试作品的外链已清空）。开发者可以在作品卡片或详情页删除自己的作品（两次点击确认）。迭代迁移 `0005_work_preview.sql` 给 works 增加 `preview` 列。
 - **发起讨论**：讨论页右上角「发起讨论」→ `#/discussions/new`；发布后进入讨论详情页。
 - **回复讨论**：讨论详情页底部有回复区；登录后可提交回复，未登录显示登录入口。
 - **权限**：发布作品需要开发者及以上；开发者可以删除自己的作品；管理员/站长可删除任意作品、删除讨论、访问管理页面并发布自定义公告；权限组管理仅站长可操作；发起讨论/回复需要登录（非封禁账号）。作者身份由会话决定（请求体里的作者字段会被忽略）。目前未实现编辑、邮箱验证、找回密码。

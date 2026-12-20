@@ -5,10 +5,6 @@ import type { Work } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
 
-function externalLink(work: Work): string | null {
-  return work.link && /^https?:\/\//.test(work.link) ? work.link : null;
-}
-
 function canDeleteWork(work: Work, ctx: ViewContext): boolean {
   const account = ctx.currentAccount;
   if (!account) return false;
@@ -20,14 +16,12 @@ function canDeleteWork(work: Work, ctx: ViewContext): boolean {
 
 function renderWorkCard(work: Work, ctx: ViewContext): string {
   const { lang, t } = ctx;
-  const link = externalLink(work);
-  const href = link ?? `#/works/${encodeURIComponent(work.id)}`;
-  const target = link ? ' target="_blank" rel="noopener noreferrer"' : '';
+  const href = `#/works/${encodeURIComponent(work.id)}`;
   const del = canDeleteWork(work, ctx)
     ? `<button type="button" class="danger-button small" data-action="delete-work" data-id="${escapeHtml(work.id)}">${escapeHtml(t('admin.delete'))}</button>`
     : '';
   return `<article class="project-card card">
-    <a class="project-card-link" href="${escapeHtml(href)}"${target}>
+    <a class="project-card-link" href="${escapeHtml(href)}">
       <span class="project-badge">${icon(work.icon)}</span>
       ${icon('arrow', 'icon arrow')}
       <h2 class="project-title">${escapeHtml(pick(work.title, lang))}</h2>
@@ -71,24 +65,49 @@ export function renderWorks(ctx: ViewContext): ViewResult {
 
 export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
   const { lang, t } = ctx;
-  const link = externalLink(work);
-  const visit = link
-    ? `<a class="primary-link" href="${escapeHtml(link)}" target="_blank" rel="noopener noreferrer">${escapeHtml(t('works.visit'))}</a>`
-    : '';
+  const title = pick(work.title, lang);
   const del = canDeleteWork(work, ctx)
     ? `<button type="button" class="danger-button" data-action="delete-work" data-id="${escapeHtml(work.id)}">${escapeHtml(t('admin.delete'))}</button>`
     : '';
-  const actions = visit || del ? `<div class="detail-actions">${visit}${del}</div>` : '';
+  const actions = del ? `<div class="detail-actions">${del}</div>` : '';
+  const preview = work.preview
+    ? `<section class="preview-section" aria-labelledby="preview-title">
+        <div class="preview-head">
+          <h2 class="section-title" id="preview-title">${escapeHtml(t('works.previewTitle'))}</h2>
+          <div class="preview-actions">
+            <button type="button" class="primary-link preview-button" data-action="fullscreen-preview">${escapeHtml(t('works.fullscreen'))}</button>
+            <a class="primary-link" href="${escapeHtml(work.preview)}" target="_blank" rel="noopener">${escapeHtml(t('works.openPreview'))}</a>
+          </div>
+        </div>
+        <div class="preview-frame">
+          <iframe
+            src="${escapeHtml(work.preview)}"
+            title="${escapeHtml(title)}"
+            loading="lazy"
+            sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads allow-presentation"
+            allow="fullscreen; autoplay; clipboard-write; encrypted-media; gamepad"
+            allowfullscreen
+          ></iframe>
+        </div>
+        <p class="preview-hint">${escapeHtml(t('works.previewTip'))}</p>
+      </section>`
+    : `<section class="preview-section" aria-labelledby="preview-title">
+        <h2 class="section-title" id="preview-title">${escapeHtml(t('works.previewTitle'))}</h2>
+        <div class="preview-frame preview-empty">
+          <p class="field-hint">${escapeHtml(t('works.noPreview'))}</p>
+        </div>
+      </section>`;
   return {
-    title: pick(work.title, lang),
+    title,
     html: `<a class="back-link" href="#/works">${icon('back')}<span>${escapeHtml(t('works.back'))}</span></a>
       <article class="detail-card card">
         <span class="project-badge">${icon(work.icon)}</span>
-        <h1 class="detail-title">${escapeHtml(pick(work.title, lang))}</h1>
+        <h1 class="detail-title">${escapeHtml(title)}</h1>
         <p class="detail-desc">${escapeHtml(pick(work.summary, lang))}</p>
         <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
         ${actions}
-      </article>`,
+      </article>
+      ${preview}`,
   };
 }
 
@@ -136,8 +155,9 @@ export function renderWorkNew(ctx: ViewContext): ViewResult {
           <input id="work-tags" name="tags" type="text" maxlength="200" />
         </div>
         <div class="field">
-          <label for="work-link">${escapeHtml(t('works.link'))}</label>
-          <input id="work-link" name="link" type="url" maxlength="500" placeholder="https://" />
+          <label for="work-preview">${escapeHtml(t('works.previewLabel'))}</label>
+          <input id="work-preview" name="preview" type="text" maxlength="120" pattern="previews/[A-Za-z0-9][A-Za-z0-9_\\-]*/" placeholder="previews/my-game/" required />
+          <p class="field-hint">${escapeHtml(t('works.previewHint'))}</p>
         </div>
         <p class="form-error" data-form-error role="alert" hidden></p>
         <div class="form-actions">

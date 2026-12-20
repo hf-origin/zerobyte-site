@@ -41,7 +41,7 @@ export interface WorkRow {
   summary_zh: string;
   summary_en: string;
   tags_json: string;
-  link: string;
+  preview: string;
   created_at: string;
 }
 
@@ -141,7 +141,7 @@ export function mapWorkRow(row: WorkRow): Work {
     summary: { zh: row.summary_zh, en: row.summary_en || row.summary_zh },
     tags: localizedTags(parseStringArray(row.tags_json)),
   };
-  if (row.link) work.link = row.link;
+  if (row.preview) work.preview = row.preview;
   return work;
 }
 

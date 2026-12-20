@@ -44,8 +44,8 @@ export interface Work {
   title: Localized;
   summary: Localized;
   tags: Localized[];
-  /** 可选的外部链接（http/https） */
-  link?: string;
+  /** 站内预览目录（例如 `previews/my-game/`，对应 public/previews/my-game/） */
+  preview?: string;
 }
 
 export interface Discussion {
@@ -134,7 +134,7 @@ export interface CreateWorkInput {
   summary: string;
   summaryEn?: string;
   tags: string[];
-  link?: string;
+  preview: string;
 }
 
 export interface CreateDiscussionInput {
