@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-profiles-accent',
+    kind: 'update',
+    title: { zh: '主页互访与强调色设置', en: 'Profile links and accent colors' },
+    body: {
+      zh: '现在可以点击作品、讨论或回复中的作者进入对方的主页；设置中新增「强调色」，可选择预设颜色或自定义颜色，浅色和深色主题会自动适配。',
+      en: 'Click an author in works, discussions or replies to open their profile. Settings now include an accent color option with presets and a custom color picker, adapted for light and dark themes.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T04:15:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-work-preview',
     kind: 'update',
     title: { zh: '作品站内预览上线', en: 'In-site work previews' },

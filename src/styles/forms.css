@@ -200,6 +200,17 @@
   font-weight: 600;
 }
 
+.reply-author-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: inherit;
+}
+
+.reply-author-link:hover .reply-handle {
+  color: var(--accent);
+}
+
 .reply-avatar {
   display: inline-flex;
   align-items: center;

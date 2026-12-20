@@ -2,6 +2,7 @@ import { icon } from '../components/icons';
 import { escapeHtml, pick, tagLine } from '../lib/html';
 import { canAccessAdmin, canPublishWork } from '../shared/roles';
 import type { Work } from '../shared/types';
+import { renderAuthorLine, renderHandleLink } from './author';
 import type { ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
 
@@ -28,7 +29,10 @@ function renderWorkCard(work: Work, ctx: ViewContext): string {
       <p class="project-desc">${escapeHtml(pick(work.summary, lang))}</p>
     </a>
     <div class="project-footer">
-      <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
+      <div class="project-footer-info">
+        <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
+        ${renderHandleLink(work.author)}
+      </div>
       ${del}
     </div>
   </article>`;
@@ -103,6 +107,7 @@ export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
       <article class="detail-card card">
         <span class="project-badge">${icon(work.icon)}</span>
         <h1 class="detail-title">${escapeHtml(title)}</h1>
+        ${renderAuthorLine(work.author, ctx)}
         <p class="detail-desc">${escapeHtml(pick(work.summary, lang))}</p>
         <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
         ${actions}

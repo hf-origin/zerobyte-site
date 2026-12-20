@@ -1,8 +1,10 @@
 import { icon } from '../components/icons';
+import { accountHref } from '../app/router';
 import { escapeHtml, pick } from '../lib/html';
 import type { Translate } from '../i18n';
 import type { Discussion, DiscussionReply, Lang } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
+import { renderAuthorLine } from './author';
 import { renderLoginRequired } from './guards';
 
 /** `#前端 · 12 回复 · 2026-12-19`（返回纯文本，渲染时统一转义）。 */
@@ -59,9 +61,11 @@ function renderReply(reply: DiscussionReply, ctx: ViewContext): string {
   const name = account?.name || reply.author;
   return `<article class="reply card">
     <div class="reply-author">
-      <span class="reply-avatar" aria-hidden="true">${escapeHtml(avatar)}</span>
-      <span>${escapeHtml(name)}</span>
-      <span class="reply-handle">@${escapeHtml(reply.author)}</span>
+      <a class="reply-author-link" href="${accountHref(reply.author)}">
+        <span class="reply-avatar" aria-hidden="true">${escapeHtml(avatar)}</span>
+        <span>${escapeHtml(name)}</span>
+        <span class="reply-handle">@${escapeHtml(reply.author)}</span>
+      </a>
       <span class="reply-time">${escapeHtml(reply.createdAt.slice(0, 10))}</span>
     </div>
     <p class="reply-body">${escapeHtml(reply.body)}</p>
@@ -90,6 +94,7 @@ export function renderDiscussionDetail(discussion: Discussion, ctx: ViewContext)
       <article class="detail-card card">
         <div class="thread-meta">${escapeHtml(metaLine(discussion, lang, t))}</div>
         <h1 class="detail-title">${escapeHtml(pick(discussion.title, lang))}</h1>
+        ${renderAuthorLine(discussion.author, ctx)}
         <p class="detail-desc">${escapeHtml(pick(discussion.summary, lang))}</p>
         <div class="detail-votes"><span class="votes">${discussion.votes}</span><span class="detail-votes-label">${escapeHtml(t('discussions.votes'))}</span></div>
       </article>

@@ -15,8 +15,9 @@ export function renderAccountProfile(account: Account, ctx: ViewContext): ViewRe
   const { content, settings, lang, t } = ctx;
   const heading = `<h1 class="page-title">${escapeHtml(t('profile.title'))}</h1>`;
 
-  // 静态阶段没有账号后端，隐私开关先作为本地的主页可见性；接入账号系统后改为账号自身字段。
-  if (settings.visibility === 'private') {
+  // 本地隐私开关只影响自己的主页；查看别人主页时始终展示公开资料。
+  const isOwnProfile = ctx.currentAccount?.handle === account.handle;
+  if (isOwnProfile && settings.visibility === 'private') {
     return {
       title: account.name,
       html: `${heading}

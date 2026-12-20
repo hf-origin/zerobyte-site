@@ -14,7 +14,7 @@ import type { Account, CheckinState, IconName, SetRoleInput, SiteContent } from 
 import { resolveView } from '../views';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
-import { getSettings, initSettings, updateSetting } from './store';
+import { getSettings, initSettings, setAccentColor, updateSetting } from './store';
 
 type FormKind =
   | 'login'
@@ -356,6 +356,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
       }
       return;
     }
+    const accentButton = target?.closest<HTMLElement>('[data-accent]');
+    if (accentButton) {
+      event.preventDefault();
+      setAccentColor(accentButton.dataset.accent ?? '');
+      render({ entering: false });
+      return;
+    }
     const filterButton = target?.closest<HTMLElement>('[data-action="filter-announcements"]');
     if (filterButton) {
       event.preventDefault();
@@ -392,6 +399,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (!form || !form.matches('form[data-form]')) return;
     event.preventDefault();
     void handleForm(form);
+  });
+
+  root.addEventListener('change', (event) => {
+    const input = event.target as HTMLInputElement | null;
+    if (!input?.matches('input[data-accent-picker]')) return;
+    setAccentColor(input.value);
+    render({ entering: false });
   });
 
   window.addEventListener('hashchange', () => {

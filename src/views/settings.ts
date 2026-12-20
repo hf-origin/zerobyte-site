@@ -61,12 +61,36 @@ function renderRow(row: SettingRow, settings: Settings, t: Translate): string {
   </div>`;
 }
 
+const ACCENT_PRESETS = ['#3f51d8', '#0f9d8a', '#2f9e44', '#e07a1f', '#d6457a', '#7a4fd8'];
+
+function renderAccent(ctx: ViewContext): string {
+  const { settings, t } = ctx;
+  const current = settings.accent;
+  const swatches = ACCENT_PRESETS.map(
+    (color) =>
+      `<button type="button" class="accent-swatch${current === color ? ' is-active' : ''}" style="--swatch:${color}" data-accent="${color}" aria-label="${escapeHtml(color)}" aria-pressed="${current === color ? 'true' : 'false'}"></button>`,
+  ).join('');
+  return `<div class="row accent-row">
+    ${icon('palette', 'icon row-icon')}
+    <span class="row-label">${escapeHtml(t('settings.accent'))}</span>
+    <span class="row-value accent-value">${escapeHtml(current || t('settings.accent.default'))}</span>
+  </div>
+  <div class="accent-panel">
+    <div class="accent-swatches" role="group" aria-label="${escapeHtml(t('settings.accent'))}">${swatches}</div>
+    <label class="accent-custom">
+      <span>${escapeHtml(t('settings.accent.custom'))}</span>
+      <input type="color" data-accent-picker value="${escapeHtml(current || '#3f51d8')}" aria-label="${escapeHtml(t('settings.accent.custom'))}" />
+    </label>
+    <button type="button" class="text-link accent-reset" data-accent=""${current ? '' : ' disabled'}>${escapeHtml(t('settings.accent.reset'))}</button>
+  </div>`;
+}
+
 export function renderSettings(ctx: ViewContext): ViewResult {
   const { settings, t } = ctx;
   const rows = ROWS.map((row) => renderRow(row, settings, t)).join('');
   return {
     title: t('settings.title'),
     html: `<h1 class="page-title">${escapeHtml(t('settings.title'))}</h1>
-      <div class="settings-card card">${rows}</div>`,
+      <div class="settings-card card">${rows}${renderAccent(ctx)}</div>`,
   };
 }

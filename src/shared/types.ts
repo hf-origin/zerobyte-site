@@ -205,6 +205,8 @@ export interface Settings {
   notifications: boolean;
   /** 开（默认）= 主页公开，关 = 私密（主页隐藏个人资料） */
   visibility: 'public' | 'private';
+  /** 强调色（#rrggbb）；空字符串表示使用主题默认强调色 */
+  accent: string;
 }
 
-export type SettingKey = keyof Settings;
+export type SettingKey = 'appearance' | 'language' | 'notifications' | 'visibility';
