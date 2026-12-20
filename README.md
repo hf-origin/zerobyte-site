@@ -18,7 +18,8 @@ npm run typecheck  # 仅类型检查
 ## 目录结构
 
 ```
-index.html                  Vite 入口（只含 #app、#toast-root 和入口脚本）
+index.html                  Vite 入口（含 #app、#toast-root、内嵌 PNG favicon 和入口脚本）
+design/logo-original.svg    惊澜 / JING LAN 标志原始 SVG（品牌素材源文件）
 src/
   main.ts                   引入样式并启动应用
   shared/types.ts           前后端共享的数据类型（Account / SiteContent / Work / Discussion …）
@@ -27,6 +28,9 @@ src/
     settings.ts             设置项默认值、校验、切换逻辑、存储键
   i18n/index.ts             中文 / English 文案词典与插值
   lib/html.ts               HTML 转义与本地化文本工具
+  assets/
+    logo-full.svg           惊澜完整标志（侧边栏左上角）
+    logo-mark.svg           独立图形（移动端左上角；favicon 由它生成）
   services/
     storage.ts              localStorage 安全封装（file:// 下自动退回内存）
     api.ts                  SiteApi / SessionApi 接口 + 静态与 HTTP 适配器
@@ -35,6 +39,7 @@ src/
     store.ts                设置读写、主题与语言应用到 <html>
     app.ts                  启动、渲染循环、设置开关事件、Toast
   components/
+    brand.ts                品牌标志 SVG 的内联导出
     icons.ts                内联 SVG 图标库（symbol + 渲染函数）
     layout.ts               侧边栏 + 主内容骨架
   views/

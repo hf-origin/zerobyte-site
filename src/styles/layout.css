@@ -13,11 +13,48 @@
   width: 240px;
   flex: 0 0 240px;
   height: 100vh;
-  padding: 120px 20px 32px;
+  padding: 36px 20px 32px;
   background: var(--sidebar-bg);
   border-right: 1px solid var(--border);
   box-shadow: var(--shadow-sidebar);
   z-index: 10;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+  margin-bottom: 26px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #ffffff;
+  transition: border-color 0.18s ease;
+}
+
+.brand:hover {
+  border-color: var(--accent);
+}
+
+.brand-full {
+  display: block;
+}
+
+.brand-full svg {
+  display: block;
+  width: 150px;
+  height: auto;
+}
+
+.brand-mark {
+  display: none;
+}
+
+.brand-mark svg {
+  display: block;
+  width: 36px;
+  height: auto;
 }
 
 .menu {
@@ -202,8 +239,22 @@
   .sidebar {
     width: 72px;
     flex-basis: 72px;
-    padding: 32px 12px;
+    padding: 24px 12px 20px;
     align-items: center;
+  }
+
+  .brand {
+    margin-bottom: 16px;
+    padding: 6px;
+    border-radius: 12px;
+  }
+
+  .brand-full {
+    display: none;
+  }
+
+  .brand-mark {
+    display: block;
   }
 
   .menu-item {

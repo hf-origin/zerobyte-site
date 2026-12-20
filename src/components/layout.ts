@@ -4,6 +4,7 @@ import type { NavKey } from '../app/router';
 import type { MessageKey, Translate } from '../i18n';
 import { canAccessAdmin } from '../shared/roles';
 import type { Account, IconName } from '../shared/types';
+import { fullLogoHtml, markLogoHtml } from './brand';
 import { icon, iconSprite } from './icons';
 
 interface NavItem {
@@ -69,6 +70,10 @@ export function renderShell({
   return `${iconSprite()}
   <div class="app">
     <aside class="sidebar">
+      <a class="brand" href="#/home" aria-label="惊澜 JING LAN">
+        <span class="brand-full">${fullLogoHtml}</span>
+        <span class="brand-mark">${markLogoHtml}</span>
+      </a>
       <nav class="menu" aria-label="${escapeHtml(t('nav.aria'))}">${navHtml}</nav>
       <div class="side-bottom">
         ${accountHtml}
