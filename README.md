@@ -25,6 +25,7 @@ src/
   shared/types.ts           前后端共享的数据类型（Account / SiteContent / Work / Discussion …）
   data/
     content.ts              全站内容源（站点名、账号、作品、讨论）
+    updates.ts              更新类公告（由助手随版本维护）
     settings.ts             设置项默认值、校验、切换逻辑、存储键
   i18n/index.ts             中文 / English 文案词典与插值
   lib/html.ts               HTML 转义与本地化文本工具
@@ -158,7 +159,8 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | POST | `/api/works` | 登录后发布作品：`{ icon, title, titleEn?, summary, summaryEn?, tags, link? }` → `{ work }` |
 | POST | `/api/discussions` | 登录后发起讨论：`{ title, titleEn?, summary, summaryEn?, tags }` → `{ discussion }` |
 | POST | `/api/discussions/:id/replies` | 登录后回复：`{ body }` → `{ reply }` |
-| POST | `/api/users/:handle/role` | 仅站长可修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' }` → `{ account }` |
+| POST | `/api/users/:handle/role` | 仅站长可修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' \| 'banned' }` → `{ account }`，并自动生成权限组调整公告 |
+| POST | `/api/announcements` | 管理员/站长发布自定义公告：`{ title, titleEn?, body, bodyEn? }` → `{ announcement }` |
 | DELETE | `/api/works/:id` | 管理员/站长删除任意作品；开发者可删除自己的作品 → `{ ok: true }` |
 | DELETE | `/api/discussions/:id` | 管理员/站长删除讨论（连同其回复） → `{ ok: true }` |
 
@@ -191,13 +193,14 @@ npm run worker:check    # 干跑打包检查
 ## 账号与发布功能（D1）
 
 - **注册 / 登录**：`#/register`、`#/login`，邮箱 + 密码。密码使用 PBKDF2-SHA256（10 万次迭代 + 随机盐）存储；会话是 30 天有效的 HttpOnly Cookie（`SameSite=Lax`，HTTPS 下加 `Secure`），Cookie 只保存在 `api.jl0.cc.cd` 上。
-- **权限组**：`owner` 站长（全部权限，且**只有站长**可以设置他人权限组）、`admin` 管理员（内容等全部权限，但没有权限组管理权）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长可在管理页面的「权限组」区块里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。
-- **管理页面**：`#/admin`，只有站长和管理员在侧边栏能看到「管理」入口；页面列出全部作品和讨论，可两段式确认删除（点一次变成「确认删除」，再点一次真正删除）。站长还会看到「权限组」区块；管理员看不到。
+- **权限组**：`owner` 站长（全部权限，且**只有站长**可以设置他人权限组）、`admin` 管理员（内容等全部权限，但没有权限组管理权）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）、`banned` 封禁（无法登录，已有会话在封禁时清除）。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长可在管理页面的「权限组」区块里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。
+- **公告**：显示在首页。分三类：`update` 更新（由助手在 `src/data/updates.ts` 维护）、`role` 权限组调整（站长在管理页修改他人权限组时自动生成）、`custom` 自定义（管理员/站长在管理页「发布公告」表单发布，存入 D1 的 `announcements` 表）。迁移 `0003_announcements.sql` 创建该表。
+- **管理页面**：`#/admin`，只有站长和管理员在侧边栏能看到「管理」入口；页面列出全部作品和讨论，可两段式确认删除（点一次变成「确认删除」，再点一次真正删除）；管理员/站长可发布自定义公告；站长还会看到「权限组」区块（可设为成员/开发者/管理员/封禁）；管理员看不到权限组区块。
 - **我的主页**：登录后 `#/profile` 显示当前账号主页；公开主页是 `#/u/:handle`。
 - **发布作品**：作品页右上角「发布作品」→ `#/works/new`（需要开发者及以上权限组）；必填中文标题/简介，英文可选；标签用逗号分隔（最多 6 个）；外部链接仅允许 `http(s)://`。发布后进入作品详情页；作品卡片在填写了外部链接时点击直接跳转到外链（否则进入详情页）。开发者可以在作品卡片或详情页删除自己的作品（两次点击确认）。
 - **发起讨论**：讨论页右上角「发起讨论」→ `#/discussions/new`；发布后进入讨论详情页。
 - **回复讨论**：讨论详情页底部有回复区；登录后可提交回复，未登录显示登录入口。
-- **权限**：发布作品需要开发者及以上；开发者可以删除自己的作品；管理员/站长可删除任意作品、删除讨论并访问管理页面；权限组管理仅站长可操作；发起讨论/回复需要登录（任意权限组）。作者身份由会话决定（请求体里的作者字段会被忽略）。目前未实现编辑、邮箱验证、找回密码。
+- **权限**：发布作品需要开发者及以上；开发者可以删除自己的作品；管理员/站长可删除任意作品、删除讨论、访问管理页面并发布自定义公告；权限组管理仅站长可操作；发起讨论/回复需要登录（非封禁账号）。作者身份由会话决定（请求体里的作者字段会被忽略）。目前未实现编辑、邮箱验证、找回密码。
 - **无图片上传**：头像暂时取显示名称首字符；未引入 R2。
 - **本地/静态预览**：未配置 `VITE_SITE_API_BASE` 时前端为纯静态模式，登录与发布会提示「未连接后端」。
 

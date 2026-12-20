@@ -1,5 +1,6 @@
 import type {
   Account,
+  Announcement,
   Discussion,
   DiscussionReply,
   IconName,
@@ -10,7 +11,9 @@ import {
   canAccessAdmin,
   canManageRoles,
   canPublishWork,
+  isBanned,
   normalizeRole,
+  ROLE_LABELS,
 } from '../../src/shared/roles';
 import {
   clearSessionCookie,
@@ -150,6 +153,9 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
   if (!row) return errorResponse(request, env, 401, '邮箱或密码错误');
   const valid = await verifyPassword(password, row.password_hash);
   if (!valid) return errorResponse(request, env, 401, '邮箱或密码错误');
+  if (isBanned(normalizeRole(row.access_role))) {
+    return errorResponse(request, env, 403, '账号已被封禁');
+  }
 
   const token = await createSession(env, row.id);
   return jsonResponse(
@@ -330,7 +336,12 @@ async function handleSetRole(
   const body = await readJson(request);
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
   const accessRole = body.accessRole;
-  if (accessRole !== 'member' && accessRole !== 'developer' && accessRole !== 'admin') {
+  if (
+    accessRole !== 'member' &&
+    accessRole !== 'developer' &&
+    accessRole !== 'admin' &&
+    accessRole !== 'banned'
+  ) {
     return errorResponse(request, env, 400, '无效的权限组');
   }
   if (handle === user.handle) {
@@ -343,11 +354,84 @@ async function handleSetRole(
   if (normalizeRole(target.access_role) === 'owner') {
     return errorResponse(request, env, 403, '不能修改站长的权限组');
   }
+  const oldRole = normalizeRole(target.access_role);
   await env.DB.prepare('UPDATE users SET access_role = ? WHERE id = ?')
     .bind(accessRole, target.id)
     .run();
+  if (accessRole === 'banned') {
+    await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id).run();
+  }
+  if (oldRole !== accessRole) {
+    await createAnnouncementRow(
+      env,
+      'role',
+      { zh: `@${handle} 的权限变更`, en: `Role change for @${handle}` },
+      {
+        zh: `@${handle} 的权限组由「${ROLE_LABELS[oldRole].zh}」调整为「${ROLE_LABELS[accessRole].zh}」。`,
+        en: `@${handle} was changed from ${ROLE_LABELS[oldRole].en} to ${ROLE_LABELS[accessRole].en}.`,
+      },
+      user.handle,
+    );
+  }
   const account: Account = toAccount({ ...target, access_role: accessRole });
   return jsonResponse(request, env, { account });
+}
+
+async function createAnnouncementRow(
+  env: Env,
+  kind: 'role' | 'custom',
+  title: { zh: string; en: string },
+  body: { zh: string; en: string },
+  author: string,
+): Promise<Announcement> {
+  const announcement: Announcement = {
+    id: crypto.randomUUID(),
+    kind,
+    title,
+    body,
+    author,
+    createdAt: new Date().toISOString(),
+  };
+  await env.DB.prepare(
+    `INSERT INTO announcements (id, kind, title_zh, title_en, body_zh, body_en, author, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(
+      announcement.id,
+      announcement.kind,
+      announcement.title.zh,
+      announcement.title.en,
+      announcement.body.zh,
+      announcement.body.en,
+      announcement.author,
+      announcement.createdAt,
+    )
+    .run();
+  return announcement;
+}
+
+async function handleCreateAnnouncement(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限发布公告');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const title = text(body.title, 80);
+  const titleEn = text(body.titleEn, 80);
+  const content = text(body.body, 600);
+  const contentEn = text(body.bodyEn, 600);
+  if (!title) return errorResponse(request, env, 400, '请填写公告标题');
+  if (!content) return errorResponse(request, env, 400, '请填写公告内容');
+  const announcement = await createAnnouncementRow(
+    env,
+    'custom',
+    { zh: title, en: titleEn || title },
+    { zh: content, en: contentEn || content },
+    user.handle,
+  );
+  return jsonResponse(request, env, { announcement }, 201);
 }
 
 async function handleDeleteWork(request: Request, env: Env, workId: string): Promise<Response> {
@@ -437,6 +521,11 @@ export default {
       if (pathname === '/api/discussions') {
         if (method !== 'POST') return methodNotAllowed(request, env);
         return handleCreateDiscussion(request, env);
+      }
+
+      if (pathname === '/api/announcements') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleCreateAnnouncement(request, env);
       }
 
       const replyMatch = /^\/api\/discussions\/([^/]+)\/replies$/.exec(pathname);

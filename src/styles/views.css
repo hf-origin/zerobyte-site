@@ -3,7 +3,83 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: calc(100vh - 160px);
+  padding: 32px 0 0;
+}
+
+.announcements {
+  width: 900px;
+  max-width: 100%;
+  margin: 44px auto 0;
+}
+
+.announcements-heading {
+  margin-bottom: 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.announcement-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.announcement-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 20px 24px;
+}
+
+.announcement-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.announcement-kind {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.announcement-kind.kind-role {
+  background: var(--accent-softer);
+  color: var(--text-sub);
+}
+
+.announcement-kind.kind-custom {
+  background: var(--surface-2, var(--accent-soft));
+  color: var(--text-sub);
+}
+
+.announcement-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.announcement-body {
+  color: var(--text-sub);
+  font-size: 13px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+
+.announcement-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 .statement-panel {
@@ -522,7 +598,7 @@ a.profile-link:hover {
 
 @media (max-width: 900px) {
   .statement-wrap {
-    min-height: calc(100vh - 120px);
+    padding-top: 16px;
   }
 
   .statement {

@@ -2,6 +2,9 @@ import { siteContent } from '../data/content';
 import type {
   Account,
   AccountResponse,
+  Announcement,
+  AnnouncementResponse,
+  CreateAnnouncementInput,
   CreateDiscussionInput,
   CreateReplyInput,
   CreateWorkInput,
@@ -93,6 +96,7 @@ export interface ContentApi {
   createWork(input: CreateWorkInput): Promise<Work>;
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
+  createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
   setRole(handle: string, input: SetRoleInput): Promise<Account>;
   deleteWork(id: string): Promise<void>;
   deleteDiscussion(id: string): Promise<void>;
@@ -138,6 +142,10 @@ export class StaticContentApi implements ContentApi {
   }
 
   createReply(_discussionId: string, _input: CreateReplyInput): Promise<DiscussionReply> {
+    return Promise.reject(offlineError());
+  }
+
+  createAnnouncement(_input: CreateAnnouncementInput): Promise<Announcement> {
     return Promise.reject(offlineError());
   }
 
@@ -291,6 +299,15 @@ export class HttpContentApi implements ContentApi {
     );
     if (!payload?.reply) throw new ApiError(500, '回复响应异常');
     return payload.reply;
+  }
+
+  async createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement> {
+    const payload = await requestJson<AnnouncementResponse>(this.baseUrl, '/api/announcements', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!payload?.announcement) throw new ApiError(500, '公告响应异常');
+    return payload.announcement;
   }
 
   async setRole(handle: string, input: SetRoleInput): Promise<Account> {

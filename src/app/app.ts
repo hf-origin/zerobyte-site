@@ -16,7 +16,14 @@ import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
 import { getSettings, initSettings, updateSetting } from './store';
 
-type FormKind = 'login' | 'register' | 'work' | 'discussion' | 'reply' | 'role';
+type FormKind =
+  | 'login'
+  | 'register'
+  | 'work'
+  | 'discussion'
+  | 'reply'
+  | 'announcement'
+  | 'role';
 
 function showToast(message: string): void {
   const toastRoot = document.getElementById('toast-root');
@@ -189,6 +196,20 @@ export async function startApp(root: HTMLElement): Promise<void> {
           await contentApi.createReply(discussionId, { body: raw('body').trim() });
           await refreshContent();
           render({ entering: false });
+          break;
+        }
+        case 'announcement': {
+          await contentApi.createAnnouncement({
+            title: get('title'),
+            titleEn: get('titleEn'),
+            body: raw('body').trim(),
+            bodyEn: raw('bodyEn').trim(),
+          });
+          await refreshContent();
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'announcements.published'));
+          }
           break;
         }
         case 'role': {

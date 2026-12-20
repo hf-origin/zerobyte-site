@@ -21,8 +21,20 @@ export type IconName =
   | 'lock'
   | 'shield';
 
-/** 权限组：owner 站长、admin 管理员、developer 开发者、member 成员 */
-export type UserRole = 'owner' | 'admin' | 'developer' | 'member';
+/** 权限组：owner 站长、admin 管理员、developer 开发者、member 成员、banned 封禁 */
+export type UserRole = 'owner' | 'admin' | 'developer' | 'member' | 'banned';
+
+export type AnnouncementKind = 'update' | 'role' | 'custom';
+
+export interface Announcement {
+  id: string;
+  kind: AnnouncementKind;
+  title: Localized;
+  body: Localized;
+  /** 发布者 handle；`system` 表示站长/助手维护的更新日志 */
+  author: string;
+  createdAt: string;
+}
 
 export interface Work {
   id: string;
@@ -83,6 +95,7 @@ export interface SiteContent {
   accounts: Account[];
   works: Work[];
   discussions: Discussion[];
+  announcements: Announcement[];
 }
 
 /** Cloudflare Worker `GET /api/site` 的响应体。 */
@@ -138,6 +151,13 @@ export interface SetRoleInput {
   accessRole: Exclude<UserRole, 'owner'>;
 }
 
+export interface CreateAnnouncementInput {
+  title: string;
+  titleEn?: string;
+  body: string;
+  bodyEn?: string;
+}
+
 export interface AccountResponse {
   account: Account;
 }
@@ -152,6 +172,10 @@ export interface DiscussionResponse {
 
 export interface ReplyResponse {
   reply: DiscussionReply;
+}
+
+export interface AnnouncementResponse {
+  announcement: Announcement;
 }
 
 /** 设置页里的四个偏好，全部持久化在本地。 */

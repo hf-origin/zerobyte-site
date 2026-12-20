@@ -1,4 +1,5 @@
 import type { SiteContent } from '../shared/types';
+import { siteUpdates } from './updates';
 
 /**
  * 全站内容源。
@@ -36,4 +37,5 @@ export const siteContent: SiteContent = {
   ],
   works: [],
   discussions: [],
+  announcements: siteUpdates,
 };

@@ -2,6 +2,8 @@ import { siteContent } from '../../src/data/content';
 import type {
   Account,
   AccountLink,
+  Announcement,
+  AnnouncementKind,
   Discussion,
   DiscussionReply,
   IconName,
@@ -61,6 +63,17 @@ export interface ReplyRow {
   discussion_id: string;
   author_handle: string;
   body: string;
+  created_at: string;
+}
+
+export interface AnnouncementRow {
+  id: string;
+  kind: string;
+  title_zh: string;
+  title_en: string;
+  body_zh: string;
+  body_en: string;
+  author: string;
   created_at: string;
 }
 
@@ -137,8 +150,24 @@ export function mapReplyRow(row: ReplyRow): DiscussionReply {
   };
 }
 
+function normalizeAnnouncementKind(kind: string): AnnouncementKind {
+  return kind === 'update' || kind === 'role' || kind === 'custom' ? kind : 'custom';
+}
+
+export function mapAnnouncementRow(row: AnnouncementRow): Announcement {
+  return {
+    id: row.id,
+    kind: normalizeAnnouncementKind(row.kind),
+    title: { zh: row.title_zh, en: row.title_en || row.title_zh },
+    body: { zh: row.body_zh, en: row.body_en || row.body_zh },
+    author: row.author || 'system',
+    createdAt: row.created_at,
+  };
+}
+
 export async function buildSiteContent(env: Env): Promise<SiteContent> {
-  const [usersResult, worksResult, discussionsResult, repliesResult] = await Promise.all([
+  const [usersResult, worksResult, discussionsResult, repliesResult, announcementsResult] =
+    await Promise.all([
     env.DB.prepare('SELECT * FROM users ORDER BY created_at ASC').all<UserRow>(),
     env.DB.prepare(
       `SELECT w.*, u.handle AS author_handle
@@ -156,6 +185,7 @@ export async function buildSiteContent(env: Env): Promise<SiteContent> {
        FROM replies r JOIN users u ON u.id = r.author_id
        ORDER BY r.created_at ASC`,
     ).all<ReplyRow>(),
+    env.DB.prepare('SELECT * FROM announcements ORDER BY created_at DESC').all<AnnouncementRow>(),
   ]);
 
   const accounts = new Map<string, Account>();
@@ -199,10 +229,16 @@ export async function buildSiteContent(env: Env): Promise<SiteContent> {
     };
   });
 
+  const announcements: Announcement[] = [
+    ...(announcementsResult.results ?? []).map(mapAnnouncementRow),
+    ...(siteContent.announcements ?? []),
+  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+
   return {
     site: siteContent.site,
     accounts: [...accounts.values()],
     works,
     discussions,
+    announcements,
   };
 }

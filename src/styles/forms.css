@@ -317,6 +317,11 @@
   padding: 16px;
 }
 
+.announcement-form {
+  max-width: 720px;
+  margin-top: 12px;
+}
+
 /* 管理页面 */
 .admin-section {
   max-width: 820px;

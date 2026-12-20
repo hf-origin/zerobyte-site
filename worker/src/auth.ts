@@ -1,5 +1,6 @@
 import type { Env } from './env';
 import type { UserRow } from './repository';
+import { isBanned, normalizeRole } from '../../src/shared/roles';
 
 const COOKIE_NAME = 'zbs_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -132,5 +133,6 @@ export async function getSessionUser(env: Env, request: Request): Promise<UserRo
   )
     .bind(await hashToken(token), Date.now())
     .first<UserRow>();
-  return row ?? null;
+  if (!row || isBanned(normalizeRole(row.access_role))) return null;
+  return row;
 }

@@ -68,6 +68,36 @@ function renderDiscussionsSection(ctx: ViewContext): string {
   </section>`;
 }
 
+function renderAnnouncementSection(ctx: ViewContext): string {
+  const { t } = ctx;
+  return `<section class="admin-section" aria-labelledby="admin-announcement-title">
+    <h2 class="section-title" id="admin-announcement-title">${escapeHtml(t('announcements.formTitle'))}</h2>
+    <p class="section-hint">${escapeHtml(t('announcements.formHint'))}</p>
+    <form class="form-card card announcement-form" data-form="announcement">
+      <div class="field">
+        <label for="announcement-title">${escapeHtml(t('announcements.titleLabel'))}</label>
+        <input id="announcement-title" name="title" type="text" maxlength="80" required />
+      </div>
+      <div class="field">
+        <label for="announcement-title-en">${escapeHtml(t('announcements.titleEnLabel'))}</label>
+        <input id="announcement-title-en" name="titleEn" type="text" maxlength="80" />
+      </div>
+      <div class="field">
+        <label for="announcement-body">${escapeHtml(t('announcements.bodyLabel'))}</label>
+        <textarea id="announcement-body" name="body" rows="4" maxlength="600" required></textarea>
+      </div>
+      <div class="field">
+        <label for="announcement-body-en">${escapeHtml(t('announcements.bodyEnLabel'))}</label>
+        <textarea id="announcement-body-en" name="bodyEn" rows="3" maxlength="600"></textarea>
+      </div>
+      <p class="form-error" data-form-error role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">${escapeHtml(t('announcements.submit'))}</button>
+      </div>
+    </form>
+  </section>`;
+}
+
 export function renderAdmin(ctx: ViewContext): ViewResult {
   const { currentAccount, t } = ctx;
   if (!currentAccount) return renderLoginRequired(ctx, 'admin.title');
@@ -84,6 +114,7 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
     html: `<h1 class="page-title">${escapeHtml(t('admin.title'))}</h1>
       ${renderWorksSection(ctx)}
       ${renderDiscussionsSection(ctx)}
+      ${renderAnnouncementSection(ctx)}
       ${renderRoleSection(ctx)}`,
   };
 }
