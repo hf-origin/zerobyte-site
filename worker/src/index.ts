@@ -1,3 +1,4 @@
+import { unzipSync } from 'fflate';
 import type {
   Account,
   Announcement,
@@ -80,6 +81,157 @@ const ALLOWED_ICONS: readonly IconName[] = [
   'lock',
   'shield',
 ];
+
+const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
+const MAX_WEBSITE_BYTES = 20 * 1024 * 1024;
+const MAX_WEBSITE_FILES = 200;
+
+const MIME_TYPES: Record<string, string> = {
+  html: 'text/html; charset=utf-8',
+  htm: 'text/html; charset=utf-8',
+  css: 'text/css; charset=utf-8',
+  js: 'text/javascript; charset=utf-8',
+  mjs: 'text/javascript; charset=utf-8',
+  json: 'application/json; charset=utf-8',
+  txt: 'text/plain; charset=utf-8',
+  md: 'text/markdown; charset=utf-8',
+  xml: 'application/xml; charset=utf-8',
+  svg: 'image/svg+xml',
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  ico: 'image/x-icon',
+  wasm: 'application/wasm',
+  mp3: 'audio/mpeg',
+  wav: 'audio/wav',
+  ogg: 'audio/ogg',
+  mp4: 'video/mp4',
+  webm: 'video/webm',
+  woff: 'font/woff',
+  woff2: 'font/woff2',
+  ttf: 'font/ttf',
+  otf: 'font/otf',
+  glb: 'model/gltf-binary',
+  gltf: 'model/gltf+json',
+  bin: 'application/octet-stream',
+  obj: 'text/plain; charset=utf-8',
+  stl: 'model/stl',
+  pdf: 'application/pdf',
+};
+
+function mimeTypeFor(path: string): string {
+  const extension = path.includes('.') ? path.split('.').pop()?.toLowerCase() ?? '' : '';
+  return MIME_TYPES[extension] ?? 'application/octet-stream';
+}
+
+/** 规范化压缩包内的文件路径；不合法时返回 null。 */
+function normalizeWebsitePath(name: string): string | null {
+  const normalized = name.replace(/\\/g, '/').replace(/^\.\/+/, '');
+  if (!normalized || normalized.endsWith('/') || normalized.length > 300) return null;
+  const segments = normalized.split('/');
+  if (
+    segments.some(
+      (segment) =>
+        !segment ||
+        segment === '.' ||
+        segment === '..' ||
+        /[\u0000-\u001f\u007f?#]/.test(segment),
+    )
+  ) {
+    return null;
+  }
+  return segments.join('/');
+}
+
+async function handlePreviewAsset(
+  request: Request,
+  env: Env,
+  url: URL,
+  sandboxed: boolean,
+): Promise<Response> {
+  const method = request.method;
+  if (method !== 'GET' && method !== 'HEAD') {
+    return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  const rest = sandboxed
+    ? url.pathname.slice('/preview/'.length)
+    : url.pathname.replace(/^\/+/, '');
+  const slash = rest.indexOf('/');
+  const id = slash === -1 ? rest : rest.slice(0, slash);
+  const rawPath = slash === -1 ? '' : rest.slice(slash + 1);
+  if (!/^[0-9a-f-]{36}$/.test(id)) return new Response('Not Found', { status: 404 });
+  if (rawPath === '' && !url.pathname.endsWith('/')) {
+    return new Response(null, {
+      status: 302,
+      headers: { Location: `${url.pathname}/${url.search}` },
+    });
+  }
+  let filePath: string;
+  try {
+    filePath = decodeURIComponent(rawPath);
+  } catch {
+    return new Response('Bad Request', { status: 400 });
+  }
+  filePath = filePath.replace(/^\/+/, '');
+  if (
+    filePath.includes('\\') ||
+    filePath.includes('\u0000') ||
+    filePath.split('/').some((segment) => segment === '..' || segment === '.')
+  ) {
+    return new Response('Bad Request', { status: 400 });
+  }
+  if (filePath === '' || filePath.endsWith('/')) filePath += 'index.html';
+
+  const raw = await env.PREVIEWS.get(`preview:${id}`, 'arrayBuffer');
+  if (!raw) {
+    return new Response('预览不存在或已删除', {
+      status: 404,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+    });
+  }
+  let manifest: Record<string, { offset: number; length: number; type: string }>;
+  let headerLength: number;
+  try {
+    headerLength = new DataView(raw).getUint32(0);
+    const header = new TextDecoder().decode(new Uint8Array(raw, 4, headerLength));
+    manifest = JSON.parse(header) as Record<
+      string,
+      { offset: number; length: number; type: string }
+    >;
+  } catch {
+    return new Response('预览数据损坏', { status: 500 });
+  }
+  const entry = manifest[filePath];
+  if (!entry) {
+    if (manifest[`${filePath}/index.html`]) {
+      return new Response(null, {
+        status: 302,
+        headers: { Location: `${url.pathname.replace(/\/?$/, '/')}${url.search}` },
+      });
+    }
+    return new Response('Not Found', { status: 404 });
+  }
+  const start = 4 + headerLength + entry.offset;
+  if (start + entry.length > raw.byteLength) {
+    return new Response('预览数据损坏', { status: 500 });
+  }
+  const headers = new Headers({
+    'Content-Type': entry.type || 'application/octet-stream',
+    'Content-Length': String(entry.length),
+    'Cache-Control': 'public, max-age=31536000, immutable',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  if (sandboxed) {
+    headers.set(
+      'Content-Security-Policy',
+      'sandbox allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-presentation allow-pointer-lock',
+    );
+  }
+  if (method === 'HEAD') return new Response(null, { status: 200, headers });
+  return new Response(raw.slice(start, start + entry.length), { status: 200, headers });
+}
 
 function text(value: unknown, maxLength: number): string {
   return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
@@ -275,6 +427,193 @@ async function handleCreateWork(request: Request, env: Env): Promise<Response> {
   };
   const work: Work = mapWorkRow(row);
   return jsonResponse(request, env, { work }, 201);
+}
+
+async function handleCreateWorkUpload(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canPublishWork(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有发布作品的权限（需要开发者及以上权限组）');
+  }
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return errorResponse(request, env, 400, '上传格式不正确');
+  }
+  const field = (name: string, maxLength: number): string => {
+    const value = form.get(name);
+    return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+  };
+  const icon =
+    ALLOWED_ICONS.includes(field('icon', 20) as IconName)
+      ? (field('icon', 20) as IconName)
+      : 'code';
+  const title = field('title', 80);
+  const titleEn = field('titleEn', 80);
+  const summary = field('summary', 500);
+  const summaryEn = field('summaryEn', 500);
+  const tags = parseTags(field('tags', 400).split(/[,，]/));
+  if (!title) return errorResponse(request, env, 400, '请填写中文标题');
+  if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
+
+  const upload = form.get('file');
+  if (!upload || typeof upload === 'string') {
+    return errorResponse(request, env, 400, '请选择要上传的网站文件（.zip 或 .html）');
+  }
+  const archive = upload as File;
+  if (archive.size === 0) return errorResponse(request, env, 400, '上传文件不能为空');
+  if (archive.size > MAX_UPLOAD_BYTES) {
+    return errorResponse(request, env, 413, '网站文件不能超过 15 MB');
+  }
+  const bytes = new Uint8Array(await archive.arrayBuffer());
+  const fileName = (archive.name || '').toLowerCase();
+  const singleHtml = fileName.endsWith('.html') || fileName.endsWith('.htm');
+  const fileMap = new Map<string, Uint8Array>();
+
+  if (singleHtml) {
+    if (bytes.length > MAX_WEBSITE_BYTES) {
+      return errorResponse(request, env, 413, '网站文件不能超过 20 MB');
+    }
+    fileMap.set('index.html', bytes);
+  } else {
+    let exceeded = false;
+    let total = 0;
+    let count = 0;
+    let unzipped: Record<string, Uint8Array>;
+    try {
+      unzipped = unzipSync(bytes, {
+        filter: (file) => {
+          const name = file.name.replace(/\\/g, '/');
+          if (
+            name.endsWith('/') ||
+            name.includes('__MACOSX/') ||
+            name.endsWith('.DS_Store')
+          ) {
+            return false;
+          }
+          if (
+            file.originalSize > MAX_WEBSITE_BYTES ||
+            total + file.originalSize > MAX_WEBSITE_BYTES ||
+            count + 1 > MAX_WEBSITE_FILES
+          ) {
+            exceeded = true;
+            return false;
+          }
+          total += file.originalSize;
+          count += 1;
+          return true;
+        },
+      });
+    } catch (error) {
+      console.error('website unzip failed', error);
+      return errorResponse(request, env, 400, '无法解压网站压缩包，请上传 .zip 或单个 .html 文件');
+    }
+    if (exceeded) {
+      return errorResponse(request, env, 413, '网站解压后不能超过 20 MB，文件数不能超过 200 个');
+    }
+    for (const [rawName, data] of Object.entries(unzipped)) {
+      const normalized = normalizeWebsitePath(rawName);
+      if (!normalized) return errorResponse(request, env, 400, '压缩包内文件名不合法');
+      if (fileMap.has(normalized)) {
+        return errorResponse(request, env, 400, '压缩包内存在重名文件');
+      }
+      fileMap.set(normalized, data);
+    }
+    if (!fileMap.has('index.html')) {
+      const firstSegments = new Set([...fileMap.keys()].map((name) => name.split('/')[0]));
+      const candidates = [...fileMap.keys()].filter(
+        (name) => name.split('/').length === 2 && name.endsWith('/index.html'),
+      );
+      if (firstSegments.size === 1 && candidates.length === 1) {
+        const prefix = `${candidates[0].split('/')[0]}/`;
+        if ([...fileMap.keys()].every((name) => name.startsWith(prefix))) {
+          const stripped = new Map<string, Uint8Array>();
+          for (const [name, data] of fileMap) stripped.set(name.slice(prefix.length), data);
+          fileMap.clear();
+          for (const [name, data] of stripped) fileMap.set(name, data);
+        }
+      }
+    }
+    if (!fileMap.has('index.html')) {
+      return errorResponse(request, env, 400, '压缩包内需要包含 index.html（放在根目录或单层文件夹内）');
+    }
+  }
+
+  let totalBytes = 0;
+  for (const data of fileMap.values()) totalBytes += data.length;
+  if (totalBytes > MAX_WEBSITE_BYTES) {
+    return errorResponse(request, env, 413, '网站解压后不能超过 20 MB');
+  }
+
+  const uploadId = crypto.randomUUID();
+  const sortedPaths = [...fileMap.keys()].sort();
+  const manifest: Record<string, { offset: number; length: number; type: string }> = {};
+  let offset = 0;
+  for (const path of sortedPaths) {
+    const data = fileMap.get(path) as Uint8Array;
+    manifest[path] = { offset, length: data.length, type: mimeTypeFor(path) };
+    offset += data.length;
+  }
+  const header = new TextEncoder().encode(JSON.stringify(manifest));
+  const packed = new Uint8Array(4 + header.length + totalBytes);
+  new DataView(packed.buffer).setUint32(0, header.length);
+  packed.set(header, 4);
+  let cursor = 4 + header.length;
+  for (const path of sortedPaths) {
+    const data = fileMap.get(path) as Uint8Array;
+    packed.set(data, cursor);
+    cursor += data.length;
+  }
+  try {
+    await env.PREVIEWS.put(`preview:${uploadId}`, packed);
+  } catch (error) {
+    console.error('website preview store failed', error);
+    return errorResponse(request, env, 500, '保存网站失败，请稍后重试');
+  }
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const preview = `upload:${uploadId}`;
+  try {
+    await env.DB.prepare(
+      `INSERT INTO works
+        (id, author_id, icon, title_zh, title_en, summary_zh, summary_en, tags_json, preview, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        id,
+        user.id,
+        icon,
+        title,
+        titleEn,
+        summary,
+        summaryEn,
+        JSON.stringify(tags),
+        preview,
+        now,
+      )
+      .run();
+  } catch (error) {
+    await env.PREVIEWS.delete(`preview:${uploadId}`);
+    throw error;
+  }
+
+  const row: WorkRow = {
+    id,
+    author_id: user.id,
+    author_handle: user.handle,
+    icon,
+    title_zh: title,
+    title_en: titleEn,
+    summary_zh: summary,
+    summary_en: summaryEn,
+    tags_json: JSON.stringify(tags),
+    preview,
+    created_at: now,
+  };
+  return jsonResponse(request, env, { work: mapWorkRow(row) }, 201);
 }
 
 async function handleCreateDiscussion(request: Request, env: Env): Promise<Response> {
@@ -958,14 +1297,17 @@ async function handleCheckIn(request: Request, env: Env): Promise<Response> {
 async function handleDeleteWork(request: Request, env: Env, workId: string): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
-  const work = await env.DB.prepare('SELECT id, author_id FROM works WHERE id = ?')
+  const work = await env.DB.prepare('SELECT id, author_id, preview FROM works WHERE id = ?')
     .bind(workId)
-    .first<{ id: string; author_id: string }>();
+    .first<{ id: string; author_id: string; preview: string }>();
   if (!work) return errorResponse(request, env, 404, '作品不存在');
   if (!canAccessAdmin(normalizeRole(user.access_role))) {
     return errorResponse(request, env, 403, '没有权限删除这个作品');
   }
   await env.DB.prepare('DELETE FROM works WHERE id = ?').bind(workId).run();
+  if (work.preview.startsWith('upload:')) {
+    await env.PREVIEWS.delete(`preview:${work.preview.slice('upload:'.length)}`);
+  }
   return jsonResponse(request, env, { ok: true });
 }
 
@@ -996,10 +1338,22 @@ function methodNotAllowed(request: Request, env: Env): Response {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (request.method === 'OPTIONS') return preflight(request, env);
-
-    const { pathname } = new URL(request.url);
+    const url = new URL(request.url);
+    const { pathname, hostname } = url;
     const method = request.method;
+    const previewByPath = pathname.startsWith('/preview/');
+    if (hostname === 'sites.jl0.cc.cd' || previewByPath) {
+      try {
+        return await handlePreviewAsset(request, env, url, previewByPath);
+      } catch (error) {
+        console.error('preview request failed', error);
+        return new Response('预览服务暂时不可用', {
+          status: 500,
+          headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        });
+      }
+    }
+    if (method === 'OPTIONS') return preflight(request, env);
 
     try {
       if (pathname === '/api/health') {
@@ -1032,6 +1386,11 @@ export default {
       if (pathname === '/api/auth/logout') {
         if (method !== 'POST') return methodNotAllowed(request, env);
         return handleLogout(request, env);
+      }
+
+      if (pathname === '/api/works/upload') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleCreateWorkUpload(request, env);
       }
 
       if (pathname === '/api/works') {

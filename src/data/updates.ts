@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-work-upload',
+    kind: 'update',
+    title: { zh: '发布作品支持直接上传网站', en: 'Upload websites when publishing works' },
+    body: {
+      zh: '发布作品时可以直接上传网站压缩包（.zip）或单文件 .html，无需再把文件提交到仓库；上传后会自动托管站内预览，删除作品时同时清理已上传的文件。',
+      en: 'When publishing a work you can now upload a website archive (.zip) or a single .html file directly. The site is hosted automatically for the in-site preview and its files are removed when the work is deleted.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T11:20:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-theme-market',
     kind: 'update',
     title: { zh: '主题投稿商店、管理页索引与设置整理', en: 'Theme submissions, admin index and settings tidy-up' },

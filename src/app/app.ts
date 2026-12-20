@@ -361,15 +361,24 @@ export async function startApp(root: HTMLElement): Promise<void> {
           break;
         }
         case 'work': {
-          const work = await contentApi.createWork({
-            icon: get('icon') as IconName,
-            title: get('title'),
-            titleEn: get('titleEn'),
-            summary: get('summary'),
-            summaryEn: get('summaryEn'),
-            tags: splitTags(get('tags')),
-            preview: get('preview'),
-          });
+          const fileInput = form.querySelector<HTMLInputElement>('input[name="file"]');
+          const archive = fileInput?.files?.[0];
+          if (!archive && !get('preview')) {
+            showError(t('works.previewRequired'));
+            restoreButton();
+            break;
+          }
+          const work = archive
+            ? await contentApi.createWorkWithUpload(new FormData(form))
+            : await contentApi.createWork({
+                icon: get('icon') as IconName,
+                title: get('title'),
+                titleEn: get('titleEn'),
+                summary: get('summary'),
+                summaryEn: get('summaryEn'),
+                tags: splitTags(get('tags')),
+                preview: get('preview'),
+              });
           await refreshContent();
           navigate(`#/works/${encodeURIComponent(work.id)}`);
           break;

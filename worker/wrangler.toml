@@ -5,7 +5,8 @@ compatibility_date = "2026-12-19"
 # 必须部署到拥有 jl0.cc.cd zone 的 Cloudflare 账号。
 # 部署后 Worker 通过 https://api.jl0.cc.cd 提供 API，DNS 记录由 Cloudflare 自动创建。
 routes = [
-  { pattern = "api.jl0.cc.cd", custom_domain = true, zone_name = "jl0.cc.cd" }
+  { pattern = "api.jl0.cc.cd", custom_domain = true, zone_name = "jl0.cc.cd" },
+  { pattern = "sites.jl0.cc.cd", custom_domain = true, zone_name = "jl0.cc.cd" }
 ]
 
 workers_dev = true
@@ -19,3 +20,7 @@ binding = "DB"
 database_name = "zerobyte-site-db"
 database_id = "548fdd25-ff93-4580-9a0a-72d9bde73d44"
 migrations_dir = "migrations"
+
+[[kv_namespaces]]
+binding = "PREVIEWS"
+id = "7488d0d306f84a76aeb22f6a9ef9f940"

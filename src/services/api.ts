@@ -66,7 +66,9 @@ async function requestJson<T>(
   init: RequestInit = {},
 ): Promise<T> {
   const headers: Record<string, string> = { Accept: 'application/json' };
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (init.body !== undefined && !(init.body instanceof FormData)) {
+    headers['Content-Type'] = 'application/json';
+  }
   const existing = init.headers as Record<string, string> | undefined;
   const response = await fetch(`${normalizeBase(baseUrl)}${path}`, {
     credentials: 'include',
@@ -117,6 +119,7 @@ export interface AuthApi {
 
 export interface ContentApi {
   createWork(input: CreateWorkInput): Promise<Work>;
+  createWorkWithUpload(formData: FormData): Promise<Work>;
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
   createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
@@ -173,6 +176,10 @@ export class StaticAuthApi implements AuthApi {
 
 export class StaticContentApi implements ContentApi {
   createWork(_input: CreateWorkInput): Promise<Work> {
+    return Promise.reject(offlineError());
+  }
+
+  createWorkWithUpload(_formData: FormData): Promise<Work> {
     return Promise.reject(offlineError());
   }
 
@@ -389,6 +396,15 @@ export class HttpContentApi implements ContentApi {
     return payload.work;
   }
 
+  async createWorkWithUpload(formData: FormData): Promise<Work> {
+    const payload = await requestJson<WorkResponse>(this.baseUrl, '/api/works/upload', {
+      method: 'POST',
+      body: formData,
+    });
+    if (!payload?.work) throw new ApiError(500, '发布响应异常');
+    return payload.work;
+  }
+
   async createDiscussion(input: CreateDiscussionInput): Promise<Discussion> {
     const payload = await requestJson<DiscussionResponse>(this.baseUrl, '/api/discussions', {
       method: 'POST',
@@ -563,6 +579,10 @@ function readConfiguredApiBase(): string | null {
   const fromWindow = (window as Window & { __SITE_API_BASE__?: unknown }).__SITE_API_BASE__;
   if (typeof fromWindow === 'string' && fromWindow.trim()) return fromWindow.trim();
   return null;
+}
+
+export function configuredApiBase(): string | null {
+  return readConfiguredApiBase();
 }
 
 export function createSiteApi(): SiteApi {

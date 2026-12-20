@@ -1,14 +1,29 @@
 import { icon } from '../components/icons';
 import { escapeHtml, pick, tagLine } from '../lib/html';
+import { configuredApiBase } from '../services/api';
 import { canPublishWork } from '../shared/roles';
 import type { Work } from '../shared/types';
 import { renderAuthorLine, renderHandleLink } from './author';
 import type { ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
 
+function uploadedPreviewSrc(id: string): string {
+  const apiBase = configuredApiBase();
+  const local = Boolean(
+    apiBase && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?(\/|$)/.test(apiBase),
+  );
+  const base =
+    local && apiBase ? `${apiBase.replace(/\/+$/, '')}/preview/` : 'https://sites.jl0.cc.cd/';
+  return `${base}${encodeURIComponent(id)}/`;
+}
+
 function previewUrl(preview: string): string {
+  const base = preview.startsWith('upload:')
+    ? uploadedPreviewSrc(preview.slice('upload:'.length))
+    : preview;
   const version = typeof __APP_BUILD_ID__ === 'string' ? __APP_BUILD_ID__ : '';
-  return version ? `${preview}?v=${encodeURIComponent(version)}` : preview;
+  if (!version) return base;
+  return `${base}${base.includes('?') ? '&' : '?'}v=${encodeURIComponent(version)}`;
 }
 
 function renderWorkCard(work: Work, ctx: ViewContext): string {
@@ -148,8 +163,13 @@ export function renderWorkNew(ctx: ViewContext): ViewResult {
           <input id="work-tags" name="tags" type="text" maxlength="200" />
         </div>
         <div class="field">
+          <label for="work-file">${escapeHtml(t('works.uploadLabel'))}</label>
+          <input id="work-file" name="file" type="file" accept=".zip,.html,.htm,application/zip,text/html" />
+          <p class="field-hint">${escapeHtml(t('works.uploadHint'))}</p>
+        </div>
+        <div class="field">
           <label for="work-preview">${escapeHtml(t('works.previewLabel'))}</label>
-          <input id="work-preview" name="preview" type="text" maxlength="120" pattern="previews/[A-Za-z0-9][A-Za-z0-9_\\-]*/" placeholder="previews/my-game/" required />
+          <input id="work-preview" name="preview" type="text" maxlength="120" pattern="previews/[A-Za-z0-9][A-Za-z0-9_\\-]*/" placeholder="previews/my-game/" />
           <p class="field-hint">${escapeHtml(t('works.previewHint'))}</p>
         </div>
         <p class="form-error" data-form-error role="alert" hidden></p>
