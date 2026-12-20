@@ -12,7 +12,7 @@ import { renderHome } from './home';
 import { renderAccountProfile, renderMyProfile } from './profile';
 import { renderSettings } from './settings';
 import { renderShop } from './shop';
-import { renderThemeSubmissions } from './themes';
+import { renderThemePreview, renderThemeSubmissions } from './themes';
 import { renderTickets, renderTicketDetail, renderTicketNew } from './tickets';
 import { renderWorks, renderWorkDetail, renderWorkNew } from './works';
 import { renderMyWorks, renderWorkEdit } from './my-works';
@@ -79,6 +79,8 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       return renderShop(ctx);
     case 'themes':
       return renderThemeSubmissions(ctx);
+    case 'themePreview':
+      return renderThemePreview(ctx);
     case 'admin':
       return renderAdmin(ctx);
     case 'notFound':

@@ -1518,7 +1518,7 @@ async function handleCreateThemeSubmission(request: Request, env: Env): Promise<
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
   const format = typeof body.format === 'string' ? body.format : '';
   if (!format) return errorResponse(request, env, 400, '请填写主题包 JSON');
-  if (format.length > 20000) return errorResponse(request, env, 400, '主题包内容过长');
+  if (format.length > 300000) return errorResponse(request, env, 400, '主题包内容过长');
   let parsed: unknown;
   try {
     parsed = JSON.parse(format);
@@ -1594,6 +1594,38 @@ async function handleReviewThemeSubmission(
     .first<CustomThemeRow>();
   const submission = row ? mapThemeSubmissionRow(row) : null;
   if (!submission) return errorResponse(request, env, 404, '投稿不存在');
+  return jsonResponse(request, env, { submission });
+}
+
+async function handleDelistThemeSubmission(
+  request: Request,
+  env: Env,
+  submissionId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const existing = await env.DB.prepare(
+    'SELECT id, author_id, status FROM custom_themes WHERE id = ?',
+  )
+    .bind(submissionId)
+    .first<{ id: string; author_id: string; status: string }>();
+  if (!existing) return errorResponse(request, env, 404, '主题不存在');
+  const role = normalizeRole(user.access_role);
+  const canDelist = canAccessAdmin(role) || existing.author_id === user.id;
+  if (!canDelist) return errorResponse(request, env, 403, '没有权限下架这个主题');
+  if (existing.status !== 'approved') {
+    return errorResponse(request, env, 400, '只有已上架的主题可以下架');
+  }
+  await env.DB.prepare(
+    "UPDATE custom_themes SET status = 'delisted', reviewed_at = ?, reviewed_by = ? WHERE id = ?",
+  )
+    .bind(new Date().toISOString(), user.handle, submissionId)
+    .run();
+  const row = await env.DB.prepare(`${CUSTOM_THEME_SELECT} WHERE t.id = ?`)
+    .bind(submissionId)
+    .first<CustomThemeRow>();
+  const submission = row ? mapThemeSubmissionRow(row) : null;
+  if (!submission) return errorResponse(request, env, 404, '主题不存在');
   return jsonResponse(request, env, { submission });
 }
 
@@ -1799,6 +1831,18 @@ export default {
           // keep raw segment
         }
         return handleReviewThemeSubmission(request, env, submissionId);
+      }
+
+      const themeDelistMatch = /^\/api\/theme-submissions\/([^/]+)\/delist$/.exec(pathname);
+      if (themeDelistMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let submissionId = themeDelistMatch[1];
+        try {
+          submissionId = decodeURIComponent(submissionId);
+        } catch {
+          // keep raw segment
+        }
+        return handleDelistThemeSubmission(request, env, submissionId);
       }
 
       if (pathname === '/api/tickets') {

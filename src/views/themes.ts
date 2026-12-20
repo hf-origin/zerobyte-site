@@ -1,7 +1,8 @@
 import { icon } from '../components/icons';
 import { themePreviewHtml } from '../components/theme';
 import type { MessageKey } from '../i18n';
-import { escapeHtml } from '../lib/html';
+import { escapeHtml, pick } from '../lib/html';
+import { canAccessAdmin } from '../shared/roles';
 import { THEME_AUTHOR_SHARE, themeSubmissionTemplate } from '../shared/themes';
 import type {
   ThemeCatalogItem,
@@ -15,13 +16,14 @@ const STATUS_KEYS: Record<ThemeSubmissionStatus, MessageKey> = {
   pending: 'themes.status.pending',
   approved: 'themes.status.approved',
   rejected: 'themes.status.rejected',
+  delisted: 'themes.status.delisted',
 };
 
 function formatTime(value: string): string {
   return value.slice(0, 16).replace('T', ' ');
 }
 
-function submissionAsTheme(submission: ThemeSubmission): ThemeCatalogItem {
+export function submissionAsTheme(submission: ThemeSubmission): ThemeCatalogItem {
   return {
     id: submission.id,
     name: { zh: submission.name, en: submission.nameEn || submission.name },
@@ -37,6 +39,92 @@ function submissionAsTheme(submission: ThemeSubmission): ThemeCatalogItem {
   };
 }
 
+export function renderThemePreview(ctx: ViewContext): ViewResult {
+  const {
+    previewTheme: theme,
+    previewError,
+    previewAppearance,
+    currentAccount,
+    shop,
+    settings,
+    lang,
+    t,
+  } = ctx;
+  const back = `<a class="back-link" href="#/shop">${icon('back')}<span>${escapeHtml(t('themes.goShop'))}</span></a>`;
+  if (!theme) {
+    return {
+      title: t('themes.previewTitle'),
+      html: `${back}
+        <div class="gate-card card">
+          <span class="private-icon">${icon('palette')}</span>
+          <h2 class="private-title">${escapeHtml(t(previewError ? 'themes.previewNotFound' : 'themes.previewLoading'))}</h2>
+        </div>`,
+    };
+  }
+  const name = pick(theme.name, lang);
+  const description = pick(theme.description, lang);
+  const available =
+    theme.id === 'default' ||
+    Boolean(shop?.isOwner) ||
+    Boolean(currentAccount && shop?.unlocked.includes(theme.id));
+  const current = settings.skin === theme.id;
+  const applyAction = available
+    ? current
+      ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>`
+      : `<button type="button" class="primary-button" data-theme-apply="${escapeHtml(theme.id)}" data-preview-apply="true">${escapeHtml(t('shop.use'))}</button>`
+    : '';
+  const adminLink =
+    currentAccount && canAccessAdmin(currentAccount.accessRole)
+      ? `<a class="text-link" href="#/admin">${escapeHtml(t('nav.admin'))}</a>`
+      : '';
+  const submissionsLink = currentAccount
+    ? `<a class="text-link" href="#/themes">${escapeHtml(t('themes.mySubmissions'))}</a>`
+    : '';
+  const price = theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free');
+  const author =
+    theme.custom && theme.author
+      ? `<span>${escapeHtml(t('shop.submittedBy', { handle: theme.author }))}</span>`
+      : '';
+  const nextMode =
+    previewAppearance === 'light' ? t('settings.appearance.dark') : t('settings.appearance.light');
+  return {
+    title: `${t('themes.previewTitle')} · ${name}`,
+    html: `${back}
+      <div class="page-head">
+        <h1 class="page-title">${escapeHtml(t('themes.previewTitle'))}</h1>
+        <div class="page-actions">
+          ${submissionsLink}
+          ${adminLink}
+          <a class="text-link" href="#/shop">${escapeHtml(t('themes.goShop'))}</a>
+        </div>
+      </div>
+      <section class="theme-preview-head card">
+        <h2 class="theme-preview-name">${escapeHtml(name)}</h2>
+        <p class="theme-desc">${escapeHtml(description)}</p>
+        <div class="theme-preview-meta">
+          ${author}
+          <span>${escapeHtml(price)}</span>
+        </div>
+        <div class="theme-preview-actions">
+          <button type="button" class="primary-button small" data-preview-toggle>${escapeHtml(t('themes.previewToggle', { mode: nextMode }))}</button>
+          ${applyAction}
+        </div>
+      </section>
+      <section class="theme-preview-showcase card">
+        <h2 class="section-title">${escapeHtml(t('themes.previewSampleTitle'))}</h2>
+        <p class="theme-preview-text">${escapeHtml(t('themes.previewSampleText'))}</p>
+        <div class="theme-preview-row">
+          <button type="button" class="primary-button" disabled>${escapeHtml(t('themes.previewSampleButton'))}</button>
+          <span class="theme-badge">${escapeHtml(previewAppearance === 'light' ? t('settings.appearance.light') : t('settings.appearance.dark'))}</span>
+        </div>
+        <div class="field">
+          <label for="theme-preview-input">${escapeHtml(t('themes.previewSampleInput'))}</label>
+          <input id="theme-preview-input" type="text" placeholder="${escapeHtml(t('themes.previewSamplePlaceholder'))}" />
+        </div>
+      </section>`,
+  };
+}
+
 export function renderSubmissionCard(
   submission: ThemeSubmission,
   ctx: ViewContext,
@@ -44,16 +132,23 @@ export function renderSubmissionCard(
 ): string {
   const { t } = ctx;
   const theme = submissionAsTheme(submission);
+  const previewLink = `<a class="text-link" href="#/themes/preview/${encodeURIComponent(submission.id)}">${escapeHtml(t('themes.preview'))}</a>`;
+  const delistButton =
+    submission.status === 'approved'
+      ? `<button type="button" class="danger-button small" data-theme-delist="${escapeHtml(submission.id)}">${escapeHtml(t('themes.delist'))}</button>`
+      : '';
   const reviewArea =
     review
       ? `<div class="submission-review">
           <input class="review-note" data-review-note type="text" maxlength="200" placeholder="${escapeHtml(t('themes.reviewNotePlaceholder'))}" aria-label="${escapeHtml(t('themes.reviewNote'))}" value="${escapeHtml(submission.reviewNote)}" />
           <div class="submission-review-actions">
+            ${previewLink}
             <button type="button" class="primary-button small" data-theme-review="approved" data-id="${escapeHtml(submission.id)}">${escapeHtml(t('themes.review.approved'))}</button>
             <button type="button" class="danger-button small" data-theme-review="rejected" data-id="${escapeHtml(submission.id)}">${escapeHtml(t('themes.review.rejected'))}</button>
+            ${delistButton}
           </div>
         </div>`
-      : '';
+      : `<div class="submission-review-actions submission-own-actions">${previewLink}${delistButton}</div>`;
   return `<article class="submission-card card" data-submission-id="${escapeHtml(submission.id)}">
     <div class="submission-preview">${themePreviewHtml(theme)}</div>
     <div class="submission-main">
@@ -116,7 +211,7 @@ export function renderThemeSubmissions(ctx: ViewContext): ViewResult {
       <form class="form-card card theme-submit-form" data-form="theme-submit">
         <div class="field">
           <label for="theme-format">${escapeHtml(t('themes.formatLabel'))}</label>
-          <textarea id="theme-format" name="format" rows="18" maxlength="20000" spellcheck="false" required>${escapeHtml(themeSubmissionTemplate())}</textarea>
+          <textarea id="theme-format" name="format" rows="18" maxlength="300000" spellcheck="false" required>${escapeHtml(themeSubmissionTemplate())}</textarea>
           <p class="field-hint">${escapeHtml(t('themes.formatHint'))}</p>
         </div>
         <p class="form-error" data-form-error role="alert" hidden></p>

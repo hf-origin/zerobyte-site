@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-theme-preview-delist-creator',
+    kind: 'update',
+    title: { zh: '主题可预览、可下架，主题包支持更多创作', en: 'Theme previews, delisting and richer theme packs' },
+    body: {
+      zh: '主题投稿审核卡片和商店都新增「预览主题」：预览页会临时把主题套用到整站，可切换浅色/深色，不会修改你的设置。已上架主题可由主题所有者在投稿页下架，管理员/站长可下架任意用户投稿主题。主题包新增 SVG/URL 背景与标志、bodyFont、cardStyle（default / flat / outline / glass）等选项，模板已更新。',
+      en: 'Theme review cards and the shop now have Preview theme: the preview applies the theme to the whole site and toggles light/dark without changing your settings. Listed themes can be delisted by their owners from the submissions page, while the owner and admins can delist any submitted theme. Theme packs now support SVG/URL backgrounds and logos, bodyFont, cardStyle (default / flat / outline / glass) and more; the template has been updated.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T12:40:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-shop-promotions',
     kind: 'update',
     title: { zh: '商店优惠上线', en: 'Shop promotions are live' },

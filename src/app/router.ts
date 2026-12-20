@@ -24,6 +24,7 @@ export type Route =
   | { name: 'settings' }
   | { name: 'shop' }
   | { name: 'themes' }
+  | { name: 'themePreview'; id: string }
   | { name: 'admin' }
   | { name: 'login' }
   | { name: 'register' }
@@ -58,7 +59,8 @@ export function parseRoute(hash: string): Route {
     id !== 'mine' &&
     rest.length === 1 &&
     rest[0] === 'edit';
-  if (rest.length > 0 && !isWorkEdit) return { name: 'notFound' };
+  const isThemePreview = head === 'themes' && id === 'preview' && rest.length === 1;
+  if (rest.length > 0 && !isWorkEdit && !isThemePreview) return { name: 'notFound' };
 
   switch (head) {
     case 'home':
@@ -87,7 +89,9 @@ export function parseRoute(hash: string): Route {
     case 'shop':
       return id ? { name: 'notFound' } : { name: 'shop' };
     case 'themes':
-      return id ? { name: 'notFound' } : { name: 'themes' };
+      if (!id) return { name: 'themes' };
+      if (id === 'preview' && rest.length === 1) return { name: 'themePreview', id: rest[0] };
+      return { name: 'notFound' };
     case 'tickets':
       if (!id) return { name: 'tickets' };
       return id === 'new' ? { name: 'ticketNew' } : { name: 'ticket', id };
@@ -107,6 +111,8 @@ export function routeKey(route: Route): string {
       return `discussion/${route.id}`;
     case 'ticket':
       return `ticket/${route.id}`;
+    case 'themePreview':
+      return `theme-preview/${route.id}`;
     case 'account':
       return `account/${route.handle}`;
     default:

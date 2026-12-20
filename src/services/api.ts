@@ -137,6 +137,7 @@ export interface ContentApi {
   getThemeSubmissions(scope: 'mine' | 'all'): Promise<ThemeSubmission[]>;
   createThemeSubmission(input: CreateThemeSubmissionInput): Promise<ThemeSubmission>;
   reviewThemeSubmission(id: string, input: ReviewThemeSubmissionInput): Promise<ThemeSubmission>;
+  delistThemeSubmission(id: string): Promise<ThemeSubmission>;
   getPromotions(): Promise<ShopPromotion[]>;
   createPromotion(input: CreatePromotionInput): Promise<ShopPromotion>;
   deletePromotion(id: string): Promise<void>;
@@ -241,6 +242,10 @@ export class StaticContentApi implements ContentApi {
     _id: string,
     _input: ReviewThemeSubmissionInput,
   ): Promise<ThemeSubmission> {
+    return Promise.reject(offlineError());
+  }
+
+  delistThemeSubmission(_id: string): Promise<ThemeSubmission> {
     return Promise.reject(offlineError());
   }
 
@@ -542,6 +547,16 @@ export class HttpContentApi implements ContentApi {
       { method: 'POST', body: JSON.stringify(input) },
     );
     if (!payload?.submission) throw new ApiError(500, '主题审核响应异常');
+    return payload.submission;
+  }
+
+  async delistThemeSubmission(id: string): Promise<ThemeSubmission> {
+    const payload = await requestJson<ThemeSubmissionResponse>(
+      this.baseUrl,
+      `/api/theme-submissions/${encodeURIComponent(id)}/delist`,
+      { method: 'POST' },
+    );
+    if (!payload?.submission) throw new ApiError(500, '主题下架响应异常');
     return payload.submission;
   }
 

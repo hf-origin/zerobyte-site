@@ -23,9 +23,13 @@ import type {
   ThemeSubmission,
 } from '../shared/types';
 import { resolveView } from '../views';
+import { submissionAsTheme } from '../views/themes';
+import { canAccessAdmin } from '../shared/roles';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
 import {
+  applyCurrentSettings,
+  applyPreviewTheme,
   getSettings,
   initSettings,
   setAccentColor,
@@ -105,6 +109,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let themeSubmissionsError = false;
   let promotions: ShopPromotion[] | null = null;
   let promotionsError = false;
+  let previewTheme: ThemeCatalogItem | null = null;
+  let previewError = false;
+  let previewAppearance: 'light' | 'dark' = getSettings().appearance;
   async function refreshCheckin(): Promise<void> {
     if (!currentAccount) {
       checkinState = null;
@@ -158,6 +165,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let lastRouteKey = '';
 
   function render(options: { entering?: boolean; focusSetting?: string } = {}): void {
+    if (route.name === 'themePreview' && previewTheme) {
+      applyPreviewTheme(previewTheme, previewAppearance);
+    } else {
+      applyCurrentSettings();
+    }
     const settings = getSettings();
     const lang = settings.language;
     const t: Translate = (key: MessageKey, params) => translate(lang, key, params);
@@ -175,6 +187,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
       themeSubmissionsError,
       promotions,
       promotionsError,
+      previewTheme,
+      previewError,
+      previewAppearance,
       settings,
       lang,
       t,
@@ -210,6 +225,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void loadTicketRouteData();
       void loadThemeSubmissionsRouteData();
       void loadPromotionsRouteData();
+      void loadThemePreviewRouteData();
     } else {
       window.location.hash = hash;
     }
@@ -319,6 +335,40 @@ export async function startApp(root: HTMLElement): Promise<void> {
         promotionsError = true;
         render({ entering: false });
       }
+    }
+  }
+
+  async function loadThemePreviewRouteData(): Promise<void> {
+    if (route.name !== 'themePreview') return;
+    const id = route.id;
+    previewTheme = null;
+    previewError = false;
+    previewAppearance = getSettings().appearance;
+    const known = themes.find((item) => item.id === id);
+    if (known) {
+      previewTheme = known;
+      render({ entering: false });
+      return;
+    }
+    if (!currentAccount) {
+      previewError = true;
+      render({ entering: false });
+      return;
+    }
+    try {
+      const scope = canAccessAdmin(currentAccount.accessRole) ? 'all' : 'mine';
+      const list = await contentApi.getThemeSubmissions(scope);
+      themeSubmissions = list;
+      themeSubmissionsError = false;
+      const submission = list.find((item) => item.id === id);
+      if (submission) previewTheme = submissionAsTheme(submission);
+      else previewError = true;
+    } catch (error) {
+      console.warn('Theme preview unavailable', error);
+      previewError = true;
+    }
+    if (route.name === 'themePreview' && route.id === id) {
+      render({ entering: false });
     }
   }
 
@@ -666,6 +716,29 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function handleThemeDelist(button: HTMLElement): Promise<void> {
+    const id = button.dataset.themeDelist ?? '';
+    if (!id) return;
+    const t = translate.bind(null, getSettings().language);
+    button.setAttribute('disabled', '');
+    try {
+      const updated = await contentApi.delistThemeSubmission(id);
+      if (themeSubmissions) {
+        themeSubmissions = themeSubmissions.map((item) => (item.id === id ? updated : item));
+      }
+      await Promise.all([refreshThemes(), refreshShop()]);
+      enforceSkinAccess();
+      render({ entering: false });
+      if (getSettings().notifications) {
+        showToast(translate(getSettings().language, 'themes.delistSuccess'));
+      }
+    } catch (error) {
+      console.error('Theme delist failed', error);
+      button.removeAttribute('disabled');
+      showToast(errorMessage(error, t));
+    }
+  }
+
   async function handleCancelPromotion(button: HTMLElement): Promise<void> {
     const id = button.dataset.promotionDelete ?? '';
     if (!id) return;
@@ -790,6 +863,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
       if (!id || !themes.some((item) => item.id === id)) return;
       if (!canUseSkin(id)) return;
       setSkin(id);
+      if (themeApply.dataset.previewApply === 'true') {
+        navigate('#/shop');
+        if (getSettings().notifications) {
+          showToast(
+            translate(getSettings().language, 'themes.switched', {
+              name: themes.find((item) => item.id === id)?.name[getSettings().language] ?? id,
+            }),
+          );
+        }
+        return;
+      }
       render({ entering: false });
       if (getSettings().notifications) {
         showToast(
@@ -797,6 +881,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
             name: themes.find((item) => item.id === id)?.name[getSettings().language] ?? id,
           }),
         );
+      }
+      return;
+    }
+    const previewToggle = target?.closest<HTMLElement>('[data-preview-toggle]');
+    if (previewToggle) {
+      event.preventDefault();
+      if (route.name === 'themePreview' && previewTheme) {
+        previewAppearance = previewAppearance === 'light' ? 'dark' : 'light';
+        render({ entering: false });
       }
       return;
     }
@@ -810,6 +903,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (reviewButton) {
       event.preventDefault();
       void handleThemeReview(reviewButton);
+      return;
+    }
+    const delistButton = target?.closest<HTMLElement>('[data-theme-delist]');
+    if (delistButton) {
+      event.preventDefault();
+      if (delistButton.dataset.confirm !== 'true') {
+        delistButton.dataset.confirm = 'true';
+        delistButton.textContent = translate(getSettings().language, 'themes.confirmDelist');
+        return;
+      }
+      void handleThemeDelist(delistButton);
       return;
     }
     const promotionDelete = target?.closest<HTMLElement>('[data-promotion-delete]');
@@ -882,10 +986,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
     void loadTicketRouteData();
     void loadThemeSubmissionsRouteData();
     void loadPromotionsRouteData();
+    void loadThemePreviewRouteData();
   });
 
   render({ entering: true });
   void loadTicketRouteData();
   void loadThemeSubmissionsRouteData();
   void loadPromotionsRouteData();
+  void loadThemePreviewRouteData();
 }

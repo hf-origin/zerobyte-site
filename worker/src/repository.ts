@@ -244,7 +244,9 @@ function parseStoredThemeSpec(json: string): ThemeSpec | null {
 }
 
 function normalizeSubmissionStatus(value: string): ThemeSubmissionStatus {
-  return value === 'approved' || value === 'rejected' ? value : 'pending';
+  return value === 'approved' || value === 'rejected' || value === 'delisted'
+    ? value
+    : 'pending';
 }
 
 export function mapCustomThemeCatalogItem(row: CustomThemeRow): ThemeCatalogItem | null {

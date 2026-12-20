@@ -2,10 +2,14 @@ import type {
   Localized,
   SkinId,
   ThemeBackground,
+  ThemeBodyFont,
+  ThemeCardStyle,
   ThemeCatalogItem,
   ThemeColors,
   ThemeHeadingFont,
   ThemeIconSet,
+  ThemeLogo,
+  ThemePresetBackground,
   ThemeSpec,
 } from './types';
 
@@ -175,7 +179,82 @@ function normalizeColors(input: unknown): ThemeColors | null {
   };
 }
 
-/** 校验并补全主题规格（配色、背景、标题字体、图标集、圆角）。 */
+const PRESET_BACKGROUNDS: readonly ThemePresetBackground[] = ['plain', 'dots', 'grid', 'aurora'];
+const MAX_IMAGE_URL_LENGTH = 1000;
+const MAX_SVG_LENGTH = 120000;
+
+function normalizeAssetValue(value: unknown, kind: 'url' | 'svg'): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (kind === 'url') {
+    if (trimmed.length > MAX_IMAGE_URL_LENGTH) return null;
+    try {
+      const parsed = new URL(trimmed);
+      if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return null;
+    } catch {
+      return null;
+    }
+    return trimmed;
+  }
+  if (trimmed.length > MAX_SVG_LENGTH) return null;
+  if (!/^<svg[\s>]/i.test(trimmed) && !/^<\?xml[\s\S]*?<svg[\s>]/i.test(trimmed)) return null;
+  if (/<script|javascript:|on[a-z]+\s*=/i.test(trimmed)) return null;
+  return trimmed;
+}
+
+function normalizeLogo(input: unknown): ThemeLogo | null {
+  if (typeof input === 'string') {
+    const value = normalizeAssetValue(input, 'url');
+    return value ? { type: 'url', value } : null;
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const raw = input as Record<string, unknown>;
+  if (raw.type !== 'url' && raw.type !== 'svg') return null;
+  const value = normalizeAssetValue(raw.value, raw.type);
+  return value ? { type: raw.type, value } : null;
+}
+
+function normalizeBackground(input: unknown): ThemeBackground | null {
+  if (input === undefined || input === null || input === '') {
+    return { type: 'preset', value: 'plain' };
+  }
+  if (typeof input === 'string') {
+    return PRESET_BACKGROUNDS.includes(input as ThemePresetBackground)
+      ? { type: 'preset', value: input as ThemePresetBackground }
+      : null;
+  }
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
+  const raw = input as Record<string, unknown>;
+  if (raw.type === 'preset') {
+    return typeof raw.value === 'string' &&
+      PRESET_BACKGROUNDS.includes(raw.value as ThemePresetBackground)
+      ? { type: 'preset', value: raw.value as ThemePresetBackground }
+      : null;
+  }
+  const source =
+    raw.type === 'image'
+      ? raw.source === 'url' || raw.source === 'svg'
+        ? raw.source
+        : null
+      : raw.type === 'url' || raw.type === 'svg'
+        ? raw.type
+        : null;
+  if (!source) return null;
+  const value = normalizeAssetValue(raw.value, source);
+  if (!value) return null;
+  const size = raw.size === undefined || raw.size === null || raw.size === '' ? 'cover' : raw.size;
+  if (size !== 'cover' && size !== 'contain' && size !== 'auto') return null;
+  return {
+    type: 'image',
+    source,
+    value,
+    size,
+    repeat: raw.repeat === true,
+  };
+}
+
+/** 校验并补全主题规格（配色、背景、标志、字体、卡片风格、图标集、圆角）。 */
 export function normalizeThemeSpec(input: unknown): ThemeSpec | null {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return null;
   const raw = input as Record<string, unknown>;
@@ -183,17 +262,33 @@ export function normalizeThemeSpec(input: unknown): ThemeSpec | null {
   const dark = normalizeColors(raw.dark);
   if (!light || !dark) return null;
 
-  const background: ThemeBackground =
-    raw.background === undefined || raw.background === null || raw.background === ''
-      ? 'plain'
-      : (raw.background as ThemeBackground);
-  if (!['plain', 'dots', 'grid', 'aurora'].includes(background)) return null;
+  const background = normalizeBackground(raw.background);
+  if (!background) return null;
+
+  let logo: ThemeLogo | undefined;
+  if (raw.logo !== undefined && raw.logo !== null && raw.logo !== '') {
+    const normalizedLogo = normalizeLogo(raw.logo);
+    if (!normalizedLogo) return null;
+    logo = normalizedLogo;
+  }
 
   const headingFont: ThemeHeadingFont =
     raw.headingFont === undefined || raw.headingFont === null || raw.headingFont === ''
       ? 'sans'
       : (raw.headingFont as ThemeHeadingFont);
   if (!['sans', 'serif', 'mono'].includes(headingFont)) return null;
+
+  const bodyFont: ThemeBodyFont =
+    raw.bodyFont === undefined || raw.bodyFont === null || raw.bodyFont === ''
+      ? 'sans'
+      : (raw.bodyFont as ThemeBodyFont);
+  if (!['sans', 'serif', 'mono'].includes(bodyFont)) return null;
+
+  const cardStyle: ThemeCardStyle =
+    raw.cardStyle === undefined || raw.cardStyle === null || raw.cardStyle === ''
+      ? 'default'
+      : (raw.cardStyle as ThemeCardStyle);
+  if (!['default', 'flat', 'outline', 'glass'].includes(cardStyle)) return null;
 
   const iconSet: ThemeIconSet =
     raw.iconSet === undefined || raw.iconSet === null || raw.iconSet === ''
@@ -214,7 +309,18 @@ export function normalizeThemeSpec(input: unknown): ThemeSpec | null {
     radius = Math.round(raw.radius);
   }
 
-  return { light, dark, background, headingFont, iconSet, radius };
+  const spec: ThemeSpec = {
+    light,
+    dark,
+    background,
+    headingFont,
+    bodyFont,
+    cardStyle,
+    iconSet,
+    radius,
+  };
+  if (logo) spec.logo = logo;
+  return spec;
 }
 
 export interface ThemeSubmissionDraft {
@@ -253,8 +359,21 @@ export function themeSubmissionTemplate(): string {
       description: '淡蓝白底、柔和边框的清爽主题。',
       descriptionEn: 'A calm pale-blue theme with soft borders.',
       price: 30,
-      background: 'dots',
+      background: {
+        type: 'svg',
+        value:
+          "<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24'><circle cx='2' cy='2' r='1' fill='#3b6ef5' fill-opacity='.25'/></svg>",
+        size: 'auto',
+        repeat: true,
+      },
+      logo: {
+        type: 'svg',
+        value:
+          "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><circle cx='32' cy='32' r='28' fill='#3b6ef5'/><path d='M20 35c6-11 18-11 24 0' fill='none' stroke='#ffffff' stroke-width='5' stroke-linecap='round'/></svg>",
+      },
       headingFont: 'sans',
+      bodyFont: 'sans',
+      cardStyle: 'default',
       iconSet: 'line',
       radius: 14,
       light: {

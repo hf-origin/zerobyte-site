@@ -348,6 +348,30 @@
   background-attachment: fixed;
 }
 
+:root[data-skin='custom'][data-custom-bg='image'] body {
+  background-color: var(--bg);
+  background-image: var(--custom-bg-image);
+  background-size: var(--custom-bg-size, cover);
+  background-position: center;
+  background-repeat: var(--custom-bg-repeat, no-repeat);
+  background-attachment: fixed;
+}
+
+:root[data-skin='custom'][data-custom-card='flat'] .card {
+  box-shadow: none;
+}
+
+:root[data-skin='custom'][data-custom-card='outline'] .card {
+  border: 2px solid var(--border);
+  box-shadow: none;
+}
+
+:root[data-skin='custom'][data-custom-card='glass'] .card {
+  background: color-mix(in srgb, var(--surface) 72%, transparent);
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
 :root[data-skin='custom'][data-custom-heading='serif'] .statement,
 :root[data-skin='custom'][data-custom-heading='serif'] .page-title,
 :root[data-skin='custom'][data-custom-heading='serif'] .detail-title,

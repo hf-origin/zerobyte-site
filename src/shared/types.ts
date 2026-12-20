@@ -32,9 +32,24 @@ export type SkinId = 'default' | 'pixel' | 'paper' | 'aurora';
 export type ThemeId = string;
 
 export type ThemeIconSet = 'line' | 'pixel';
-export type ThemeBackground = 'plain' | 'dots' | 'grid' | 'aurora';
+export type ThemePresetBackground = 'plain' | 'dots' | 'grid' | 'aurora';
+export type ThemeBackground =
+  | { type: 'preset'; value: ThemePresetBackground }
+  | {
+      type: 'image';
+      source: 'url' | 'svg';
+      value: string;
+      size: 'cover' | 'contain' | 'auto';
+      repeat: boolean;
+    };
+export interface ThemeLogo {
+  type: 'url' | 'svg';
+  value: string;
+}
 export type ThemeHeadingFont = 'sans' | 'serif' | 'mono';
-export type ThemeSubmissionStatus = 'pending' | 'approved' | 'rejected';
+export type ThemeBodyFont = 'sans' | 'serif' | 'mono';
+export type ThemeCardStyle = 'default' | 'flat' | 'outline' | 'glass';
+export type ThemeSubmissionStatus = 'pending' | 'approved' | 'rejected' | 'delisted';
 
 export interface ThemeColors {
   bg: string;
@@ -53,7 +68,10 @@ export interface ThemeSpec {
   light: ThemeColors;
   dark: ThemeColors;
   background: ThemeBackground;
+  logo?: ThemeLogo;
   headingFont: ThemeHeadingFont;
+  bodyFont: ThemeBodyFont;
+  cardStyle: ThemeCardStyle;
   iconSet: ThemeIconSet;
   radius: number;
 }

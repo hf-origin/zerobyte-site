@@ -35,6 +35,10 @@ export interface ViewContext {
   /** 商店优惠列表（管理页使用）；未加载或不可用时为 null。 */
   promotions: ShopPromotion[] | null;
   promotionsError: boolean;
+  /** 主题预览页当前主题；未加载或不可用时为 null。 */
+  previewTheme: ThemeCatalogItem | null;
+  previewError: boolean;
+  previewAppearance: 'light' | 'dark';
   settings: Settings;
   lang: Lang;
   t: Translate;

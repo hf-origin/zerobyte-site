@@ -26,6 +26,7 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
   const promotionReason = theme.promotionReason
     ? `<p class="shop-promotion-reason">${escapeHtml(t('shop.promotionReason', { reason: theme.promotionReason }))}</p>`
     : '';
+  const previewLink = `<a class="text-link theme-preview-link" href="#/themes/preview/${encodeURIComponent(theme.id)}">${escapeHtml(t('themes.preview'))}</a>`;
   const mine = Boolean(theme.custom && currentAccount && theme.author === currentAccount.handle);
   const authorLine =
     theme.custom && theme.author
@@ -55,6 +56,7 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
     </div>
     <p class="theme-desc">${escapeHtml(description)}</p>
     ${authorLine}
+    <div class="theme-preview-links">${previewLink}</div>
     ${promotionReason}
     <div class="shop-card-footer">
       ${priceHtml}
