@@ -39,6 +39,7 @@ import type {
   TicketReplyResponse,
   TicketSummary,
   UpdateTicketStatusInput,
+  UpdateWorkInput,
   Work,
   WorkResponse,
 } from '../shared/types';
@@ -120,6 +121,8 @@ export interface AuthApi {
 export interface ContentApi {
   createWork(input: CreateWorkInput): Promise<Work>;
   createWorkWithUpload(formData: FormData): Promise<Work>;
+  updateWork(id: string, input: UpdateWorkInput): Promise<Work>;
+  updateWorkWithUpload(id: string, formData: FormData): Promise<Work>;
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
   createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
@@ -180,6 +183,14 @@ export class StaticContentApi implements ContentApi {
   }
 
   createWorkWithUpload(_formData: FormData): Promise<Work> {
+    return Promise.reject(offlineError());
+  }
+
+  updateWork(_id: string, _input: UpdateWorkInput): Promise<Work> {
+    return Promise.reject(offlineError());
+  }
+
+  updateWorkWithUpload(_id: string, _formData: FormData): Promise<Work> {
     return Promise.reject(offlineError());
   }
 
@@ -402,6 +413,26 @@ export class HttpContentApi implements ContentApi {
       body: formData,
     });
     if (!payload?.work) throw new ApiError(500, '发布响应异常');
+    return payload.work;
+  }
+
+  async updateWork(id: string, input: UpdateWorkInput): Promise<Work> {
+    const payload = await requestJson<WorkResponse>(
+      this.baseUrl,
+      `/api/works/${encodeURIComponent(id)}/update`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.work) throw new ApiError(500, '更新响应异常');
+    return payload.work;
+  }
+
+  async updateWorkWithUpload(id: string, formData: FormData): Promise<Work> {
+    const payload = await requestJson<WorkResponse>(
+      this.baseUrl,
+      `/api/works/${encodeURIComponent(id)}/upload`,
+      { method: 'POST', body: formData },
+    );
+    if (!payload?.work) throw new ApiError(500, '更新响应异常');
     return payload.work;
   }
 

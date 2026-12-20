@@ -1,7 +1,7 @@
 import { icon } from '../components/icons';
 import { escapeHtml, pick, tagLine } from '../lib/html';
 import { configuredApiBase } from '../services/api';
-import { canPublishWork } from '../shared/roles';
+import { canAccessAdmin, canPublishWork } from '../shared/roles';
 import type { Work } from '../shared/types';
 import { renderAuthorLine, renderHandleLink } from './author';
 import type { ViewContext, ViewResult } from './context';
@@ -46,10 +46,14 @@ function renderWorkCard(work: Work, ctx: ViewContext): string {
 }
 
 function renderWorksHead(ctx: ViewContext): string {
-  const { t } = ctx;
+  const { t, currentAccount } = ctx;
+  const myWorks =
+    currentAccount && canPublishWork(currentAccount.accessRole)
+      ? `<a class="text-link" href="#/works/mine">${escapeHtml(t('works.myWorks'))}</a>`
+      : '';
   return `<div class="page-head">
     <h1 class="page-title">${escapeHtml(t('works.title'))}</h1>
-    <a class="primary-link" href="#/works/new">${escapeHtml(t('works.publish'))}</a>
+    <div class="page-actions">${myWorks}<a class="primary-link" href="#/works/new">${escapeHtml(t('works.publish'))}</a></div>
   </div>`;
 }
 
@@ -75,8 +79,15 @@ export function renderWorks(ctx: ViewContext): ViewResult {
 }
 
 export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
-  const { lang, t } = ctx;
+  const { lang, t, currentAccount } = ctx;
   const title = pick(work.title, lang);
+  const canEdit =
+    currentAccount &&
+    (canAccessAdmin(currentAccount.accessRole) ||
+      (canPublishWork(currentAccount.accessRole) && work.author === currentAccount.handle));
+  const editAction = canEdit
+    ? `<div class="detail-actions"><a class="primary-link" href="#/works/${encodeURIComponent(work.id)}/edit">${escapeHtml(t('works.editAction'))}</a></div>`
+    : '';
   const previewSrc = work.preview ? previewUrl(work.preview) : '';
   const preview = previewSrc
     ? `<section class="preview-section" aria-labelledby="preview-title">
@@ -114,6 +125,7 @@ export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
         ${renderAuthorLine(work.author, ctx)}
         <p class="detail-desc">${escapeHtml(pick(work.summary, lang))}</p>
         <div class="project-tags">${escapeHtml(tagLine(work.tags, lang))}</div>
+        ${editAction}
       </article>
       ${preview}`,
   };

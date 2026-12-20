@@ -165,6 +165,8 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | POST | `/api/auth/logout` | 退出登录并清除 Cookie |
 | POST | `/api/works` | 登录后发布作品：`{ icon, title, titleEn?, summary, summaryEn?, tags, preview }` → `{ work }`；`preview` 必须为 `previews/<目录名>/` 格式 |
 | POST | `/api/works/upload` | 登录后直接上传并发布网站（开发者及以上）：multipart 字段 `file`（.zip 或单个 .html）、`icon`、`title`、`titleEn?`、`summary`、`summaryEn?`、`tags`（逗号分隔）→ `{ work }`；`preview` 为 `upload:<id>`。压缩包最大 15 MB，解压后不超过 20 MB、最多 200 个文件，需包含 `index.html`（根目录或单层文件夹） |
+| POST | `/api/works/:id/update` | 更新作品信息（开发者可更新自己的作品，管理员/站长可更新任意作品）：`{ icon, title, titleEn?, summary, summaryEn?, tags, preview? }` → `{ work }`；上传型作品忽略 `preview` |
+| POST | `/api/works/:id/upload` | 上传新网站替换作品预览并更新信息（权限同上）：multipart 字段同 `/api/works/upload` → `{ work }`；替换后旧的 KV 预览会被清理 |
 | POST | `/api/discussions` | 登录后发起讨论：`{ title, titleEn?, summary, summaryEn?, tags }` → `{ discussion }` |
 | POST | `/api/discussions/:id/replies` | 登录后回复：`{ body }` → `{ reply }` |
 | POST | `/api/users/:handle/role` | 仅站长可修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' \| 'banned', reason? }` → `{ account }`；设为 `banned` 时 `reason` 必填，并自动生成权限组调整公告 |
@@ -182,7 +184,7 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | GET | `/api/tickets/:id` | 登录后查看工单详情；仅提交者本人或管理员/站长可查看 → `{ ticket }` |
 | POST | `/api/tickets/:id/replies` | 登录后回复工单；提交者本人或管理员/站长：`{ body }` → `{ reply }` |
 | POST | `/api/tickets/:id/status` | 仅管理员/站长更新工单状态：`{ status: open \| processing \| resolved \| closed }` → `{ ticket }` |
-| DELETE | `/api/works/:id` | 仅管理员/站长删除作品（页面入口只在管理页）→ `{ ok: true }` |
+| DELETE | `/api/works/:id` | 管理员/站长可删除任意作品；开发者可删除自己的作品 → `{ ok: true }`（上传型作品同时清理 KV） |
 | DELETE | `/api/discussions/:id` | 管理员/站长删除讨论（连同其回复） → `{ ok: true }` |
 
 前端 workflow 的 `VITE_SITE_API_BASE` 已指向 `https://api.jl0.cc.cd`；即使 Worker 暂时没通，前端也会回退到内置静态数据（`FallbackSiteApi`），页面不会空白。
@@ -224,10 +226,10 @@ npm run worker:check    # 干跑打包检查
 - **工单**：侧边栏「工单」（`#/tickets`）。登录用户可提交工单（标题、分类、详细描述），在列表中查看自己的工单，在详情页回复；站长和管理员在工单列表中看到全部用户的工单，可在详情页回复并更新状态（待处理 / 处理中 / 已解决 / 已关闭）。未登录显示登录提示；其他用户的工单对普通账号不可见。迁移 `0007_tickets.sql` 创建 `tickets` 和 `ticket_replies` 表。
 - **管理页面**：`#/admin`，只有站长和管理员在侧边栏能看到「管理」入口；页面顶部有快速索引（作品、讨论、主题投稿审核、发布公告、权限组）并显示数量；列出全部作品和讨论，可两段式确认删除；管理员/站长可审核用户投稿主题并发布自定义公告；站长还会看到「权限组」区块（可设为成员/开发者/管理员/封禁）；管理员看不到权限组区块。作品删除入口只保留在管理页，作品卡片和详情页不再显示删除按钮。
 - **我的主页**：登录后 `#/profile` 显示当前账号主页；公开主页是 `#/u/:handle`。
-- **发布作品与站内预览**：作品页右上角「发布作品」→ `#/works/new`（需要开发者及以上权限组）；必填中文标题/简介，英文可选；标签用逗号分隔（最多 6 个）。可直接**上传网站压缩包（.zip）或单个 .html**：压缩包最大 15 MB，解压后不超过 20 MB、最多 200 个文件，需包含 `index.html`（根目录或单层文件夹内会去掉外层目录）；上传后自动发布并托管到独立预览域名 `https://sites.jl0.cc.cd/<uploadId>/`。也可继续使用仓库 `public/previews/<目录名>/` + 填写 `previews/<目录名>/` 的手动方式。点击作品卡片始终进入站内详情页，详情页用 `iframe` 直接预览小游戏 / 工具，并提供全屏和新窗口预览按钮。已去掉作品外链功能（旧测试作品的外链已清空）。作品删除统一在管理页操作，上传作品的 KV 预览文件会随作品删除一起清理。迭代迁移 `0005_work_preview.sql` 给 works 增加 `preview` 列。
+- **发布作品与站内预览**：作品页右上角「发布作品」→ `#/works/new`（需要开发者及以上权限组）；必填中文标题/简介，英文可选；标签用逗号分隔（最多 6 个）。可直接**上传网站压缩包（.zip）或单个 .html**：压缩包最大 15 MB，解压后不超过 20 MB、最多 200 个文件，需包含 `index.html`（根目录或单层文件夹内会去掉外层目录）；上传后自动发布并托管到独立预览域名 `https://sites.jl0.cc.cd/<uploadId>/`。也可继续使用仓库 `public/previews/<目录名>/` + 填写 `previews/<目录名>/` 的手动方式。点击作品卡片始终进入站内详情页，详情页用 `iframe` 直接预览小游戏 / 工具，并提供全屏和新窗口预览按钮。已去掉作品外链功能（旧测试作品的外链已清空）。作品删除：开发者/管理员/站长可通过「我的作品」页（`#/works/mine`）更新或删除自己的作品（管理员/站长也可在管理页删除任意作品）；更新页（`#/works/:id/edit`）可修改标题、简介、标签、图标，上传新网站替换预览；上传作品的 KV 预览文件会随替换或删除一起清理。迭代迁移 `0005_work_preview.sql` 给 works 增加 `preview` 列。
 - **发起讨论**：讨论页右上角「发起讨论」→ `#/discussions/new`；发布后进入讨论详情页。
 - **回复讨论**：讨论详情页底部有回复区；登录后可提交回复，未登录显示登录入口。
-- **权限**：发布作品需要开发者及以上；管理员/站长可删除任意作品、删除讨论、访问管理页面、审核主题投稿并发布自定义公告，并可管理全部工单；权限组管理仅站长可操作；发起讨论/回复、提交/查看/回复工单、投稿主题需要登录（非封禁账号）。作者身份由会话决定（请求体里的作者字段会被忽略）。目前未实现编辑、邮箱验证、找回密码。
+- **权限**：发布作品需要开发者及以上；开发者可以更新、删除自己的作品；管理员/站长可更新、删除任意作品、删除讨论、访问管理页面、审核主题投稿并发布自定义公告，并可管理全部工单；权限组管理仅站长可操作；发起讨论/回复、提交/查看/回复工单、投稿主题需要登录（非封禁账号）。作者身份由会话决定（请求体里的作者字段会被忽略）。目前未实现邮箱验证、找回密码。
 - **无图片上传**：头像暂时取显示名称首字符；未引入 R2。
 - **本地/静态预览**：未配置 `VITE_SITE_API_BASE` 时前端为纯静态模式，登录与发布会提示「未连接后端」。
 

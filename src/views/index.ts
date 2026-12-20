@@ -15,6 +15,7 @@ import { renderShop } from './shop';
 import { renderThemeSubmissions } from './themes';
 import { renderTickets, renderTicketDetail, renderTicketNew } from './tickets';
 import { renderWorks, renderWorkDetail, renderWorkNew } from './works';
+import { renderMyWorks, renderWorkEdit } from './my-works';
 
 export type { ViewContext, ViewResult } from './context';
 
@@ -39,6 +40,12 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
     case 'work': {
       const work = ctx.content.works.find((item) => item.id === route.id);
       return work ? renderWorkDetail(work, ctx) : renderNotFound(ctx);
+    }
+    case 'myWorks':
+      return renderMyWorks(ctx);
+    case 'workEdit': {
+      const work = ctx.content.works.find((item) => item.id === route.id);
+      return work ? renderWorkEdit(work, ctx) : renderNotFound(ctx);
     }
     case 'discussions':
       return renderDiscussions(ctx);

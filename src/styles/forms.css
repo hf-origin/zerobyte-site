@@ -11,6 +11,20 @@
   margin-bottom: 0;
 }
 
+.page-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.my-work-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .primary-button {
   display: inline-flex;
   align-items: center;

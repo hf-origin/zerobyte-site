@@ -12,6 +12,8 @@ export type Route =
   | { name: 'home' }
   | { name: 'works' }
   | { name: 'work'; id: string }
+  | { name: 'myWorks' }
+  | { name: 'workEdit'; id: string }
   | { name: 'discussions' }
   | { name: 'discussion'; id: string }
   | { name: 'tickets' }
@@ -49,14 +51,24 @@ export function parseRoute(hash: string): Route {
   if (segments.length === 0) return { name: 'home' };
 
   const [head, id, ...rest] = segments;
-  if (rest.length > 0) return { name: 'notFound' };
+  const isWorkEdit =
+    head === 'works' &&
+    Boolean(id) &&
+    id !== 'new' &&
+    id !== 'mine' &&
+    rest.length === 1 &&
+    rest[0] === 'edit';
+  if (rest.length > 0 && !isWorkEdit) return { name: 'notFound' };
 
   switch (head) {
     case 'home':
       return id ? { name: 'notFound' } : { name: 'home' };
     case 'works':
       if (!id) return { name: 'works' };
-      return id === 'new' ? { name: 'workNew' } : { name: 'work', id };
+      if (id === 'mine') return { name: 'myWorks' };
+      if (id === 'new') return { name: 'workNew' };
+      if (isWorkEdit) return { name: 'workEdit', id };
+      return { name: 'work', id };
     case 'discussions':
       if (!id) return { name: 'discussions' };
       return id === 'new' ? { name: 'discussionNew' } : { name: 'discussion', id };
@@ -89,6 +101,8 @@ export function routeKey(route: Route): string {
   switch (route.name) {
     case 'work':
       return `work/${route.id}`;
+    case 'workEdit':
+      return `work/${route.id}/edit`;
     case 'discussion':
       return `discussion/${route.id}`;
     case 'ticket':
@@ -107,6 +121,8 @@ export function navKeyOf(route: Route): NavKey | null {
     case 'works':
     case 'work':
     case 'workNew':
+    case 'myWorks':
+    case 'workEdit':
       return 'works';
     case 'discussions':
     case 'discussion':

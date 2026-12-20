@@ -224,6 +224,17 @@ export interface CreateWorkInput {
   preview: string;
 }
 
+export interface UpdateWorkInput {
+  icon: IconName;
+  title: string;
+  titleEn?: string;
+  summary: string;
+  summaryEn?: string;
+  tags: string[];
+  /** 手动预览目录；上传型作品会忽略该字段 */
+  preview?: string;
+}
+
 export interface CreateDiscussionInput {
   title: string;
   titleEn?: string;

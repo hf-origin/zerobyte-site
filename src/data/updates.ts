@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-work-edit',
+    kind: 'update',
+    title: { zh: '开发者可更新和删除自己的作品', en: 'Developers can edit and delete their works' },
+    body: {
+      zh: '作品页新增「我的作品」入口：开发者可以在这里更新自己作品的标题、简介、标签和图标，上传新网站替换预览，也可以删除自己的作品；作品详情页同样提供更新入口。',
+      en: 'A new My works entry on the Works page lets developers update the title, summary, tags and icon of their own works, upload a new website to replace the preview, and delete their own works. The work detail page also links to the editor.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T11:50:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-work-upload',
     kind: 'update',
     title: { zh: '发布作品支持直接上传网站', en: 'Upload websites when publishing works' },

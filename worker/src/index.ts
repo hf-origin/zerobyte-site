@@ -429,43 +429,14 @@ async function handleCreateWork(request: Request, env: Env): Promise<Response> {
   return jsonResponse(request, env, { work }, 201);
 }
 
-async function handleCreateWorkUpload(request: Request, env: Env): Promise<Response> {
-  const user = await getSessionUser(env, request);
-  if (!user) return errorResponse(request, env, 401, '请先登录');
-  if (!canPublishWork(normalizeRole(user.access_role))) {
-    return errorResponse(request, env, 403, '没有发布作品的权限（需要开发者及以上权限组）');
-  }
+type WebsitePreviewResult =
+  | { ok: true; uploadId: string }
+  | { ok: false; status: number; message: string };
 
-  let form: FormData;
-  try {
-    form = await request.formData();
-  } catch {
-    return errorResponse(request, env, 400, '上传格式不正确');
-  }
-  const field = (name: string, maxLength: number): string => {
-    const value = form.get(name);
-    return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
-  };
-  const icon =
-    ALLOWED_ICONS.includes(field('icon', 20) as IconName)
-      ? (field('icon', 20) as IconName)
-      : 'code';
-  const title = field('title', 80);
-  const titleEn = field('titleEn', 80);
-  const summary = field('summary', 500);
-  const summaryEn = field('summaryEn', 500);
-  const tags = parseTags(field('tags', 400).split(/[,，]/));
-  if (!title) return errorResponse(request, env, 400, '请填写中文标题');
-  if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
-
-  const upload = form.get('file');
-  if (!upload || typeof upload === 'string') {
-    return errorResponse(request, env, 400, '请选择要上传的网站文件（.zip 或 .html）');
-  }
-  const archive = upload as File;
-  if (archive.size === 0) return errorResponse(request, env, 400, '上传文件不能为空');
+async function storeWebsitePreview(env: Env, archive: File): Promise<WebsitePreviewResult> {
+  if (archive.size === 0) return { ok: false, status: 400, message: '上传文件不能为空' };
   if (archive.size > MAX_UPLOAD_BYTES) {
-    return errorResponse(request, env, 413, '网站文件不能超过 15 MB');
+    return { ok: false, status: 413, message: '网站文件不能超过 15 MB' };
   }
   const bytes = new Uint8Array(await archive.arrayBuffer());
   const fileName = (archive.name || '').toLowerCase();
@@ -474,7 +445,7 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
 
   if (singleHtml) {
     if (bytes.length > MAX_WEBSITE_BYTES) {
-      return errorResponse(request, env, 413, '网站文件不能超过 20 MB');
+      return { ok: false, status: 413, message: '网站文件不能超过 20 MB' };
     }
     fileMap.set('index.html', bytes);
   } else {
@@ -508,16 +479,24 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
       });
     } catch (error) {
       console.error('website unzip failed', error);
-      return errorResponse(request, env, 400, '无法解压网站压缩包，请上传 .zip 或单个 .html 文件');
+      return {
+        ok: false,
+        status: 400,
+        message: '无法解压网站压缩包，请上传 .zip 或单个 .html 文件',
+      };
     }
     if (exceeded) {
-      return errorResponse(request, env, 413, '网站解压后不能超过 20 MB，文件数不能超过 200 个');
+      return {
+        ok: false,
+        status: 413,
+        message: '网站解压后不能超过 20 MB，文件数不能超过 200 个',
+      };
     }
     for (const [rawName, data] of Object.entries(unzipped)) {
       const normalized = normalizeWebsitePath(rawName);
-      if (!normalized) return errorResponse(request, env, 400, '压缩包内文件名不合法');
+      if (!normalized) return { ok: false, status: 400, message: '压缩包内文件名不合法' };
       if (fileMap.has(normalized)) {
-        return errorResponse(request, env, 400, '压缩包内存在重名文件');
+        return { ok: false, status: 400, message: '压缩包内存在重名文件' };
       }
       fileMap.set(normalized, data);
     }
@@ -537,14 +516,18 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
       }
     }
     if (!fileMap.has('index.html')) {
-      return errorResponse(request, env, 400, '压缩包内需要包含 index.html（放在根目录或单层文件夹内）');
+      return {
+        ok: false,
+        status: 400,
+        message: '压缩包内需要包含 index.html（放在根目录或单层文件夹内）',
+      };
     }
   }
 
   let totalBytes = 0;
   for (const data of fileMap.values()) totalBytes += data.length;
   if (totalBytes > MAX_WEBSITE_BYTES) {
-    return errorResponse(request, env, 413, '网站解压后不能超过 20 MB');
+    return { ok: false, status: 413, message: '网站解压后不能超过 20 MB' };
   }
 
   const uploadId = crypto.randomUUID();
@@ -570,8 +553,47 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
     await env.PREVIEWS.put(`preview:${uploadId}`, packed);
   } catch (error) {
     console.error('website preview store failed', error);
-    return errorResponse(request, env, 500, '保存网站失败，请稍后重试');
+    return { ok: false, status: 500, message: '保存网站失败，请稍后重试' };
   }
+  return { ok: true, uploadId };
+}
+
+async function handleCreateWorkUpload(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canPublishWork(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有发布作品的权限（需要开发者及以上权限组）');
+  }
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return errorResponse(request, env, 400, '上传格式不正确');
+  }
+  const field = (name: string, maxLength: number): string => {
+    const value = form.get(name);
+    return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+  };
+  const icon =
+    ALLOWED_ICONS.includes(field('icon', 20) as IconName)
+      ? (field('icon', 20) as IconName)
+      : 'code';
+  const title = field('title', 80);
+  const titleEn = field('titleEn', 80);
+  const summary = field('summary', 500);
+  const summaryEn = field('summaryEn', 500);
+  const tags = parseTags(field('tags', 400).split(/[,，]/));
+  if (!title) return errorResponse(request, env, 400, '请填写中文标题');
+  if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
+
+  const upload = form.get('file');
+  if (!upload || typeof upload === 'string') {
+    return errorResponse(request, env, 400, '请选择要上传的网站文件（.zip 或 .html）');
+  }
+  const stored = await storeWebsitePreview(env, upload as File);
+  if (!stored.ok) return errorResponse(request, env, stored.status, stored.message);
+  const uploadId = stored.uploadId;
 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -614,6 +636,152 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
     created_at: now,
   };
   return jsonResponse(request, env, { work: mapWorkRow(row) }, 201);
+}
+
+async function loadWorkRow(env: Env, workId: string): Promise<WorkRow | null> {
+  return env.DB.prepare(
+    `SELECT w.*, u.handle AS author_handle
+     FROM works w JOIN users u ON u.id = w.author_id
+     WHERE w.id = ?`,
+  )
+    .bind(workId)
+    .first<WorkRow>();
+}
+
+async function handleUpdateWork(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const existing = await env.DB.prepare('SELECT id, author_id, preview FROM works WHERE id = ?')
+    .bind(workId)
+    .first<{ id: string; author_id: string; preview: string }>();
+  if (!existing) return errorResponse(request, env, 404, '作品不存在');
+  const role = normalizeRole(user.access_role);
+  const canEdit = canAccessAdmin(role) || (canPublishWork(role) && existing.author_id === user.id);
+  if (!canEdit) return errorResponse(request, env, 403, '没有权限更新这个作品');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+
+  const icon =
+    typeof body.icon === 'string' && ALLOWED_ICONS.includes(body.icon as IconName)
+      ? (body.icon as IconName)
+      : 'code';
+  const title = text(body.title, 80);
+  const titleEn = text(body.titleEn, 80);
+  const summary = text(body.summary, 500);
+  const summaryEn = text(body.summaryEn, 500);
+  const tags = parseTags(body.tags);
+  if (!title) return errorResponse(request, env, 400, '请填写中文标题');
+  if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
+
+  let preview = existing.preview;
+  if (!preview.startsWith('upload:') && typeof body.preview === 'string') {
+    const nextPreview = text(body.preview, 120);
+    if (nextPreview) {
+      if (!PREVIEW_PATTERN.test(nextPreview)) {
+        return errorResponse(request, env, 400, '预览目录格式不正确，应为 previews/目录名/');
+      }
+      preview = nextPreview;
+    }
+  }
+  await env.DB.prepare(
+    `UPDATE works
+     SET icon = ?, title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?, tags_json = ?, preview = ?
+     WHERE id = ?`,
+  )
+    .bind(
+      icon,
+      title,
+      titleEn,
+      summary,
+      summaryEn,
+      JSON.stringify(tags),
+      preview,
+      workId,
+    )
+    .run();
+  const row = await loadWorkRow(env, workId);
+  if (!row) return errorResponse(request, env, 404, '作品不存在');
+  return jsonResponse(request, env, { work: mapWorkRow(row) });
+}
+
+async function handleUpdateWorkUpload(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const existing = await env.DB.prepare('SELECT id, author_id, preview FROM works WHERE id = ?')
+    .bind(workId)
+    .first<{ id: string; author_id: string; preview: string }>();
+  if (!existing) return errorResponse(request, env, 404, '作品不存在');
+  const role = normalizeRole(user.access_role);
+  const canEdit = canAccessAdmin(role) || (canPublishWork(role) && existing.author_id === user.id);
+  if (!canEdit) return errorResponse(request, env, 403, '没有权限更新这个作品');
+
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return errorResponse(request, env, 400, '上传格式不正确');
+  }
+  const field = (name: string, maxLength: number): string => {
+    const value = form.get(name);
+    return typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
+  };
+  const icon =
+    ALLOWED_ICONS.includes(field('icon', 20) as IconName)
+      ? (field('icon', 20) as IconName)
+      : 'code';
+  const title = field('title', 80);
+  const titleEn = field('titleEn', 80);
+  const summary = field('summary', 500);
+  const summaryEn = field('summaryEn', 500);
+  const tags = parseTags(field('tags', 400).split(/[,，]/));
+  if (!title) return errorResponse(request, env, 400, '请填写中文标题');
+  if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
+  const upload = form.get('file');
+  if (!upload || typeof upload === 'string') {
+    return errorResponse(request, env, 400, '请选择要上传的网站文件（.zip 或 .html）');
+  }
+  const stored = await storeWebsitePreview(env, upload as File);
+  if (!stored.ok) return errorResponse(request, env, stored.status, stored.message);
+  const preview = `upload:${stored.uploadId}`;
+  try {
+    await env.DB.prepare(
+      `UPDATE works
+       SET icon = ?, title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?, tags_json = ?, preview = ?
+       WHERE id = ?`,
+    )
+      .bind(
+        icon,
+        title,
+        titleEn,
+        summary,
+        summaryEn,
+        JSON.stringify(tags),
+        preview,
+        workId,
+      )
+      .run();
+  } catch (error) {
+    await env.PREVIEWS.delete(`preview:${stored.uploadId}`);
+    throw error;
+  }
+  if (existing.preview.startsWith('upload:') && existing.preview !== preview) {
+    try {
+      await env.PREVIEWS.delete(`preview:${existing.preview.slice('upload:'.length)}`);
+    } catch (error) {
+      console.warn('old preview cleanup failed', error);
+    }
+  }
+  const row = await loadWorkRow(env, workId);
+  if (!row) return errorResponse(request, env, 404, '作品不存在');
+  return jsonResponse(request, env, { work: mapWorkRow(row) });
 }
 
 async function handleCreateDiscussion(request: Request, env: Env): Promise<Response> {
@@ -1301,7 +1469,9 @@ async function handleDeleteWork(request: Request, env: Env, workId: string): Pro
     .bind(workId)
     .first<{ id: string; author_id: string; preview: string }>();
   if (!work) return errorResponse(request, env, 404, '作品不存在');
-  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+  const role = normalizeRole(user.access_role);
+  const canDelete = canAccessAdmin(role) || (canPublishWork(role) && work.author_id === user.id);
+  if (!canDelete) {
     return errorResponse(request, env, 403, '没有权限删除这个作品');
   }
   await env.DB.prepare('DELETE FROM works WHERE id = ?').bind(workId).run();
@@ -1511,6 +1681,30 @@ export default {
           // keep raw segment
         }
         return handleSetRole(request, env, handle);
+      }
+
+      const workUpdateMatch = /^\/api\/works\/([^/]+)\/update$/.exec(pathname);
+      if (workUpdateMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let workId = workUpdateMatch[1];
+        try {
+          workId = decodeURIComponent(workId);
+        } catch {
+          // keep raw segment
+        }
+        return handleUpdateWork(request, env, workId);
+      }
+
+      const workUploadUpdateMatch = /^\/api\/works\/([^/]+)\/upload$/.exec(pathname);
+      if (workUploadUpdateMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let workId = workUploadUpdateMatch[1];
+        try {
+          workId = decodeURIComponent(workId);
+        } catch {
+          // keep raw segment
+        }
+        return handleUpdateWorkUpload(request, env, workId);
       }
 
       const workDeleteMatch = /^\/api\/works\/([^/]+)$/.exec(pathname);

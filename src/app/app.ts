@@ -45,7 +45,8 @@ type FormKind =
   | 'ticket'
   | 'ticket-reply'
   | 'ticket-status'
-  | 'theme-submit';
+  | 'theme-submit'
+  | 'work-edit';
 
 function showToast(message: string): void {
   const toastRoot = document.getElementById('toast-root');
@@ -393,6 +394,30 @@ export async function startApp(root: HTMLElement): Promise<void> {
           });
           await refreshContent();
           navigate(`#/discussions/${encodeURIComponent(discussion.id)}`);
+          break;
+        }
+        case 'work-edit': {
+          const workId = form.dataset.workId ?? '';
+          if (!workId) break;
+          const fileInput = form.querySelector<HTMLInputElement>('input[name="file"]');
+          const archive = fileInput?.files?.[0];
+          const previewInput = form.querySelector<HTMLInputElement>('input[name="preview"]');
+          const work = archive
+            ? await contentApi.updateWorkWithUpload(workId, new FormData(form))
+            : await contentApi.updateWork(workId, {
+                icon: get('icon') as IconName,
+                title: get('title'),
+                titleEn: get('titleEn'),
+                summary: get('summary'),
+                summaryEn: get('summaryEn'),
+                tags: splitTags(get('tags')),
+                preview: previewInput?.value.trim() || undefined,
+              });
+          await refreshContent();
+          navigate(`#/works/${encodeURIComponent(work.id)}`);
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'works.updateSuccess'));
+          }
           break;
         }
         case 'reply': {
