@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#c64335">
-<meta name="description" content="站住！汪义轩：一款 2D 罚站摸鱼小游戏。做鬼脸、哼歌、跳舞、煲电话粥都能加分，越显眼的动作分越高，也越容易被老师抓。">
-<title>站住！汪义轩 · 罚站摸鱼小游戏</title>
+<meta name="description" content="站住！汪一轩：一款 2D 罚站摸鱼小游戏。做鬼脸、哼歌、跳舞、煲电话粥都能加分，越显眼的动作分越高，也越容易被老师抓。">
+<title>站住！汪一轩 · 罚站摸鱼小游戏</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23c64335'/%3E%3Ctext x='32' y='45' text-anchor='middle' font-size='36' font-family='serif' font-weight='700' fill='%23fff8ea'%3E%E7%AB%99%3C/text%3E%3C/svg%3E">
 <style>
   :root {
@@ -1097,7 +1097,7 @@
 <div id="app">
   <header class="topbar" id="topbar">
     <a class="top-back" href="../../../games.html" aria-label="返回更多小游戏">← 更多小游戏</a>
-    <div class="top-brand"><span class="top-logo">站住！</span><span>汪义轩 · 罚站摸鱼</span></div>
+    <div class="top-brand"><span class="top-logo">站住！</span><span>汪一轩 · 罚站摸鱼</span></div>
     <div class="top-actions">
       <button class="mini-btn" id="soundBtn" type="button" aria-label="音效开关" aria-pressed="true">音效 开</button>
       <button class="mini-btn" id="pauseBtn" type="button" disabled>暂停</button>
@@ -1106,7 +1106,7 @@
 
   <main class="game" id="game">
     <section class="stage" id="stage" tabindex="-1" aria-label="游戏画面">
-      <canvas id="scene" role="img" aria-label="教室罚站场景：汪义轩站在黑板前的罚站区，老师在讲台旁，右边窗外有同学探头。"></canvas>
+      <canvas id="scene" role="img" aria-label="教室罚站场景：汪一轩站在黑板前的罚站区，老师在讲台旁，右边窗外有同学探头。"></canvas>
 
       <div class="hud" id="hud" aria-label="游戏信息">
         <div class="hud-row">
@@ -1156,7 +1156,7 @@
         <!-- 开始 -->
         <section class="panel panel-start" data-panel="start" aria-labelledby="startTitle">
           <span class="panel-kicker">SYM 校园摸鱼系列 · 2D 小游戏</span>
-          <h1 class="game-title" id="startTitle">站住！<span>汪义轩</span></h1>
+          <h1 class="game-title" id="startTitle">站住！<span>汪一轩</span></h1>
           <p class="game-sub">罚 站 摸 鱼 大 作 战</p>
           <p class="game-hook">老师转身写板书时<strong>使劲浪</strong>，<br>老师要回头时<strong>立刻装乖</strong>。</p>
           <ul class="rule-list">
@@ -2318,7 +2318,7 @@
   function copyResult() {
     const r = state.result;
     if (!r) return;
-    const text = '我在《站住！汪义轩》里罚站了一局，拿到 ' + r.finalScore + ' 分，' +
+    const text = '我在《站住！汪一轩》里罚站了一局，拿到 ' + r.finalScore + ' 分，' +
       r.grade.letter + ' 级「' + r.grade.name + '」，被抓 ' + r.caughtCount + ' 次。' +
       (r.survived ? '熬到了下课！' : '被请家长了……') +
       '\n来试试你能不能站到最后：' + window.location.href;
@@ -2877,7 +2877,7 @@
 
     drawCanvasText(ctx, '第一节：老师转身时', 326, 307, '700 25px ' + FONT_TITLE, 'rgba(246, 241, 226, .86)');
     drawCanvasText(ctx, '第二节：老师回头前', 326, 339, '700 25px ' + FONT_TITLE, 'rgba(246, 241, 226, .86)');
-    drawCanvasText(ctx, '—— 汪义轩 著', 310, 365, '700 21px ' + FONT_TITLE, 'rgba(246, 241, 226, .62)');
+    drawCanvasText(ctx, '—— 汪一轩 著', 310, 365, '700 21px ' + FONT_TITLE, 'rgba(246, 241, 226, .62)');
 
     // tally marks
     ctx.strokeStyle = 'rgba(246, 241, 226, .78)';
@@ -3006,7 +3006,7 @@
     ctx.moveTo(18, 53);
     ctx.lineTo(132, 53);
     ctx.stroke();
-    drawCanvasText(ctx, '汪义轩', 75, 82, '800 19px ' + FONT_UI, 'rgba(59, 43, 32, .9)', 'center');
+    drawCanvasText(ctx, '汪一轩', 75, 82, '800 19px ' + FONT_UI, 'rgba(59, 43, 32, .9)', 'center');
     drawCanvasText(ctx, '理由：接话太多', 75, 108, '600 12px ' + FONT_UI, 'rgba(59, 43, 32, .68)', 'center');
     drawCanvasText(ctx, '（老师亲笔）', 75, 127, '600 10.5px ' + FONT_UI, 'rgba(59, 43, 32, .52)', 'center');
     ctx.restore();
@@ -3731,8 +3731,8 @@
     let text = '';
     if (kind === 'warn') text = '？';
     else if (kind === 'scan') text = isNaughtyId(state.action) ? '嗯？！' : '嗯……';
-    else if (kind === 'approach') text = isNaughtyId(state.action) ? '还动？' : '汪义轩？';
-    else if (kind === 'caught') text = state.catchReason === 'seen' ? '还动？' : '汪义轩！';
+    else if (kind === 'approach') text = isNaughtyId(state.action) ? '还动？' : '汪一轩？';
+    else if (kind === 'caught') text = state.catchReason === 'seen' ? '还动？' : '汪一轩！';
     if (!text) return;
     const caught = kind === 'caught';
     const cx = visual.teacherX + (caught ? 22 : 81) + Math.sin(t * 4) * 3;
@@ -4137,7 +4137,7 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#3d3025';
-    ctx.fillText('汪义轩', 17.5, 8);
+    ctx.fillText('汪一轩', 17.5, 8);
     ctx.restore();
     fillCircle(ctx, -23, -49, 5.2, '#c64335');
     strokeCircle(ctx, -23, -49, 5.2, 'rgba(42, 36, 29, .55)', 1.4);

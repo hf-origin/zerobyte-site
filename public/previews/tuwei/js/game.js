@@ -79,7 +79,7 @@ window.game = (function(){
   function refreshMenu(){
     var s=Save.get();
     $('menu-record').textContent='资产：¥'+s.cash+' · 等级 '+s.level;
-    $('menu-meta').textContent='角色：汪义轩 · 高年级成年学员';
+    $('menu-meta').textContent='角色：汪一轩 · 高年级成年学员';
   }
 
   // ---------- UI 绑定 ----------

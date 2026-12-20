@@ -1,4 +1,4 @@
-# Build low-poly game assets for 汪义轩突围 (three.js).
+# Build low-poly game assets for 汪一轩突围 (three.js).
 # Run with Blender headless: blender -b -P build_assets.py -- <out_dir>
 import bpy, bmesh, math, os, sys, json
 from mathutils import Vector
