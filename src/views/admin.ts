@@ -126,8 +126,81 @@ function renderThemeReviewSection(ctx: ViewContext): string {
   </section>`;
 }
 
+function renderPromotionSection(ctx: ViewContext): string {
+  const { themes, promotions, promotionsError, lang, t } = ctx;
+  const themeOptions = themes
+    .map(
+      (theme) =>
+        `<label class="promotion-theme-option"><input type="checkbox" name="themes" value="${escapeHtml(theme.id)}" /><span>${escapeHtml(pick(theme.name, lang))}</span></label>`,
+    )
+    .join('');
+  let list: string;
+  if (promotionsError) {
+    list = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('promotions.unavailable'))}</p></div>`;
+  } else if (promotions === null) {
+    list = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('promotions.loading'))}</p></div>`;
+  } else if (promotions.length === 0) {
+    list = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('promotions.listEmpty'))}</p></div>`;
+  } else {
+    list = `<div class="promotion-list">${promotions
+      .map((promotion) => {
+        const themeNames =
+          promotion.scope === 'all'
+            ? t('promotions.scope.all')
+            : promotion.themeIds
+                .map((id) => {
+                  const theme = themes.find((item) => item.id === id);
+                  return theme ? pick(theme.name, lang) : id;
+                })
+                .join('、');
+        return `<article class="promotion-card card">
+          <div class="promotion-head">
+            <span class="promotion-discount">-${promotion.discountPercent}%</span>
+            <span class="promotion-scope">${escapeHtml(themeNames)}</span>
+            <button type="button" class="danger-button small" data-promotion-delete="${escapeHtml(promotion.id)}">${escapeHtml(t('promotions.cancel'))}</button>
+          </div>
+          <p class="promotion-reason">${escapeHtml(t('promotions.reasonLabel'))}: ${escapeHtml(promotion.reason)}</p>
+          <p class="promotion-meta">${escapeHtml(t('promotions.createdBy'))}: @${escapeHtml(promotion.createdBy)} · ${escapeHtml(promotion.createdAt.slice(0, 16).replace('T', ' '))}</p>
+        </article>`;
+      })
+      .join('')}</div>`;
+  }
+  return `<section class="admin-section" id="admin-promotions" aria-labelledby="admin-promotions-title">
+    <h2 class="section-title" id="admin-promotions-title">${escapeHtml(t('promotions.title'))}</h2>
+    <p class="section-hint">${escapeHtml(t('promotions.formHint'))}</p>
+    <form class="form-card card promotion-form" data-form="promotion">
+      <div class="field">
+        <label for="promotion-scope">${escapeHtml(t('promotions.scopeLabel'))}</label>
+        <select id="promotion-scope" name="scope">
+          <option value="all">${escapeHtml(t('promotions.scope.all'))}</option>
+          <option value="selected">${escapeHtml(t('promotions.scope.selected'))}</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>${escapeHtml(t('promotions.themesLabel'))}</label>
+        <div class="promotion-themes">${themeOptions}</div>
+        <p class="field-hint">${escapeHtml(t('promotions.themesHint'))}</p>
+      </div>
+      <div class="field">
+        <label for="promotion-discount">${escapeHtml(t('promotions.discountLabel'))}</label>
+        <input id="promotion-discount" name="discountPercent" type="number" min="1" max="100" step="1" required />
+      </div>
+      <div class="field">
+        <label for="promotion-reason">${escapeHtml(t('promotions.reasonLabel'))}</label>
+        <input id="promotion-reason" name="reason" type="text" maxlength="100" placeholder="${escapeHtml(t('promotions.reasonPlaceholder'))}" required />
+      </div>
+      <p class="form-error" data-form-error role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">${escapeHtml(t('promotions.submit'))}</button>
+      </div>
+    </form>
+    <h3 class="settings-subhead-title promotion-list-title">${escapeHtml(t('promotions.listTitle'))}</h3>
+    ${list}
+  </section>`;
+}
+
 function renderAdminIndex(ctx: ViewContext, includeRoles: boolean): string {
-  const { content, themeSubmissions, t } = ctx;
+  const { content, themeSubmissions, promotions, t } = ctx;
   const pending =
     themeSubmissions === null
       ? '…'
@@ -140,6 +213,11 @@ function renderAdminIndex(ctx: ViewContext, includeRoles: boolean): string {
       count: String(content.discussions.length),
     },
     { target: 'admin-themes', label: t('themes.reviewTitle'), count: pending },
+    {
+      target: 'admin-promotions',
+      label: t('promotions.title'),
+      count: promotions === null ? '…' : String(promotions.length),
+    },
     { target: 'admin-announcements', label: t('announcements.formTitle') },
   ];
   if (includeRoles) items.push({ target: 'admin-roles', label: t('roles.title') });
@@ -174,6 +252,7 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
       ${renderWorksSection(ctx)}
       ${renderDiscussionsSection(ctx)}
       ${renderThemeReviewSection(ctx)}
+      ${renderPromotionSection(ctx)}
       ${renderAnnouncementSection(ctx)}
       ${renderRoleSection(ctx)}`,
   };

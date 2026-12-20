@@ -5,6 +5,7 @@ import type {
   CheckinState,
   Lang,
   ShopState,
+  ShopPromotion,
   SiteContent,
   ThemeCatalogItem,
   ThemeSubmission,
@@ -31,6 +32,9 @@ export interface ViewContext {
   /** 主题投稿列表；未加载或不可用时为 null。 */
   themeSubmissions: ThemeSubmission[] | null;
   themeSubmissionsError: boolean;
+  /** 商店优惠列表（管理页使用）；未加载或不可用时为 null。 */
+  promotions: ShopPromotion[] | null;
+  promotionsError: boolean;
   settings: Settings;
   lang: Lang;
   t: Translate;

@@ -14,6 +14,7 @@ import type { Account, CheckinState, IconName, SetRoleInput, SiteContent } from 
 import { builtinThemeCatalog } from '../shared/themes';
 import type {
   ShopState,
+  ShopPromotion,
   ThemeCatalogItem,
   TicketCategory,
   TicketDetail,
@@ -46,7 +47,8 @@ type FormKind =
   | 'ticket-reply'
   | 'ticket-status'
   | 'theme-submit'
-  | 'work-edit';
+  | 'work-edit'
+  | 'promotion';
 
 function showToast(message: string): void {
   const toastRoot = document.getElementById('toast-root');
@@ -101,6 +103,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let ticketError = false;
   let themeSubmissions: ThemeSubmission[] | null = null;
   let themeSubmissionsError = false;
+  let promotions: ShopPromotion[] | null = null;
+  let promotionsError = false;
   async function refreshCheckin(): Promise<void> {
     if (!currentAccount) {
       checkinState = null;
@@ -169,6 +173,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       themes,
       themeSubmissions,
       themeSubmissionsError,
+      promotions,
+      promotionsError,
       settings,
       lang,
       t,
@@ -203,6 +209,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       render({ entering: false });
       void loadTicketRouteData();
       void loadThemeSubmissionsRouteData();
+      void loadPromotionsRouteData();
     } else {
       window.location.hash = hash;
     }
@@ -288,6 +295,33 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function loadPromotionsRouteData(): Promise<void> {
+    if (route.name !== 'admin') return;
+    if (!currentAccount) {
+      promotions = null;
+      promotionsError = false;
+      return;
+    }
+    promotions = null;
+    promotionsError = false;
+    render({ entering: false });
+    try {
+      const list = await contentApi.getPromotions();
+      if (route.name === 'admin') {
+        promotions = list;
+        promotionsError = false;
+        render({ entering: false });
+      }
+    } catch (error) {
+      console.warn('Promotions unavailable', error);
+      if (route.name === 'admin') {
+        promotions = null;
+        promotionsError = true;
+        render({ entering: false });
+      }
+    }
+  }
+
   function errorMessage(error: unknown, t: Translate): string {
     if (error instanceof ApiError) {
       if (error.code === 'offline') return t('offline.unavailable');
@@ -337,6 +371,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
           ticketError = false;
           themeSubmissions = null;
           themeSubmissionsError = false;
+          promotions = null;
+          promotionsError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
           navigate('#/profile');
@@ -356,6 +392,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
           ticketError = false;
           themeSubmissions = null;
           themeSubmissionsError = false;
+          promotions = null;
+          promotionsError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
           navigate('#/profile');
@@ -521,6 +559,26 @@ export async function startApp(root: HTMLElement): Promise<void> {
           }
           break;
         }
+        case 'promotion': {
+          const scope: 'all' | 'selected' = get('scope') === 'selected' ? 'selected' : 'all';
+          await contentApi.createPromotion({
+            scope,
+            themeIds:
+              scope === 'selected'
+                ? data.getAll('themes').map((item) => String(item))
+                : [],
+            discountPercent: Number(get('discountPercent')),
+            reason: raw('reason').trim(),
+          });
+          await refreshThemes();
+          promotions = await contentApi.getPromotions();
+          promotionsError = false;
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'promotions.submitSuccess'));
+          }
+          break;
+        }
       }
     } catch (error) {
       console.error('Form submit failed', error);
@@ -544,6 +602,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     ticketError = false;
     themeSubmissions = null;
     themeSubmissionsError = false;
+    promotions = null;
+    promotionsError = false;
     if (getSettings().skin !== 'default') setSkin('default');
     navigate('#/home');
   }
@@ -601,6 +661,27 @@ export async function startApp(root: HTMLElement): Promise<void> {
       }
     } catch (error) {
       console.error('Theme review failed', error);
+      button.removeAttribute('disabled');
+      showToast(errorMessage(error, t));
+    }
+  }
+
+  async function handleCancelPromotion(button: HTMLElement): Promise<void> {
+    const id = button.dataset.promotionDelete ?? '';
+    if (!id) return;
+    const t = translate.bind(null, getSettings().language);
+    button.setAttribute('disabled', '');
+    try {
+      await contentApi.deletePromotion(id);
+      await refreshThemes();
+      promotions = await contentApi.getPromotions();
+      promotionsError = false;
+      render({ entering: false });
+      if (getSettings().notifications) {
+        showToast(translate(getSettings().language, 'promotions.cancelled'));
+      }
+    } catch (error) {
+      console.error('Cancel promotion failed', error);
       button.removeAttribute('disabled');
       showToast(errorMessage(error, t));
     }
@@ -731,6 +812,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void handleThemeReview(reviewButton);
       return;
     }
+    const promotionDelete = target?.closest<HTMLElement>('[data-promotion-delete]');
+    if (promotionDelete) {
+      event.preventDefault();
+      if (promotionDelete.dataset.confirm !== 'true') {
+        promotionDelete.dataset.confirm = 'true';
+        promotionDelete.textContent = translate(getSettings().language, 'promotions.confirmCancel');
+        return;
+      }
+      void handleCancelPromotion(promotionDelete);
+      return;
+    }
     const adminJump = target?.closest<HTMLElement>('[data-admin-jump]');
     if (adminJump) {
       event.preventDefault();
@@ -789,9 +881,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
     window.scrollTo({ top: 0 });
     void loadTicketRouteData();
     void loadThemeSubmissionsRouteData();
+    void loadPromotionsRouteData();
   });
 
   render({ entering: true });
   void loadTicketRouteData();
   void loadThemeSubmissionsRouteData();
+  void loadPromotionsRouteData();
 }

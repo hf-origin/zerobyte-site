@@ -213,6 +213,82 @@
   gap: 8px;
 }
 
+/* 商店优惠 */
+.promotion-form {
+  max-width: 720px;
+  margin-top: 12px;
+}
+
+.promotion-themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+}
+
+.promotion-theme-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-sub);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.promotion-theme-option input {
+  accent-color: var(--accent);
+}
+
+.promotion-list-title {
+  margin: 20px 0 4px;
+}
+
+.promotion-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.promotion-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.promotion-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.promotion-discount {
+  color: var(--accent);
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.promotion-scope {
+  flex: 1;
+  min-width: 120px;
+  color: var(--text-sub);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.promotion-reason {
+  color: var(--text-sub);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.promotion-meta {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
 @media (max-width: 640px) {
   .submission-card {
     flex-direction: column;

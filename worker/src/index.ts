@@ -6,6 +6,8 @@ import type {
   Discussion,
   DiscussionReply,
   IconName,
+  PromotionScope,
+  ShopPromotion,
   ShopState,
   SiteResponse,
   ThemeCatalogItem,
@@ -1203,13 +1205,86 @@ async function getApprovedCustomThemes(env: Env): Promise<CustomThemeRow[]> {
   return result.results ?? [];
 }
 
-/** 商店 / 设置使用的完整主题目录：内置主题 + 审核通过的用户投稿主题。 */
+interface PromotionRow {
+  id: string;
+  scope: string;
+  theme_ids_json: string;
+  discount_percent: number;
+  reason: string;
+  created_by: string;
+  created_at: string;
+}
+
+function parsePromotionThemeIds(json: string): string[] {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return Array.isArray(parsed)
+      ? parsed.filter((item): item is string => typeof item === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+function mapPromotionRow(row: PromotionRow): ShopPromotion {
+  return {
+    id: row.id,
+    scope: row.scope === 'selected' ? 'selected' : 'all',
+    themeIds: parsePromotionThemeIds(row.theme_ids_json),
+    discountPercent: Number(row.discount_percent) || 0,
+    reason: row.reason,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+  };
+}
+
+async function getPromotionRows(env: Env): Promise<PromotionRow[]> {
+  const result = await env.DB.prepare(
+    'SELECT * FROM shop_promotions ORDER BY created_at DESC',
+  ).all<PromotionRow>();
+  return result.results ?? [];
+}
+
+function bestPromotionForTheme(themeId: string, promotions: PromotionRow[]): PromotionRow | null {
+  let best: PromotionRow | null = null;
+  for (const row of promotions) {
+    const applies =
+      row.scope === 'all' ||
+      (row.scope === 'selected' && parsePromotionThemeIds(row.theme_ids_json).includes(themeId));
+    if (!applies) continue;
+    if (!best || Number(row.discount_percent) > Number(best.discount_percent)) best = row;
+  }
+  return best;
+}
+
+function applyPromotion(item: ThemeCatalogItem, promo: PromotionRow | null): ThemeCatalogItem {
+  if (!promo) return item;
+  const discount = Math.max(0, Math.min(100, Math.round(Number(promo.discount_percent) || 0)));
+  if (discount <= 0) return item;
+  const originalPrice = item.price;
+  const price = Math.max(0, Math.round((originalPrice * (100 - discount)) / 100));
+  return {
+    ...item,
+    originalPrice,
+    price,
+    discountPercent: discount,
+    promotionId: promo.id,
+    promotionReason: promo.reason,
+  };
+}
+
+/** 商店 / 设置使用的完整主题目录：内置主题 + 审核通过的用户投稿主题，并套用当前优惠。 */
 async function getThemeCatalog(env: Env): Promise<ThemeCatalogItem[]> {
-  const rows = await getApprovedCustomThemes(env);
+  const [rows, promotions] = await Promise.all([
+    getApprovedCustomThemes(env),
+    getPromotionRows(env),
+  ]);
   const custom = rows
     .map(mapCustomThemeCatalogItem)
     .filter((item): item is ThemeCatalogItem => Boolean(item));
-  return [...builtinThemeCatalog(), ...custom];
+  return [...builtinThemeCatalog(), ...custom].map((item) =>
+    applyPromotion(item, bestPromotionForTheme(item.id, promotions)),
+  );
 }
 
 async function handleGetThemes(request: Request, env: Env): Promise<Response> {
@@ -1257,7 +1332,8 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
   const catalog = await getThemeCatalog(env);
   const theme = catalog.find((item) => item.id === themeId);
   if (!theme) return errorResponse(request, env, 400, '无效的主题');
-  if (theme.price <= 0) {
+  const basePrice = theme.originalPrice ?? theme.price;
+  if (basePrice <= 0) {
     return errorResponse(request, env, 400, '该主题无需兑换');
   }
   if (normalizeRole(user.access_role) === 'owner') {
@@ -1324,6 +1400,96 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
   }
   const shop = await getShopState(env, user);
   return jsonResponse(request, env, { shop, themeId: theme.id }, 201);
+}
+
+async function handleListPromotions(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限管理商店优惠');
+  }
+  const rows = await getPromotionRows(env);
+  return jsonResponse(request, env, { promotions: rows.map(mapPromotionRow) });
+}
+
+async function handleCreatePromotion(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限管理商店优惠');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  if (body.scope !== 'all' && body.scope !== 'selected') {
+    return errorResponse(request, env, 400, '无效的优惠范围');
+  }
+  const scope: PromotionScope = body.scope;
+  const discountPercent = body.discountPercent;
+  if (
+    typeof discountPercent !== 'number' ||
+    !Number.isInteger(discountPercent) ||
+    discountPercent < 1 ||
+    discountPercent > 100
+  ) {
+    return errorResponse(request, env, 400, '优惠比例需为 1–100 的整数');
+  }
+  const reason = text(body.reason, 100);
+  if (!reason) return errorResponse(request, env, 400, '请填写优惠理由');
+
+  let themeIds: string[] = [];
+  if (scope === 'selected') {
+    const raw = Array.isArray(body.themeIds) ? body.themeIds : [];
+    const catalog = await getThemeCatalog(env);
+    const valid = new Set(catalog.map((item) => item.id));
+    const invalid = raw.some((id) => typeof id !== 'string' || !valid.has(id));
+    if (invalid) return errorResponse(request, env, 400, '包含无效的主题');
+    themeIds = [
+      ...new Set(
+        raw.filter((id): id is string => typeof id === 'string' && valid.has(id)),
+      ),
+    ];
+    if (themeIds.length === 0) {
+      return errorResponse(request, env, 400, '请选择参与优惠的主题');
+    }
+  }
+
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO shop_promotions
+      (id, scope, theme_ids_json, discount_percent, reason, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, scope, JSON.stringify(themeIds), discountPercent, reason, user.handle, now)
+    .run();
+  const promotion: ShopPromotion = {
+    id,
+    scope,
+    themeIds,
+    discountPercent,
+    reason,
+    createdBy: user.handle,
+    createdAt: now,
+  };
+  return jsonResponse(request, env, { promotion }, 201);
+}
+
+async function handleDeletePromotion(
+  request: Request,
+  env: Env,
+  promotionId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限管理商店优惠');
+  }
+  const existing = await env.DB.prepare('SELECT id FROM shop_promotions WHERE id = ?')
+    .bind(promotionId)
+    .first<{ id: string }>();
+  if (!existing) return errorResponse(request, env, 404, '优惠不存在');
+  await env.DB.prepare('DELETE FROM shop_promotions WHERE id = ?').bind(promotionId).run();
+  return jsonResponse(request, env, { ok: true });
 }
 
 async function handleListThemeSubmissions(request: Request, env: Env): Promise<Response> {
@@ -1597,6 +1763,24 @@ export default {
       if (pathname === '/api/themes') {
         if (method !== 'GET') return methodNotAllowed(request, env);
         return handleGetThemes(request, env);
+      }
+
+      if (pathname === '/api/promotions') {
+        if (method === 'GET') return handleListPromotions(request, env);
+        if (method === 'POST') return handleCreatePromotion(request, env);
+        return methodNotAllowed(request, env);
+      }
+
+      const promotionDeleteMatch = /^\/api\/promotions\/([^/]+)$/.exec(pathname);
+      if (promotionDeleteMatch) {
+        if (method !== 'DELETE') return methodNotAllowed(request, env);
+        let promotionId = promotionDeleteMatch[1];
+        try {
+          promotionId = decodeURIComponent(promotionId);
+        } catch {
+          // keep raw segment
+        }
+        return handleDeletePromotion(request, env, promotionId);
       }
 
       if (pathname === '/api/theme-submissions') {

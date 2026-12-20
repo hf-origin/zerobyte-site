@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-shop-promotions',
+    kind: 'update',
+    title: { zh: '商店优惠上线', en: 'Shop promotions are live' },
+    body: {
+      zh: '站长和管理员可在管理页「商店优惠」推出全部主题或指定主题的折扣，填写优惠比例和理由；商店会显示优惠价、原价和优惠理由，购买按优惠价结算，投稿分成也按实际支付价格计算。',
+      en: 'The owner and admins can launch discounts on all themes or selected themes from Shop promotions on the admin page, with a percentage and a reason. The shop shows the sale price, original price and reason; purchases are settled at the discounted price and creator earnings use the amount actually paid.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T12:10:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-work-edit',
     kind: 'update',
     title: { zh: '开发者可更新和删除自己的作品', en: 'Developers can edit and delete their works' },

@@ -8,6 +8,7 @@ import type {
   CheckinState,
   CreateAnnouncementInput,
   CreateDiscussionInput,
+  CreatePromotionInput,
   CreateReplyInput,
   CreateTicketInput,
   CreateTicketReplyInput,
@@ -21,7 +22,10 @@ import type {
   RegisterInput,
   ReplyResponse,
   ReviewThemeSubmissionInput,
+  PromotionListResponse,
+  PromotionResponse,
   SetRoleInput,
+  ShopPromotion,
   ShopResponse,
   ShopState,
   SiteContent,
@@ -133,6 +137,9 @@ export interface ContentApi {
   getThemeSubmissions(scope: 'mine' | 'all'): Promise<ThemeSubmission[]>;
   createThemeSubmission(input: CreateThemeSubmissionInput): Promise<ThemeSubmission>;
   reviewThemeSubmission(id: string, input: ReviewThemeSubmissionInput): Promise<ThemeSubmission>;
+  getPromotions(): Promise<ShopPromotion[]>;
+  createPromotion(input: CreatePromotionInput): Promise<ShopPromotion>;
+  deletePromotion(id: string): Promise<void>;
   getTickets(): Promise<TicketSummary[]>;
   getTicket(id: string): Promise<TicketDetail>;
   createTicket(input: CreateTicketInput): Promise<TicketDetail>;
@@ -234,6 +241,18 @@ export class StaticContentApi implements ContentApi {
     _id: string,
     _input: ReviewThemeSubmissionInput,
   ): Promise<ThemeSubmission> {
+    return Promise.reject(offlineError());
+  }
+
+  getPromotions(): Promise<ShopPromotion[]> {
+    return Promise.reject(offlineError());
+  }
+
+  createPromotion(_input: CreatePromotionInput): Promise<ShopPromotion> {
+    return Promise.reject(offlineError());
+  }
+
+  deletePromotion(_id: string): Promise<void> {
     return Promise.reject(offlineError());
   }
 
@@ -524,6 +543,29 @@ export class HttpContentApi implements ContentApi {
     );
     if (!payload?.submission) throw new ApiError(500, '主题审核响应异常');
     return payload.submission;
+  }
+
+  async getPromotions(): Promise<ShopPromotion[]> {
+    const payload = await requestJson<PromotionListResponse>(this.baseUrl, '/api/promotions');
+    if (!Array.isArray(payload?.promotions)) throw new ApiError(500, '优惠列表响应异常');
+    return payload.promotions;
+  }
+
+  async createPromotion(input: CreatePromotionInput): Promise<ShopPromotion> {
+    const payload = await requestJson<PromotionResponse>(this.baseUrl, '/api/promotions', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!payload?.promotion) throw new ApiError(500, '优惠响应异常');
+    return payload.promotion;
+  }
+
+  async deletePromotion(id: string): Promise<void> {
+    await requestJson<{ ok: boolean }>(
+      this.baseUrl,
+      `/api/promotions/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
   }
 
   async getTickets(): Promise<TicketSummary[]> {

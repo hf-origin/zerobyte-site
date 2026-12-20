@@ -668,6 +668,39 @@
   color: var(--text-muted);
 }
 
+.theme-badges {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.discount-badge {
+  background: color-mix(in srgb, #e07a1f 20%, var(--surface));
+  color: var(--text-sub);
+}
+
+.shop-price-stack {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.shop-original {
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.shop-promotion-reason {
+  color: var(--text-sub);
+  font-size: 12px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
 .theme-card .primary-button {
   min-height: 30px;
   padding: 0 12px;

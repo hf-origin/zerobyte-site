@@ -71,6 +71,41 @@ export interface ThemeCatalogItem {
   author?: string;
   /** 自定义主题的配色与样式规格 */
   spec?: ThemeSpec;
+  /** 原价（参加优惠时提供，price 为优惠后价格） */
+  originalPrice?: number;
+  /** 优惠折扣百分比（1–100） */
+  discountPercent?: number;
+  /** 生效的优惠 id */
+  promotionId?: string;
+  /** 生效的优惠理由 */
+  promotionReason?: string;
+}
+
+export type PromotionScope = 'all' | 'selected';
+
+export interface ShopPromotion {
+  id: string;
+  scope: PromotionScope;
+  themeIds: string[];
+  discountPercent: number;
+  reason: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface CreatePromotionInput {
+  scope: PromotionScope;
+  themeIds: string[];
+  discountPercent: number;
+  reason: string;
+}
+
+export interface PromotionListResponse {
+  promotions: ShopPromotion[];
+}
+
+export interface PromotionResponse {
+  promotion: ShopPromotion;
 }
 
 export interface ThemeSubmission {

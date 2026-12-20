@@ -14,6 +14,18 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
     Boolean(shop?.isOwner) ||
     Boolean(currentAccount && shop?.unlocked.includes(theme.id));
   const price = theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free');
+  const discounted = Boolean(
+    theme.discountPercent && theme.originalPrice && theme.originalPrice > theme.price,
+  );
+  const priceHtml = discounted
+    ? `<span class="shop-price-stack"><span class="shop-price">${escapeHtml(price)}</span><s class="shop-original">${escapeHtml(`${theme.originalPrice} ${t('shop.pointsUnit')}`)}</s></span>`
+    : `<span class="shop-price${theme.price > 0 ? '' : ' is-free'}">${escapeHtml(price)}</span>`;
+  const discountBadge = discounted
+    ? `<span class="theme-badge discount-badge">${escapeHtml(t('shop.discountBadge', { percent: theme.discountPercent ?? 0 }))}</span>`
+    : '';
+  const promotionReason = theme.promotionReason
+    ? `<p class="shop-promotion-reason">${escapeHtml(t('shop.promotionReason', { reason: theme.promotionReason }))}</p>`
+    : '';
   const mine = Boolean(theme.custom && currentAccount && theme.author === currentAccount.handle);
   const authorLine =
     theme.custom && theme.author
@@ -39,12 +51,13 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
     ${themePreviewHtml(theme)}
     <div class="theme-card-head">
       <h2 class="theme-title">${escapeHtml(name)}</h2>
-      ${current ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>` : ''}
+      <span class="theme-badges">${discountBadge}${current ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>` : ''}</span>
     </div>
     <p class="theme-desc">${escapeHtml(description)}</p>
     ${authorLine}
+    ${promotionReason}
     <div class="shop-card-footer">
-      <span class="shop-price${theme.price > 0 ? '' : ' is-free'}">${escapeHtml(price)}</span>
+      ${priceHtml}
       ${action}
     </div>
   </article>`;
