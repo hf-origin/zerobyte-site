@@ -20,7 +20,8 @@ export type IconName =
   | 'bell'
   | 'lock'
   | 'shield'
-  | 'store';
+  | 'store'
+  | 'ticket';
 
 /** 权限组：owner 站长、admin 管理员、developer 开发者、member 成员、banned 封禁 */
 export type UserRole = 'owner' | 'admin' | 'developer' | 'member' | 'banned';
@@ -204,6 +205,60 @@ export interface DiscussionResponse {
 
 export interface ReplyResponse {
   reply: DiscussionReply;
+}
+
+export type TicketStatus = 'open' | 'processing' | 'resolved' | 'closed';
+export type TicketCategory = 'issue' | 'feature' | 'account' | 'other';
+
+export interface TicketSummary {
+  id: string;
+  /** 提交者账号 handle */
+  author: string;
+  title: string;
+  category: TicketCategory;
+  status: TicketStatus;
+  replies: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TicketReply {
+  id: string;
+  /** 回复者账号 handle */
+  author: string;
+  body: string;
+  createdAt: string;
+}
+
+export interface TicketDetail extends TicketSummary {
+  body: string;
+  repliesList: TicketReply[];
+}
+
+export interface CreateTicketInput {
+  title: string;
+  category: TicketCategory;
+  body: string;
+}
+
+export interface CreateTicketReplyInput {
+  body: string;
+}
+
+export interface UpdateTicketStatusInput {
+  status: TicketStatus;
+}
+
+export interface TicketListResponse {
+  tickets: TicketSummary[];
+}
+
+export interface TicketDetailResponse {
+  ticket: TicketDetail;
+}
+
+export interface TicketReplyResponse {
+  reply: TicketReply;
 }
 
 export interface AnnouncementResponse {

@@ -12,7 +12,14 @@ import {
 } from '../services/api';
 import type { Account, CheckinState, IconName, SetRoleInput, SiteContent } from '../shared/types';
 import { isSkinId, THEME_ITEMS } from '../shared/themes';
-import type { ShopState, SkinId } from '../shared/types';
+import type {
+  ShopState,
+  SkinId,
+  TicketCategory,
+  TicketDetail,
+  TicketStatus,
+  TicketSummary,
+} from '../shared/types';
 import { resolveView } from '../views';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
@@ -26,7 +33,10 @@ type FormKind =
   | 'reply'
   | 'announcement'
   | 'checkin'
-  | 'role';
+  | 'role'
+  | 'ticket'
+  | 'ticket-reply'
+  | 'ticket-status';
 
 function showToast(message: string): void {
   const toastRoot = document.getElementById('toast-root');
@@ -70,6 +80,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   let checkinState: CheckinState | null = null;
   let shopState: ShopState | null = null;
+  let tickets: TicketSummary[] | null = null;
+  let ticketsError = false;
+  let ticket: TicketDetail | null = null;
+  let ticketError = false;
   async function refreshCheckin(): Promise<void> {
     if (!currentAccount) {
       checkinState = null;
@@ -119,6 +133,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
       currentAccount,
       checkin: checkinState,
       shop: shopState,
+      tickets,
+      ticketsError,
+      ticket,
+      ticketError,
       settings,
       lang,
       t,
@@ -151,8 +169,60 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (window.location.hash === hash) {
       route = parseRoute(hash);
       render({ entering: false });
+      void loadTicketRouteData();
     } else {
       window.location.hash = hash;
+    }
+  }
+
+  async function loadTicketRouteData(): Promise<void> {
+    const currentRoute = route;
+    if (currentRoute.name === 'tickets') {
+      tickets = null;
+      ticketsError = false;
+      if (!currentAccount) {
+        render({ entering: false });
+        return;
+      }
+      render({ entering: false });
+      try {
+        const list = await contentApi.getTickets();
+        if (route.name === 'tickets') {
+          tickets = list;
+          ticketsError = false;
+          render({ entering: false });
+        }
+      } catch (error) {
+        console.warn('Tickets unavailable', error);
+        if (route.name === 'tickets') {
+          tickets = null;
+          ticketsError = true;
+          render({ entering: false });
+        }
+      }
+    } else if (currentRoute.name === 'ticket') {
+      ticket = null;
+      ticketError = false;
+      if (!currentAccount) {
+        render({ entering: false });
+        return;
+      }
+      render({ entering: false });
+      try {
+        const detail = await contentApi.getTicket(currentRoute.id);
+        if (route.name === 'ticket' && route.id === currentRoute.id) {
+          ticket = detail;
+          ticketError = false;
+          render({ entering: false });
+        }
+      } catch (error) {
+        console.warn('Ticket unavailable', error);
+        if (route.name === 'ticket' && route.id === currentRoute.id) {
+          ticket = null;
+          ticketError = true;
+          render({ entering: false });
+        }
+      }
     }
   }
 
@@ -199,6 +269,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
         case 'login': {
           const account = await authApi.login({ email: get('email'), password: raw('password') });
           currentAccount = account;
+          tickets = null;
+          ticketsError = false;
+          ticket = null;
+          ticketError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
           navigate('#/profile');
@@ -212,6 +286,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
             password: raw('password'),
           });
           currentAccount = account;
+          tickets = null;
+          ticketsError = false;
+          ticket = null;
+          ticketError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
           navigate('#/profile');
@@ -297,6 +375,43 @@ export async function startApp(root: HTMLElement): Promise<void> {
           }
           break;
         }
+        case 'ticket': {
+          const created = await contentApi.createTicket({
+            title: get('title'),
+            category: get('category') as TicketCategory,
+            body: raw('body').trim(),
+          });
+          ticket = created;
+          ticketError = false;
+          tickets = null;
+          navigate(`#/tickets/${encodeURIComponent(created.id)}`);
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'tickets.createdToast'));
+          }
+          break;
+        }
+        case 'ticket-reply': {
+          const ticketId = form.dataset.ticketId ?? '';
+          await contentApi.createTicketReply(ticketId, { body: raw('body').trim() });
+          ticket = await contentApi.getTicket(ticketId);
+          ticketError = false;
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'tickets.replyToast'));
+          }
+          break;
+        }
+        case 'ticket-status': {
+          const ticketId = form.dataset.ticketId ?? '';
+          const status = get('status') as TicketStatus;
+          ticket = await contentApi.updateTicketStatus(ticketId, { status });
+          ticketError = false;
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'tickets.statusToast'));
+          }
+          break;
+        }
       }
     } catch (error) {
       console.error('Form submit failed', error);
@@ -314,6 +429,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
     currentAccount = null;
     checkinState = null;
     shopState = null;
+    tickets = null;
+    ticketsError = false;
+    ticket = null;
+    ticketError = false;
     if (getSettings().skin !== 'default') setSkin('default');
     navigate('#/home');
   }
@@ -510,7 +629,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
     route = parseRoute(window.location.hash);
     render({ entering: true });
     window.scrollTo({ top: 0 });
+    void loadTicketRouteData();
   });
 
   render({ entering: true });
+  void loadTicketRouteData();
 }

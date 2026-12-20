@@ -9,6 +9,10 @@ import type {
   IconName,
   Localized,
   SiteContent,
+  TicketCategory,
+  TicketReply,
+  TicketStatus,
+  TicketSummary,
   Work,
 } from '../../src/shared/types';
 import { normalizeRole } from '../../src/shared/roles';
@@ -75,6 +79,27 @@ export interface AnnouncementRow {
   body_zh: string;
   body_en: string;
   author: string;
+  created_at: string;
+}
+
+export interface TicketRow {
+  id: string;
+  author_id: string;
+  author_handle: string;
+  title: string;
+  category: string;
+  body: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  reply_count: number;
+}
+
+export interface TicketReplyRow {
+  id: string;
+  ticket_id: string;
+  author_handle: string;
+  body: string;
   created_at: string;
 }
 
@@ -146,6 +171,40 @@ export function mapWorkRow(row: WorkRow): Work {
 }
 
 export function mapReplyRow(row: ReplyRow): DiscussionReply {
+  return {
+    id: row.id,
+    author: row.author_handle,
+    body: row.body,
+    createdAt: row.created_at,
+  };
+}
+
+export function ticketCategoryOf(value: string): TicketCategory {
+  return value === 'issue' || value === 'feature' || value === 'account'
+    ? value
+    : 'other';
+}
+
+export function ticketStatusOf(value: string): TicketStatus {
+  return value === 'processing' || value === 'resolved' || value === 'closed'
+    ? value
+    : 'open';
+}
+
+export function mapTicketSummaryRow(row: TicketRow): TicketSummary {
+  return {
+    id: row.id,
+    author: row.author_handle,
+    title: row.title,
+    category: ticketCategoryOf(row.category),
+    status: ticketStatusOf(row.status),
+    replies: Number(row.reply_count) || 0,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+export function mapTicketReplyRow(row: TicketReplyRow): TicketReply {
   return {
     id: row.id,
     author: row.author_handle,

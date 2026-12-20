@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-20-tickets',
+    kind: 'update',
+    title: { zh: '工单系统上线', en: 'Support tickets are live' },
+    body: {
+      zh: '侧边栏新增「工单」入口：登录用户可以提交工单、查看并回复自己的工单；站长和管理员可以查看全部工单、回复并更新处理状态。',
+      en: 'A new Tickets entry in the sidebar lets signed-in users submit tickets and reply to their own tickets. Admins and the owner can view all tickets, reply, and update their status.',
+    },
+    author: 'system',
+    createdAt: '2026-12-20T07:10:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-themes-shop',
     kind: 'update',
     title: { zh: '主题皮肤与积分商店上线', en: 'Theme skins and points shop' },

@@ -1,6 +1,14 @@
 import type { Settings } from '../data/settings';
 import type { Translate } from '../i18n';
-import type { Account, CheckinState, Lang, ShopState, SiteContent } from '../shared/types';
+import type {
+  Account,
+  CheckinState,
+  Lang,
+  ShopState,
+  SiteContent,
+  TicketDetail,
+  TicketSummary,
+} from '../shared/types';
 
 export interface ViewContext {
   content: SiteContent;
@@ -10,6 +18,12 @@ export interface ViewContext {
   checkin: CheckinState | null;
   /** 当前账号的商店状态；未登录或商店服务不可用时为 null。 */
   shop: ShopState | null;
+  /** 工单列表；未加载或服务不可用时为 null。 */
+  tickets: TicketSummary[] | null;
+  ticketsError: boolean;
+  /** 当前查看的工单详情；未加载或不可用时为 null。 */
+  ticket: TicketDetail | null;
+  ticketError: boolean;
   settings: Settings;
   lang: Lang;
   t: Translate;

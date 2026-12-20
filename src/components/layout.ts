@@ -18,6 +18,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'home', href: '#/home', iconName: 'home', labelKey: 'nav.home' },
   { key: 'works', href: '#/works', iconName: 'folder', labelKey: 'nav.works' },
   { key: 'discussions', href: '#/discussions', iconName: 'comments', labelKey: 'nav.discussions' },
+  { key: 'tickets', href: '#/tickets', iconName: 'ticket', labelKey: 'nav.tickets' },
   { key: 'shop', href: '#/shop', iconName: 'store', labelKey: 'nav.shop' },
   { key: 'profile', href: '#/profile', iconName: 'card', labelKey: 'nav.profile' },
   { key: 'settings', href: '#/settings', iconName: 'gear', labelKey: 'nav.settings' },

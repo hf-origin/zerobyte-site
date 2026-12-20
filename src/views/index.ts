@@ -12,6 +12,7 @@ import { renderHome } from './home';
 import { renderAccountProfile, renderMyProfile } from './profile';
 import { renderSettings } from './settings';
 import { renderShop } from './shop';
+import { renderTickets, renderTicketDetail, renderTicketNew } from './tickets';
 import { renderWorks, renderWorkDetail, renderWorkNew } from './works';
 
 export type { ViewContext, ViewResult } from './context';
@@ -44,6 +45,12 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       const discussion = ctx.content.discussions.find((item) => item.id === route.id);
       return discussion ? renderDiscussionDetail(discussion, ctx) : renderNotFound(ctx);
     }
+    case 'tickets':
+      return renderTickets(ctx);
+    case 'ticket':
+      return renderTicketDetail(ctx, route.id);
+    case 'ticketNew':
+      return renderTicketNew(ctx);
     case 'profile':
       return renderMyProfile(ctx);
     case 'account': {

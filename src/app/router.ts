@@ -1,4 +1,12 @@
-export type NavKey = 'home' | 'works' | 'discussions' | 'shop' | 'profile' | 'settings' | 'admin';
+export type NavKey =
+  | 'home'
+  | 'works'
+  | 'discussions'
+  | 'tickets'
+  | 'shop'
+  | 'profile'
+  | 'settings'
+  | 'admin';
 
 export type Route =
   | { name: 'home' }
@@ -6,6 +14,9 @@ export type Route =
   | { name: 'work'; id: string }
   | { name: 'discussions' }
   | { name: 'discussion'; id: string }
+  | { name: 'tickets' }
+  | { name: 'ticket'; id: string }
+  | { name: 'ticketNew' }
   | { name: 'profile' }
   | { name: 'account'; handle: string }
   | { name: 'settings' }
@@ -62,6 +73,9 @@ export function parseRoute(hash: string): Route {
       return id ? { name: 'notFound' } : { name: 'admin' };
     case 'shop':
       return id ? { name: 'notFound' } : { name: 'shop' };
+    case 'tickets':
+      if (!id) return { name: 'tickets' };
+      return id === 'new' ? { name: 'ticketNew' } : { name: 'ticket', id };
     default:
       return { name: 'notFound' };
   }
@@ -74,6 +88,8 @@ export function routeKey(route: Route): string {
       return `work/${route.id}`;
     case 'discussion':
       return `discussion/${route.id}`;
+    case 'ticket':
+      return `ticket/${route.id}`;
     case 'account':
       return `account/${route.handle}`;
     default:
@@ -93,6 +109,10 @@ export function navKeyOf(route: Route): NavKey | null {
     case 'discussion':
     case 'discussionNew':
       return 'discussions';
+    case 'tickets':
+    case 'ticket':
+    case 'ticketNew':
+      return 'tickets';
     case 'profile':
     case 'account':
       return 'profile';
@@ -111,6 +131,7 @@ const FOOTER_LABELS: Record<NavKey, string> = {
   home: 'HOME',
   works: 'WORKS',
   discussions: 'DISCUSSION',
+  tickets: 'TICKETS',
   profile: 'PROFILE',
   settings: 'SETTINGS',
   shop: 'SHOP',

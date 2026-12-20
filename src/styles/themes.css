@@ -77,6 +77,7 @@
 :root[data-skin='pixel'] .theme-badge,
 :root[data-skin='pixel'] .announcement-kind,
 :root[data-skin='pixel'] .role-badge,
+:root[data-skin='pixel'] .status-badge,
 :root[data-skin='pixel'] .primary-button,
 :root[data-skin='pixel'] .primary-link,
 :root[data-skin='pixel'] .danger-button,
@@ -137,6 +138,7 @@
 :root[data-skin='pixel'] .section-title,
 :root[data-skin='pixel'] .announcements-heading,
 :root[data-skin='pixel'] .theme-title,
+:root[data-skin='pixel'] .ticket-detail-title,
 :root[data-skin='pixel'] .thread-title,
 :root[data-skin='pixel'] .announcement-title {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'PingFang SC', monospace;
@@ -211,6 +213,7 @@
 :root[data-skin='paper'] .section-title,
 :root[data-skin='paper'] .announcements-heading,
 :root[data-skin='paper'] .theme-title,
+:root[data-skin='paper'] .ticket-detail-title,
 :root[data-skin='paper'] .thread-title,
 :root[data-skin='paper'] .announcement-title {
   font-family: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', serif;

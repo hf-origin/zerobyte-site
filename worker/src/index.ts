@@ -7,6 +7,10 @@ import type {
   IconName,
   ShopState,
   SiteResponse,
+  TicketCategory,
+  TicketDetail,
+  TicketReply,
+  TicketStatus,
   Work,
 } from '../../src/shared/types';
 import {
@@ -30,14 +34,22 @@ import {
 } from './auth';
 import type { Env } from './env';
 import { errorResponse, jsonResponse, preflight, readJson } from './http';
-import { buildSiteContent, mapWorkRow, toAccount } from './repository';
-import type { UserRow, WorkRow } from './repository';
+import {
+  buildSiteContent,
+  mapTicketReplyRow,
+  mapTicketSummaryRow,
+  mapWorkRow,
+  toAccount,
+} from './repository';
+import type { TicketReplyRow, TicketRow, UserRow, WorkRow } from './repository';
 
 export type { Env } from './env';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HANDLE_PATTERN = /^[a-z0-9_-]{3,20}$/;
 const PREVIEW_PATTERN = /^previews\/[A-Za-z0-9][A-Za-z0-9_-]*\/$/;
+const TICKET_STATUSES: readonly TicketStatus[] = ['open', 'processing', 'resolved', 'closed'];
+const TICKET_CATEGORIES: readonly TicketCategory[] = ['issue', 'feature', 'account', 'other'];
 const ALLOWED_ICONS: readonly IconName[] = [
   'code',
   'star',
@@ -324,6 +336,166 @@ async function handleCreateReply(
     createdAt: now,
   };
   return jsonResponse(request, env, { reply }, 201);
+}
+
+const TICKET_SELECT = `SELECT t.*, u.handle AS author_handle,
+  (SELECT COUNT(*) FROM ticket_replies r WHERE r.ticket_id = t.id) AS reply_count
+  FROM tickets t JOIN users u ON u.id = t.author_id`;
+
+function isTicketStatus(value: unknown): value is TicketStatus {
+  return typeof value === 'string' && TICKET_STATUSES.includes(value as TicketStatus);
+}
+
+function isTicketCategory(value: unknown): value is TicketCategory {
+  return typeof value === 'string' && TICKET_CATEGORIES.includes(value as TicketCategory);
+}
+
+async function findTicketRow(env: Env, ticketId: string): Promise<TicketRow | null> {
+  return env.DB.prepare(`${TICKET_SELECT} WHERE t.id = ?`)
+    .bind(ticketId)
+    .first<TicketRow>();
+}
+
+async function loadTicketDetail(env: Env, ticketId: string): Promise<TicketDetail | null> {
+  const row = await findTicketRow(env, ticketId);
+  if (!row) return null;
+  const replies = await env.DB.prepare(
+    `SELECT r.id, r.ticket_id, r.body, r.created_at, u.handle AS author_handle
+     FROM ticket_replies r JOIN users u ON u.id = r.author_id
+     WHERE r.ticket_id = ? ORDER BY r.created_at ASC`,
+  )
+    .bind(ticketId)
+    .all<TicketReplyRow>();
+  return {
+    ...mapTicketSummaryRow(row),
+    body: row.body,
+    repliesList: (replies.results ?? []).map(mapTicketReplyRow),
+  };
+}
+
+async function handleListTickets(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const manager = canAccessAdmin(normalizeRole(user.access_role));
+  const result = manager
+    ? await env.DB.prepare(`${TICKET_SELECT} ORDER BY t.updated_at DESC`).all<TicketRow>()
+    : await env.DB.prepare(`${TICKET_SELECT} WHERE t.author_id = ? ORDER BY t.updated_at DESC`)
+        .bind(user.id)
+        .all<TicketRow>();
+  return jsonResponse(request, env, {
+    tickets: (result.results ?? []).map(mapTicketSummaryRow),
+  });
+}
+
+async function handleCreateTicket(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const title = text(body.title, 120);
+  const content = text(body.body, 4000);
+  const category: TicketCategory = isTicketCategory(body.category) ? body.category : 'other';
+  if (!title) return errorResponse(request, env, 400, '请填写标题');
+  if (!content) return errorResponse(request, env, 400, '请填写详细描述');
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO tickets
+      (id, author_id, title, category, body, status, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, 'open', ?, ?)`,
+  )
+    .bind(id, user.id, title, category, content, now, now)
+    .run();
+  const ticket: TicketDetail = {
+    id,
+    author: user.handle,
+    title,
+    category,
+    body: content,
+    status: 'open',
+    replies: 0,
+    createdAt: now,
+    updatedAt: now,
+    repliesList: [],
+  };
+  return jsonResponse(request, env, { ticket }, 201);
+}
+
+async function handleGetTicket(
+  request: Request,
+  env: Env,
+  ticketId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const row = await findTicketRow(env, ticketId);
+  if (!row) return errorResponse(request, env, 404, '工单不存在');
+  const manager = canAccessAdmin(normalizeRole(user.access_role));
+  if (!manager && row.author_id !== user.id) {
+    return errorResponse(request, env, 403, '没有权限查看该工单');
+  }
+  const ticket = await loadTicketDetail(env, ticketId);
+  if (!ticket) return errorResponse(request, env, 404, '工单不存在');
+  return jsonResponse(request, env, { ticket });
+}
+
+async function handleCreateTicketReply(
+  request: Request,
+  env: Env,
+  ticketId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const row = await findTicketRow(env, ticketId);
+  if (!row) return errorResponse(request, env, 404, '工单不存在');
+  const manager = canAccessAdmin(normalizeRole(user.access_role));
+  if (!manager && row.author_id !== user.id) {
+    return errorResponse(request, env, 403, '没有权限回复该工单');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const content = text(body.body, 3000);
+  if (!content) return errorResponse(request, env, 400, '回复内容不能为空');
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.batch([
+    env.DB.prepare(
+      'INSERT INTO ticket_replies (id, ticket_id, author_id, body, created_at) VALUES (?, ?, ?, ?, ?)',
+    ).bind(id, ticketId, user.id, content, now),
+    env.DB.prepare('UPDATE tickets SET updated_at = ? WHERE id = ?').bind(now, ticketId),
+  ]);
+  const reply: TicketReply = {
+    id,
+    author: user.handle,
+    body: content,
+    createdAt: now,
+  };
+  return jsonResponse(request, env, { reply }, 201);
+}
+
+async function handleUpdateTicketStatus(
+  request: Request,
+  env: Env,
+  ticketId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限修改工单状态');
+  }
+  const existing = await env.DB.prepare('SELECT id FROM tickets WHERE id = ?')
+    .bind(ticketId)
+    .first<{ id: string }>();
+  if (!existing) return errorResponse(request, env, 404, '工单不存在');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  if (!isTicketStatus(body.status)) return errorResponse(request, env, 400, '无效的工单状态');
+  await env.DB.prepare('UPDATE tickets SET status = ?, updated_at = ? WHERE id = ?')
+    .bind(body.status, new Date().toISOString(), ticketId)
+    .run();
+  const ticket = await loadTicketDetail(env, ticketId);
+  if (!ticket) return errorResponse(request, env, 404, '工单不存在');
+  return jsonResponse(request, env, { ticket });
 }
 
 async function handleSetRole(
@@ -709,6 +881,12 @@ export default {
         return handleRedeemTheme(request, env);
       }
 
+      if (pathname === '/api/tickets') {
+        if (method === 'GET') return handleListTickets(request, env);
+        if (method === 'POST') return handleCreateTicket(request, env);
+        return methodNotAllowed(request, env);
+      }
+
       const replyMatch = /^\/api\/discussions\/([^/]+)\/replies$/.exec(pathname);
       if (replyMatch) {
         if (method !== 'POST') return methodNotAllowed(request, env);
@@ -719,6 +897,42 @@ export default {
           // keep raw segment
         }
         return handleCreateReply(request, env, discussionId);
+      }
+
+      const ticketReplyMatch = /^\/api\/tickets\/([^/]+)\/replies$/.exec(pathname);
+      if (ticketReplyMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let ticketId = ticketReplyMatch[1];
+        try {
+          ticketId = decodeURIComponent(ticketId);
+        } catch {
+          // keep raw segment
+        }
+        return handleCreateTicketReply(request, env, ticketId);
+      }
+
+      const ticketStatusMatch = /^\/api\/tickets\/([^/]+)\/status$/.exec(pathname);
+      if (ticketStatusMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let ticketId = ticketStatusMatch[1];
+        try {
+          ticketId = decodeURIComponent(ticketId);
+        } catch {
+          // keep raw segment
+        }
+        return handleUpdateTicketStatus(request, env, ticketId);
+      }
+
+      const ticketMatch = /^\/api\/tickets\/([^/]+)$/.exec(pathname);
+      if (ticketMatch) {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        let ticketId = ticketMatch[1];
+        try {
+          ticketId = decodeURIComponent(ticketId);
+        } catch {
+          // keep raw segment
+        }
+        return handleGetTicket(request, env, ticketId);
       }
 
       const roleMatch = /^\/api\/users\/([^/]+)\/role$/.exec(pathname);

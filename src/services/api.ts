@@ -9,6 +9,8 @@ import type {
   CreateAnnouncementInput,
   CreateDiscussionInput,
   CreateReplyInput,
+  CreateTicketInput,
+  CreateTicketReplyInput,
   CreateWorkInput,
   Discussion,
   DiscussionReply,
@@ -23,6 +25,13 @@ import type {
   SkinId,
   SiteContent,
   SiteResponse,
+  TicketDetail,
+  TicketDetailResponse,
+  TicketListResponse,
+  TicketReply,
+  TicketReplyResponse,
+  TicketSummary,
+  UpdateTicketStatusInput,
   Work,
   WorkResponse,
 } from '../shared/types';
@@ -106,6 +115,11 @@ export interface ContentApi {
   checkIn(): Promise<CheckinResponse>;
   getShop(): Promise<ShopState>;
   redeemTheme(themeId: SkinId): Promise<ShopState>;
+  getTickets(): Promise<TicketSummary[]>;
+  getTicket(id: string): Promise<TicketDetail>;
+  createTicket(input: CreateTicketInput): Promise<TicketDetail>;
+  createTicketReply(ticketId: string, input: CreateTicketReplyInput): Promise<TicketReply>;
+  updateTicketStatus(ticketId: string, input: UpdateTicketStatusInput): Promise<TicketDetail>;
   setRole(handle: string, input: SetRoleInput): Promise<Account>;
   deleteWork(id: string): Promise<void>;
   deleteDiscussion(id: string): Promise<void>;
@@ -171,6 +185,26 @@ export class StaticContentApi implements ContentApi {
   }
 
   redeemTheme(_themeId: SkinId): Promise<ShopState> {
+    return Promise.reject(offlineError());
+  }
+
+  getTickets(): Promise<TicketSummary[]> {
+    return Promise.reject(offlineError());
+  }
+
+  getTicket(_id: string): Promise<TicketDetail> {
+    return Promise.reject(offlineError());
+  }
+
+  createTicket(_input: CreateTicketInput): Promise<TicketDetail> {
+    return Promise.reject(offlineError());
+  }
+
+  createTicketReply(_ticketId: string, _input: CreateTicketReplyInput): Promise<TicketReply> {
+    return Promise.reject(offlineError());
+  }
+
+  updateTicketStatus(_ticketId: string, _input: UpdateTicketStatusInput): Promise<TicketDetail> {
     return Promise.reject(offlineError());
   }
 
@@ -363,6 +397,56 @@ export class HttpContentApi implements ContentApi {
     );
     if (!payload?.shop) throw new ApiError(500, '商店响应异常');
     return payload.shop;
+  }
+
+  async getTickets(): Promise<TicketSummary[]> {
+    const payload = await requestJson<TicketListResponse>(this.baseUrl, '/api/tickets');
+    if (!Array.isArray(payload?.tickets)) throw new ApiError(500, '工单响应异常');
+    return payload.tickets;
+  }
+
+  async getTicket(id: string): Promise<TicketDetail> {
+    const payload = await requestJson<TicketDetailResponse>(
+      this.baseUrl,
+      `/api/tickets/${encodeURIComponent(id)}`,
+    );
+    if (!payload?.ticket) throw new ApiError(500, '工单响应异常');
+    return payload.ticket;
+  }
+
+  async createTicket(input: CreateTicketInput): Promise<TicketDetail> {
+    const payload = await requestJson<TicketDetailResponse>(this.baseUrl, '/api/tickets', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!payload?.ticket) throw new ApiError(500, '工单响应异常');
+    return payload.ticket;
+  }
+
+  async createTicketReply(
+    ticketId: string,
+    input: CreateTicketReplyInput,
+  ): Promise<TicketReply> {
+    const payload = await requestJson<TicketReplyResponse>(
+      this.baseUrl,
+      `/api/tickets/${encodeURIComponent(ticketId)}/replies`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.reply) throw new ApiError(500, '工单回复响应异常');
+    return payload.reply;
+  }
+
+  async updateTicketStatus(
+    ticketId: string,
+    input: UpdateTicketStatusInput,
+  ): Promise<TicketDetail> {
+    const payload = await requestJson<TicketDetailResponse>(
+      this.baseUrl,
+      `/api/tickets/${encodeURIComponent(ticketId)}/status`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.ticket) throw new ApiError(500, '工单响应异常');
+    return payload.ticket;
   }
 
   async setRole(handle: string, input: SetRoleInput): Promise<Account> {
