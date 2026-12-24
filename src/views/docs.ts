@@ -63,6 +63,27 @@ if (!state.loggedIn) {
   await ZerobyteWorks.submitScore(1200);
 }`;
 
+const THEME_EXAMPLE = `{
+  "name": "晨雾蓝",
+  "nameEn": "Morning Mist",
+  "description": "淡蓝白底、柔和边框的清爽主题。",
+  "price": 30,
+  "background": "dots",
+  "headingFont": "sans",
+  "bodyFont": "sans",
+  "cardStyle": "default",
+  "iconSet": "line",
+  "radius": 14,
+  "light": {
+    "bg": "#f4f7fd", "surface": "#ffffff", "text": "#1b2433",
+    "accent": "#3b6ef5", "border": "#dce4f2"
+  },
+  "dark": {
+    "bg": "#0d1320", "surface": "#151e30", "text": "#eaf0ff",
+    "accent": "#8ea8ff", "border": "#26334d"
+  }
+}`;
+
 export function renderWorksBridgeDoc(ctx: ViewContext): ViewResult {
   const { t } = ctx;
   return {
@@ -71,10 +92,12 @@ export function renderWorksBridgeDoc(ctx: ViewContext): ViewResult {
       <div class="page-head">
         <h1 class="page-title">${escapeHtml(t('docs.worksBridgeTitle'))}</h1>
         <div class="page-actions">
+          <a class="text-link" href="#/docs">${escapeHtml(t('docs.backToDocs'))}</a>
           <a class="text-link" href="#/works/new">${escapeHtml(t('works.publish'))}</a>
           <a class="text-link" href="#/works/mine">${escapeHtml(t('works.myWorks'))}</a>
         </div>
       </div>
+      <p class="field-hint doc-agent-links">AI Agent 直读：<a class="text-link" href="/docs/works-bridge-api.md">Markdown 原文</a><a class="text-link" href="/docs/index.json">${escapeHtml(t('docs.agentIndex'))}</a><a class="text-link" href="/llms.txt">llms.txt</a></p>
       <p class="section-hint">本文档面向上传网站作品（.zip / 单文件 .html）的开发者。作品运行在独立预览域名的 iframe 中，通过父页面的作品桥接读取当前站点账号、积分，并在允许的情况下变更积分。作品接口只在作品已通过审核、且在站点的作品详情页预览时可用；在新窗口单独打开预览地址时没有父页面桥接。</p>
 
       <section class="doc-section card">
@@ -201,5 +224,124 @@ export function renderWorksBridgeDoc(ctx: ViewContext): ViewResult {
           <li><strong>如何修改用途或重新提交？</strong> 在「我的作品」中更新作品信息、修改用途说明或重新上传网站；被驳回的作品修改用途后会回到待审核。</li>
         </ul>
       </section>`,
+  };
+}
+
+export function renderDocsIndex(ctx: ViewContext): ViewResult {
+  const { t } = ctx;
+  return {
+    title: t('docs.indexTitle'),
+    html: `<div class="page-head">
+        <h1 class="page-title">${escapeHtml(t('docs.indexTitle'))}</h1>
+        <div class="page-actions">
+          <a class="text-link" href="/docs/index.md">Markdown 索引</a>
+          <a class="text-link" href="/docs/index.json">index.json</a>
+          <a class="text-link" href="/llms.txt">llms.txt</a>
+        </div>
+      </div>
+      <p class="section-hint">所有技术文档均提供纯 Markdown / JSON 原文地址，AI Agent 可直接 HTTP GET 读取，无需 JavaScript 或登录。站点内页面是同一内容的阅读版；Agent 建议先读 <code>/llms.txt</code> 或 <code>/docs/index.json</code>。</p>
+      <div class="doc-index-grid">
+        <article class="doc-index-card card">
+          <h2 class="section-title">${escapeHtml(t('docs.themeAuthoringTitle'))}</h2>
+          <p class="field-hint">主题包 JSON 字段、配色、背景 URL/SVG、主题标志、字体、卡片风格、图标集、校验、提交审核与主题 API。</p>
+          <div class="doc-index-links">
+            <a class="text-link" href="/docs/theme-authoring.md">Markdown 原文</a>
+            <a class="text-link" href="/docs/theme-authoring.schema.json">JSON Schema</a>
+            <a class="text-link" href="#/docs/theme-authoring">在线页面</a>
+          </div>
+        </article>
+        <article class="doc-index-card card">
+          <h2 class="section-title">${escapeHtml(t('docs.worksBridgeTitle'))}</h2>
+          <p class="field-hint">ZerobyteWorks SDK：账号、积分、云存档、排行榜、openLogin、postMessage 协议、代码扫描与作品接口审核。</p>
+          <div class="doc-index-links">
+            <a class="text-link" href="/docs/works-bridge-api.md">Markdown 原文</a>
+            <a class="text-link" href="#/docs/works-bridge">在线页面</a>
+          </div>
+        </article>
+      </div>`,
+  };
+}
+
+export function renderThemeAuthoringDoc(ctx: ViewContext): ViewResult {
+  const { t } = ctx;
+  return {
+    title: t('docs.themeAuthoringTitle'),
+    html: `<a class="back-link" href="#/docs">${escapeHtml(t('docs.backToDocs'))}</a>
+      <div class="page-head">
+        <h1 class="page-title">${escapeHtml(t('docs.themeAuthoringTitle'))}</h1>
+        <div class="page-actions">
+          <a class="text-link" href="/docs/theme-authoring.md">Markdown 原文</a>
+          <a class="text-link" href="/docs/theme-authoring.schema.json">JSON Schema</a>
+          <a class="text-link" href="/docs/index.json">${escapeHtml(t('docs.agentIndex'))}</a>
+        </div>
+      </div>
+      <p class="section-hint">本文档面向为惊澜站点编写主题包的开发者与 AI Agent。主题包是一个 JSON 对象，通过投稿页提交后进入待审核，由站长/管理员审核后进入商店。完整字段、限制与示例以 <code>/docs/theme-authoring.md</code> 和 <code>/docs/theme-authoring.schema.json</code> 为准（纯文本，可直接读取）。</p>
+
+      <section class="doc-section card">
+        <h2 class="section-title">1. 提交流程与审核</h2>
+        <ol class="doc-list">
+          <li>登录后在 <a class="text-link" href="#/themes">投稿主题</a> 粘贴主题包 JSON，提交到 <code>POST /api/theme-submissions</code>（请求体 <code>{ "format": "&lt;JSON 字符串&gt;" }</code>）。</li>
+          <li>提交后状态为 <code>pending</code>；站长/管理员在管理页「主题投稿审核」中通过（<code>approved</code>）或驳回（<code>rejected</code>）。</li>
+          <li>通过后进入 <code>/api/themes</code> 与商店；其他用户购买时，投稿者获得实际支付价格的 70% 作为积分分成（向下取整）。</li>
+          <li>已上架主题可由主题所有者、管理员或站长下架（<code>POST /api/theme-submissions/:id/delist</code> → <code>delisted</code>）；管理员/站长可重新审核上架。</li>
+          <li>商店、审核卡片和「我的投稿」都可点击「预览主题」，地址为 <code>#/themes/preview/&lt;主题 id&gt;</code>，预览不会修改本地设置。</li>
+        </ol>
+      </section>
+
+      <section class="doc-section card">
+        <h2 class="section-title">2. 顶层字段</h2>
+        <div class="doc-table-wrap"><table class="doc-table">
+          <thead><tr><th>字段</th><th>类型</th><th>必填</th><th>约束</th></tr></thead>
+          <tbody>
+            <tr><td><code>name</code></td><td>string</td><td>是</td><td>中文名称，1–40 字符</td></tr>
+            <tr><td><code>nameEn</code></td><td>string</td><td>否</td><td>英文名称，最多 60 字符</td></tr>
+            <tr><td><code>description</code></td><td>string</td><td>是</td><td>中文描述，1–200 字符</td></tr>
+            <tr><td><code>descriptionEn</code></td><td>string</td><td>否</td><td>英文描述，最多 300 字符</td></tr>
+            <tr><td><code>price</code></td><td>integer</td><td>是</td><td>积分价格，1–500 的整数（投稿主题不允许 0）</td></tr>
+            <tr><td><code>light</code> / <code>dark</code></td><td>object</td><td>是</td><td>浅色/深色配色，见第 3 节</td></tr>
+            <tr><td><code>background</code></td><td>string | object</td><td>否</td><td>预设、URL 图片或内联 SVG；缺省 <code>plain</code></td></tr>
+            <tr><td><code>logo</code></td><td>string | object</td><td>否</td><td>主题标志（URL/SVG）；显示在主题卡片/预览，不替换网站 logo</td></tr>
+            <tr><td><code>headingFont</code> / <code>bodyFont</code></td><td>string</td><td>否</td><td><code>sans</code> / <code>serif</code> / <code>mono</code>，缺省 <code>sans</code></td></tr>
+            <tr><td><code>cardStyle</code></td><td>string</td><td>否</td><td><code>default</code> / <code>flat</code> / <code>outline</code> / <code>glass</code>，缺省 <code>default</code></td></tr>
+            <tr><td><code>iconSet</code></td><td>string</td><td>否</td><td><code>line</code> / <code>pixel</code> / <code>christmas</code>，缺省 <code>line</code></td></tr>
+            <tr><td><code>radius</code></td><td>number</td><td>否</td><td>0–32，缺省 14（四舍五入取整）</td></tr>
+          </tbody>
+        </table></div>
+      </section>
+
+      <section class="doc-section card">
+        <h2 class="section-title">3. 配色</h2>
+        <p><code>light</code> 与 <code>dark</code> 都必须包含 5 个必填颜色，格式为 <code>#rrggbb</code>：<code>bg</code>、<code>surface</code>、<code>text</code>、<code>accent</code>、<code>border</code>。</p>
+        <p>可选颜色：<code>sidebarBg</code>（默认 <code>surface</code>）、<code>textSub</code> / <code>textMuted</code>（自动混合）、<code>onAccent</code>（自动对比色）、<code>toggleOff</code>（默认 <code>border</code>）；一旦提供也必须是 6 位十六进制。</p>
+      </section>
+
+      <section class="doc-section card">
+        <h2 class="section-title">4. 背景与主题标志</h2>
+        <ul class="doc-list">
+          <li><strong>background</strong>：<code>"plain" | "dots" | "grid" | "aurora"</code>，或 <code>{ "type": "preset", "value": "dots" }</code>，或 <code>{ "type": "url", "value": "https://…", "size": "cover|contain|auto", "repeat": false }</code>，或 <code>{ "type": "svg", "value": "&lt;svg…&gt;", "size": "auto", "repeat": true }</code>。</li>
+          <li><strong>logo</strong>：<code>{ "type": "url" | "svg", "value": "…" }</code>（也接受字符串 URL）。只显示在主题卡片、缩略图和预览页，<strong>不替换网站左上角 logo</strong>。</li>
+          <li>URL 仅允许 <code>http://</code> / <code>https://</code>，最长 1000 字符；SVG 最长 120000 字符，必须以 <code>&lt;svg</code> 开头（或 XML 声明后接 <code>&lt;svg</code>），拒绝 <code>&lt;script</code>、<code>javascript:</code>、<code>on…=</code> 事件属性。</li>
+          <li><code>size</code> 默认 <code>cover</code>，<code>repeat</code> 默认 <code>false</code>。</li>
+        </ul>
+      </section>
+
+      <section class="doc-section card">
+        <h2 class="section-title">5. 示例（最小可用）</h2>
+        <pre><code>${escapeHtml(THEME_EXAMPLE)}</code></pre>
+        <p class="field-hint">完整示例（SVG 背景与标志、URL 资源、全部可选字段）见 Markdown 文档第 7 节；建议用 JSON Schema 做静态校验。</p>
+      </section>
+
+      <section class="doc-section card">
+        <h2 class="section-title">6. 提交限制与主题 API</h2>
+        <ul class="doc-list">
+          <li><code>format</code> 为 JSON 字符串，最长 300000 字符；必须是合法 JSON（不能有注释/尾随逗号）。</li>
+          <li>校验失败返回 HTTP 400，提示通常为「主题格式不正确，请检查名称、描述、价格和颜色字段」；其他错误包括「JSON 格式不正确」「主题包内容过长」。</li>
+          <li><code>GET /api/themes</code>：公开主题目录（内置主题 + 已通过审核的用户主题，含优惠后价格与 <code>spec</code>）。</li>
+          <li><code>POST /api/theme-submissions</code>：登录用户提交 <code>{ format }</code>；<code>GET /api/theme-submissions?scope=mine|all</code> 查看投稿。</li>
+          <li><code>POST /api/theme-submissions/:id/review</code>：管理员/站长审核 <code>{ status: "approved" | "rejected", note? }</code>。</li>
+          <li><code>POST /api/theme-submissions/:id/delist</code>：管理员/站长/主题所有者下架已上架主题。</li>
+        </ul>
+      </section>
+      <p class="field-hint doc-agent-links">AI Agent 直读：<a class="text-link" href="/docs/theme-authoring.md">/docs/theme-authoring.md</a><a class="text-link" href="/docs/theme-authoring.schema.json">/docs/theme-authoring.schema.json</a><a class="text-link" href="/docs/index.json">/docs/index.json</a><a class="text-link" href="/llms.txt">/llms.txt</a></p>`,
   };
 }

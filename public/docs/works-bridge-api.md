@@ -2,6 +2,8 @@
 
 本文档面向上传网站作品（`.zip` 或单文件 `.html`）的开发者。作品运行在独立预览域名的 iframe 中，通过站点页面提供的作品桥接读取当前账号、积分，并在允许的情况下变更积分。
 
+> AI Agent 直读：本文档的纯文本地址为 `https://jl0.cc.cd/docs/works-bridge-api.md`；全部技术文档清单为 `https://jl0.cc.cd/docs/index.json`（JSON）与 `https://jl0.cc.cd/llms.txt`；主题编写文档为 `https://jl0.cc.cd/docs/theme-authoring.md`。文档不依赖 JavaScript，可直接 HTTP GET。
+
 > 作品接口只在作品**已通过审核**且位于站点的作品详情页 iframe 预览中时可用；在新窗口直接打开预览地址没有父页面桥接。
 
 ## 1. 快速开始

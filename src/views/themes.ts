@@ -207,7 +207,10 @@ export function renderThemeSubmissions(ctx: ViewContext): ViewResult {
     title: t('themes.submitTitle'),
     html: `<div class="page-head">
         <h1 class="page-title">${escapeHtml(t('themes.submitTitle'))}</h1>
-        <a class="primary-link" href="#/shop">${escapeHtml(t('themes.goShop'))}</a>
+        <div class="page-actions">
+          <a class="text-link" href="#/docs/theme-authoring">${escapeHtml(t('docs.themeAuthoringTitle'))}</a>
+          <a class="primary-link" href="#/shop">${escapeHtml(t('themes.goShop'))}</a>
+        </div>
       </div>
       <p class="section-hint">${escapeHtml(t('themes.submitHint', { percent }))}</p>
       <form class="form-card card theme-submit-form" data-form="theme-submit">

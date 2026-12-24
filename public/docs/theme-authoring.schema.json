@@ -1,0 +1,93 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://jl0.cc.cd/docs/theme-authoring.schema.json",
+  "title": "Jinglan theme pack",
+  "description": "Theme pack accepted by POST /api/theme-submissions (wrapped in { format: JSON.stringify(themePack) }). Final validation is performed server-side.",
+  "type": "object",
+  "required": ["name", "description", "price", "light", "dark"],
+  "properties": {
+    "name": { "type": "string", "minLength": 1, "maxLength": 40 },
+    "nameEn": { "type": "string", "maxLength": 60 },
+    "description": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "descriptionEn": { "type": "string", "maxLength": 300 },
+    "price": { "type": "integer", "minimum": 1, "maximum": 500 },
+    "light": { "$ref": "#/$defs/colors" },
+    "dark": { "$ref": "#/$defs/colors" },
+    "background": {
+      "description": "Preset string, explicit preset, remote URL image, or inline SVG.",
+      "oneOf": [
+        { "type": "string", "enum": ["plain", "dots", "grid", "aurora"] },
+        {
+          "type": "object",
+          "required": ["type", "value"],
+          "properties": {
+            "type": { "const": "preset" },
+            "value": { "type": "string", "enum": ["plain", "dots", "grid", "aurora"] }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "value"],
+          "properties": {
+            "type": { "const": "url" },
+            "value": { "type": "string", "maxLength": 1000, "pattern": "^https?://" },
+            "size": { "enum": ["cover", "contain", "auto"], "default": "cover" },
+            "repeat": { "type": "boolean", "default": false }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["type", "value"],
+          "properties": {
+            "type": { "const": "svg" },
+            "value": {
+              "type": "string",
+              "maxLength": 120000,
+              "description": "Must start with <svg or an XML declaration followed by <svg; <script, javascript: and on...= event attributes are rejected."
+            },
+            "size": { "enum": ["cover", "contain", "auto"], "default": "cover" },
+            "repeat": { "type": "boolean", "default": false }
+          }
+        }
+      ]
+    },
+    "logo": {
+      "description": "Theme emblem shown on theme cards and previews (does not replace the site brand logo). A string is treated as an image URL.",
+      "oneOf": [
+        { "type": "string", "maxLength": 1000 },
+        {
+          "type": "object",
+          "required": ["type", "value"],
+          "properties": {
+            "type": { "enum": ["url", "svg"] },
+            "value": { "type": "string", "maxLength": 120000 }
+          }
+        }
+      ]
+    },
+    "headingFont": { "enum": ["sans", "serif", "mono"], "default": "sans" },
+    "bodyFont": { "enum": ["sans", "serif", "mono"], "default": "sans" },
+    "cardStyle": { "enum": ["default", "flat", "outline", "glass"], "default": "default" },
+    "iconSet": { "enum": ["line", "pixel", "christmas"], "default": "line" },
+    "radius": { "type": "number", "minimum": 0, "maximum": 32, "default": 14 }
+  },
+  "$defs": {
+    "colors": {
+      "type": "object",
+      "required": ["bg", "surface", "text", "accent", "border"],
+      "properties": {
+        "bg": { "$ref": "#/$defs/hex" },
+        "surface": { "$ref": "#/$defs/hex" },
+        "text": { "$ref": "#/$defs/hex" },
+        "accent": { "$ref": "#/$defs/hex" },
+        "border": { "$ref": "#/$defs/hex" },
+        "sidebarBg": { "$ref": "#/$defs/hex" },
+        "textSub": { "$ref": "#/$defs/hex" },
+        "textMuted": { "$ref": "#/$defs/hex" },
+        "onAccent": { "$ref": "#/$defs/hex" },
+        "toggleOff": { "$ref": "#/$defs/hex" }
+      }
+    },
+    "hex": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" }
+  }
+}

@@ -1,0 +1,16 @@
+# 惊澜 JING LAN
+
+> 站点技术文档与接口入口。所有文档均为纯 Markdown / JSON，可直接 HTTP GET，无需 JavaScript 或登录。
+
+## 技术文档
+
+- [主题编写技术文档](https://jl0.cc.cd/docs/theme-authoring.md): 主题包 JSON 字段、背景/标志 URL 与 SVG、字体、卡片风格、图标集、校验、提交审核与主题 API。JSON Schema: https://jl0.cc.cd/docs/theme-authoring.schema.json
+- [作品接口技术文档](https://jl0.cc.cd/docs/works-bridge-api.md): ZerobyteWorks SDK（账号、积分、云存档、排行榜、openLogin）、postMessage 协议、评分扫描、审核与站点 API。
+- [技术文档清单 JSON](https://jl0.cc.cd/docs/index.json): 机器可读的文档目录（标题、纯文本地址、Schema、页面地址）。
+- [技术文档索引 Markdown](https://jl0.cc.cd/docs/index.md): 同上，供人和 Agent 读取。
+
+## 资源
+
+- [作品端 SDK](https://jl0.cc.cd/works-bridge.js)
+- [站点主页](https://jl0.cc.cd/)
+- [站点 API 基地址](https://api.jl0.cc.cd)

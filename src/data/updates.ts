@@ -7,12 +7,23 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-theme-authoring-docs',
+    kind: 'update',
+    title: { zh: '主题编写技术文档上线，技术文档支持 AI Agent 直读', en: 'Theme authoring guide and agent-readable technical docs are live' },
+    body: {
+      zh: '新增《主题编写技术文档》与 JSON Schema；所有技术文档现在都提供纯 Markdown / JSON 原文，AI Agent 可直接 HTTP GET 读取，无需 JavaScript：主题文档 https://jl0.cc.cd/docs/theme-authoring.md（Schema：/docs/theme-authoring.schema.json），作品接口文档 https://jl0.cc.cd/docs/works-bridge-api.md，全部文档清单 /docs/index.json，站点索引 /llms.txt。站点内也有阅读页：/docs/theme-authoring 与 /docs。',
+      en: 'A new Theme Authoring guide and JSON Schema are available. All technical docs now have raw Markdown / JSON URLs that AI agents can HTTP GET directly without JavaScript: theme guide https://jl0.cc.cd/docs/theme-authoring.md (schema: /docs/theme-authoring.schema.json), works API guide https://jl0.cc.cd/docs/works-bridge-api.md, full document manifest /docs/index.json, and site index /llms.txt. Human-readable pages: /docs/theme-authoring and /docs.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T13:30:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-work-save-leaderboard',
     kind: 'update',
     title: { zh: '云存档、排行榜与 openLogin 作品接口上线（暂只对站长开放）', en: 'Cloud saves, leaderboards and openLogin are live (owner-only for now)' },
     body: {
-      zh: '作品接口新增：account.id；可选 workId 的 getSave / setSave / onSaveChange（云存档）；可选 openLogin（未登录时跳转站点登录，登录后自动回到作品）；可选排行榜 getLeaderboard / submitScore。云存档与排行榜目前仅对站长账号（owner）开放，其他账号调用返回 403；account.id 与 openLogin 对所有作品接口开放。使用接口的作品仍需填写用途并通过审核。文档已更新：站点 #/docs/works-bridge 与 docs/works-bridge-api.md。',
-      en: 'New works APIs: account.id; getSave / setSave / onSaveChange cloud saves with optional workId; optional openLogin (redirects to site login and returns to the work); optional leaderboard getLeaderboard / submitScore. Cloud saves and leaderboards are currently limited to the owner account (other accounts get 403); account.id and openLogin are available to all works using the API. Works using the API still require a purpose statement and review. Docs updated at #/docs/works-bridge and docs/works-bridge-api.md.',
+      zh: '作品接口新增：account.id；可选 workId 的 getSave / setSave / onSaveChange（云存档）；可选 openLogin（未登录时跳转站点登录，登录后自动回到作品）；可选排行榜 getLeaderboard / submitScore。云存档与排行榜目前仅对站长账号（owner）开放，其他账号调用返回 403；account.id 与 openLogin 对所有作品接口开放。使用接口的作品仍需填写用途并通过审核。文档已更新：站点 #/docs/works-bridge 与 https://jl0.cc.cd/docs/works-bridge-api.md。',
+      en: 'New works APIs: account.id; getSave / setSave / onSaveChange cloud saves with optional workId; optional openLogin (redirects to site login and returns to the work); optional leaderboard getLeaderboard / submitScore. Cloud saves and leaderboards are currently limited to the owner account (other accounts get 403); account.id and openLogin are available to all works using the API. Works using the API still require a purpose statement and review. Docs updated at #/docs/works-bridge and https://jl0.cc.cd/docs/works-bridge-api.md.',
     },
     author: 'system',
     createdAt: '2026-12-24T13:10:00.000Z',
@@ -44,8 +55,8 @@ export const siteUpdates: Announcement[] = [
     kind: 'update',
     title: { zh: '作品接口与作品审核上线', en: 'Works API and API review are live' },
     body: {
-      zh: '上传网站作品可通过 /works-bridge.js（ZerobyteWorks）同步当前站点账号与积分，并在审核通过后变更积分。代码中检测到作品接口使用时，作品不会直接发布：需填写接口使用情况及用处并提交站长/管理员审核；程序会自动扫描代码并列出使用接口的文件、行号和代码片段。作品接口技术文档：站点 #/docs/works-bridge，仓库 docs/works-bridge-api.md。',
-      en: 'Uploaded websites can include /works-bridge.js (ZerobyteWorks) to sync the signed-in site account and points, and change points once approved. Works whose code uses the API are not published directly: a usage and purpose statement is required, and the work is submitted to the owner/admin for review. The site scans the code automatically and lists files, line numbers and snippets that use the API. Documentation: #/docs/works-bridge on the site and docs/works-bridge-api.md in the repo.',
+      zh: '上传网站作品可通过 /works-bridge.js（ZerobyteWorks）同步当前站点账号与积分，并在审核通过后变更积分。代码中检测到作品接口使用时，作品不会直接发布：需填写接口使用情况及用处并提交站长/管理员审核；程序会自动扫描代码并列出使用接口的文件、行号和代码片段。作品接口技术文档：站点 #/docs/works-bridge，纯文本 https://jl0.cc.cd/docs/works-bridge-api.md。',
+      en: 'Uploaded websites can include /works-bridge.js (ZerobyteWorks) to sync the signed-in site account and points, and change points once approved. Works whose code uses the API are not published directly: a usage and purpose statement is required, and the work is submitted to the owner/admin for review. The site scans the code automatically and lists files, line numbers and snippets that use the API. Documentation: #/docs/works-bridge on the site and https://jl0.cc.cd/docs/works-bridge-api.md as plain text.',
     },
     author: 'system',
     createdAt: '2026-12-24T12:30:00.000Z',

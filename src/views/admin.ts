@@ -122,7 +122,7 @@ function renderThemeReviewSection(ctx: ViewContext): string {
   }
   return `<section class="admin-section" id="admin-themes" aria-labelledby="admin-themes-title">
     <h2 class="section-title" id="admin-themes-title">${escapeHtml(t('themes.reviewTitle'))}</h2>
-    <p class="section-hint">${escapeHtml(t('themes.reviewHint'))}</p>
+    <p class="section-hint">${escapeHtml(t('themes.reviewHint'))} <a class="text-link" href="#/docs/theme-authoring">${escapeHtml(t('docs.themeAuthoringTitle'))}</a></p>
     ${body}
   </section>`;
 }

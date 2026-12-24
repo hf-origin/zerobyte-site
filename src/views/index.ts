@@ -16,7 +16,7 @@ import { renderThemePreview, renderThemeSubmissions } from './themes';
 import { renderTickets, renderTicketDetail, renderTicketNew } from './tickets';
 import { renderWorks, renderWorkDetail, renderWorkNew } from './works';
 import { renderMyWorks, renderWorkEdit } from './my-works';
-import { renderWorksBridgeDoc } from './docs';
+import { renderDocsIndex, renderThemeAuthoringDoc, renderWorksBridgeDoc } from './docs';
 
 export type { ViewContext, ViewResult } from './context';
 
@@ -86,6 +86,10 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       return renderThemePreview(ctx);
     case 'docsWorksBridge':
       return renderWorksBridgeDoc(ctx);
+    case 'docsIndex':
+      return renderDocsIndex(ctx);
+    case 'docsThemeAuthoring':
+      return renderThemeAuthoringDoc(ctx);
     case 'admin':
       return renderAdmin(ctx);
     case 'notFound':

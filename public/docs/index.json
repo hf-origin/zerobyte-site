@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "site": "https://jl0.cc.cd",
+  "updatedAt": "2026-12-24T13:20:00.000Z",
+  "docs": [
+    {
+      "id": "theme-authoring",
+      "title": "主题编写技术文档",
+      "format": "markdown",
+      "url": "https://jl0.cc.cd/docs/theme-authoring.md",
+      "schema": "https://jl0.cc.cd/docs/theme-authoring.schema.json",
+      "page": "https://jl0.cc.cd/#/docs/theme-authoring",
+      "summary": "主题包 JSON 格式、字段约束、背景/标志 URL/SVG、校验、提交审核与 API。"
+    },
+    {
+      "id": "works-bridge-api",
+      "title": "作品接口技术文档",
+      "format": "markdown",
+      "url": "https://jl0.cc.cd/docs/works-bridge-api.md",
+      "page": "https://jl0.cc.cd/#/docs/works-bridge",
+      "summary": "ZerobyteWorks SDK、账号/积分/云存档/排行榜/openLogin、postMessage 协议、审核与站点 API。"
+    }
+  ]
+}
