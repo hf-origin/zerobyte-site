@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-lingxiang-account-cloud-save',
+    kind: 'update',
+    title: { zh: '《铃响之前》接入站点账号与云存档', en: 'Lingxiang Before the Bell now uses site accounts and cloud saves' },
+    body: {
+      zh: '《铃响之前》已接入作品桥接：在 jl0 作品详情页 iframe 中可直接使用当前站点账号，并读取/保存云存档（战绩、英雄熟练度、成就、每日挑战、最近队友、出装预设）。未登录时继续使用本地存档，登录后自动合并。手动预览目录不开放作品接口；请更新作品上传并通过接口用途审核后在作品详情页预览使用。',
+      en: 'Lingxiang Before the Bell now uses the works bridge: inside the jl0 work detail iframe it uses the signed-in site account and reads/saves cloud progress (match history, hero mastery, achievements, daily challenges, recent teammates and builds). Local progress remains available when signed out and merges after sign-in. Manual preview directories do not expose the works API; update and approve the uploaded work before using it in the work detail preview.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T13:55:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-work-save-owner-authored',
     kind: 'update',
     title: { zh: '云存档与排行榜改为仅限站长作品开放，作品内所有登录用户可用', en: 'Cloud saves and leaderboards are now open to owner-authored works, usable by all signed-in users' },

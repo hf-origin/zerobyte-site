@@ -2969,6 +2969,10 @@ body.mobile .recent-mates-head { font-size: 10px; }
 .result-scoreboard table { table-layout: fixed; }
 .result-scoreboard th:nth-child(1), .result-scoreboard td:nth-child(1) { width: 36%; }
 
+/* 站点账号 / 云存档 */
+#btn-account { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#btn-account.synced { color: rgba(180, 235, 210, .85); }
+
 </style>
 </head>
 <body>
@@ -3158,13 +3162,14 @@ body.mobile .recent-mates-head { font-size: 10px; }
 
         <div class="title-bottom">
           <div class="title-tools">
+            <button id="btn-account" class="title-tool">账号</button>
             <button id="btn-settings" class="title-tool">设置</button>
             <button id="btn-help" class="title-tool">帮助</button>
             <button id="btn-changelog" class="title-tool">更新日志</button>
             <button id="btn-history" class="title-tool">战绩</button>
             <button id="btn-ui-mode" class="title-tool icon-tool" aria-label="切换界面" title="切换移动端 / 桌面端界面"><span class="ui-mode-icon" aria-hidden="true"></span></button>
           </div>
-          <div class="title-ver">v1.8.0</div>
+          <div class="title-ver">v2.0.0</div>
         </div>
       </div>
     </div>
@@ -3496,7 +3501,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       <div class="changelog-head">
         <div>
           <h3>更新日志</h3>
-          <p class="tiny">0.9.0 之前的条目按开发阶段补录 · 当前 v1.8.0</p>
+          <p class="tiny">0.9.0 之前的条目按开发阶段补录 · 当前 v2.0.0</p>
         </div>
         <button id="btn-changelog-close" class="btn ghost">关闭</button>
       </div>
@@ -3508,6 +3513,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
   <pre id="selftest-out" class="hidden"></pre>
 </div>
 <script src="/intro/intro.js"></script>
+<script src="https://jl0.cc.cd/works-bridge.js"></script>
 <script>
 "use strict";
 (() => {
@@ -4088,7 +4094,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "chaoran_suit",
       name: "\u8D85\u7136\u7684\u5957",
       short: "\u5957",
-      price: 1e3,
+      price: 1400,
       color: "#8b6fd8",
       desc: "+35 \u62A4\u7532\u3001+220 \u751F\u547D\uFF1B\u8D85\u7136\u4E13\u5C5E\uFF1AR \u65A9\u6740\u7EBF 45%\uFF0C\u4F24\u5BB3 \xD71.8\uFF0C\u51FB\u6740\u8FD4\u8FD8 30% \u51B7\u5374\uFF1B\u4E3B\u52A8\uFF1A\u6062\u590D 300 \u751F\u547D\uFF0C\u4E0B\u4E00\u6B21\u666E\u653B\u4F24\u5BB3 +100%\uFF0C\u4F7F\u7528\u540E\u6D88\u8017",
       stats: { armor: 35, hp: 220 },
@@ -4100,7 +4106,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "laokao_gate",
       name: "\u8001\u5C3B\u7684\u95F8\u673A",
       short: "\u95F8",
-      price: 1e3,
+      price: 1600,
       color: "#7a8fa6",
       desc: "+25 \u62A4\u7532\u3001+250 \u751F\u547D\uFF1B\u8001\u5C3B\u4E13\u5C5E\uFF1A\u989D\u5916 +25 \u62A4\u7532\u3001+300 \u751F\u547D",
       stats: { armor: 25, hp: 250 },
@@ -4111,7 +4117,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "zhaoze_wig",
       name: "\u6CBC\u6CFD\u7684\u5047\u53D1",
       short: "\u53D1",
-      price: 1e3,
+      price: 1400,
       color: "#8b6fd8",
       desc: "+30 \u6CD5\u5F3A\uFF1B\u6CBC\u6CFD\u4E13\u5C5E\uFF1A\u989D\u5916 +25 \u6CD5\u5F3A\u3001+10% \u51B7\u5374\u7F29\u51CF",
       stats: { ap: 30 },
@@ -4122,7 +4128,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "jiao_socks",
       name: "\u811A\u7684\u889C\u5B50",
       short: "\u889C",
-      price: 1e3,
+      price: 1400,
       color: "#d97a4a",
       desc: "+8% \u79FB\u901F\uFF1B\u811A\u4E13\u5C5E\uFF1A\u989D\u5916 +5% \u79FB\u901F\u3001+15% \u653B\u901F",
       stats: { speed: 0.08 },
@@ -4133,19 +4139,19 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "atai_basin",
       name: "\u963F\u592A\u7684\u76C6",
       short: "\u76C6",
-      price: 1e3,
+      price: 1400,
       color: "#c9a227",
-      desc: "+20 \u653B\u51FB\uFF1B\u963F\u592A\u4E13\u5C5E\uFF1A\u989D\u5916 +20 \u653B\u51FB\u3001+15% \u653B\u901F\uFF1B\u4E3B\u52A8\uFF1A20 \u79D2\u5185\u79FB\u901F\u964D\u4E3A 40%\u3001\u653B\u901F +50%\u3001\u751F\u547D\u4E0A\u9650 +500\uFF0860 \u79D2\uFF09",
+      desc: "+20 \u653B\u51FB\uFF1B\u963F\u592A\u4E13\u5C5E\uFF1A\u989D\u5916 +20 \u653B\u51FB\u3001+15% \u653B\u901F\uFF1B\u4E3B\u52A8\uFF1A12 \u79D2\u5185\u79FB\u901F\u964D\u4E3A 60%\u3001\u653B\u901F +50%\u3001\u751F\u547D\u4E0A\u9650 +500\uFF0860 \u79D2\uFF09",
       stats: { ad: 20 },
       heroId: "atai",
       heroStats: { ad: 20, atkSpeed: 0.15 },
-      active: { name: "\u5F00\u76C6", cd: 60, desc: "20 \u79D2\u5185\u79FB\u901F\u964D\u4E3A 40%\u3001\u653B\u901F +50%\u3001\u751F\u547D\u4E0A\u9650 +500", kind: "atai" }
+      active: { name: "\u5F00\u76C6", cd: 60, desc: "12 \u79D2\u5185\u79FB\u901F\u964D\u4E3A 60%\u3001\u653B\u901F +50%\u3001\u751F\u547D\u4E0A\u9650 +500", kind: "atai" }
     },
     {
       id: "huohua_yu",
       name: "\u706B\u534E\u7684\u4F59\u524D\u5C3B",
       short: "\u5C3B",
-      price: 1e3,
+      price: 1500,
       color: "#3FAF9B",
       desc: "+260 \u751F\u547D\uFF1B\u706B\u534E\u4E13\u5C5E\uFF1A\u989D\u5916 +300 \u751F\u547D\u3001+6 \u751F\u547D/\u79D2",
       stats: { hp: 260 },
@@ -4156,7 +4162,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "old_cane",
       name: "\u8001\u5E74\u4EBA\u7684\u62D0\u6756",
       short: "\u6756",
-      price: 1e3,
+      price: 1500,
       color: "#8b6fd8",
       desc: "+30 \u6CD5\u5F3A\uFF1B\u8001\u5E74\u4EBA\u4E13\u5C5E\uFF1A\u989D\u5916 +30 \u6CD5\u5F3A\u3001+12% \u51B7\u5374\u7F29\u51CF",
       stats: { ap: 30 },
@@ -4167,7 +4173,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "dazhuang_pizza",
       name: "\u5927\u58EE\u7684\u6BD4\u8428",
       short: "\u62AB",
-      price: 1e3,
+      price: 1500,
       color: "#d97a4a",
       desc: "+260 \u751F\u547D\uFF1B\u5927\u58EE\u4E13\u5C5E\uFF1A\u989D\u5916 +300 \u751F\u547D\u3001+15 \u653B\u51FB",
       stats: { hp: 260 },
@@ -4178,7 +4184,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "messi_cushion",
       name: "\u6885\u897F\u7684\u5750\u57AB",
       short: "\u57AB",
-      price: 1e3,
+      price: 1300,
       color: "#3FAF9B",
       desc: "+18 \u653B\u51FB\uFF1B\u6885\u897F\u4E13\u5C5E\uFF1A\u989D\u5916 +18 \u653B\u51FB\u3001+12% \u653B\u901F",
       stats: { ad: 18 },
@@ -4189,7 +4195,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "cyj_nose",
       name: "\u7A0B\u54AC\u91D1\u7684\u7C89\u9F3B",
       short: "\u9F3B",
-      price: 1e3,
+      price: 1400,
       color: "#8b6fd8",
       desc: "+30 \u6CD5\u5F3A\uFF1B\u7A0B\u54AC\u91D1\u4E13\u5C5E\uFF1A\u989D\u5916 +25 \u6CD5\u5F3A\u3001+10% \u51B7\u5374\u7F29\u51CF",
       stats: { ap: 30 },
@@ -4200,7 +4206,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "xpp_bee",
       name: "\u9999\u98D8\u98D8\u7684\u5C0F\u871C\u8702",
       short: "\u8702",
-      price: 1e3,
+      price: 1300,
       color: "#d9b23a",
       desc: "+18 \u653B\u51FB\uFF1B\u9999\u98D8\u98D8\u4E13\u5C5E\uFF1A\u989D\u5916 +15 \u653B\u51FB\u3001+12% \u653B\u901F",
       stats: { ad: 18 },
@@ -4211,7 +4217,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "hongchang_bun",
       name: "\u7EA2\u80A0\u7684\u5305\u5B50",
       short: "\u5305",
-      price: 1e3,
+      price: 1500,
       color: "#d97a4a",
       desc: "+260 \u751F\u547D\uFF1B\u7EA2\u80A0\u4E13\u5C5E\uFF1A\u989D\u5916 +300 \u751F\u547D\u3001+15 \u62A4\u7532",
       stats: { hp: 260 },
@@ -4222,7 +4228,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "zhonggang_ruler",
       name: "\u4E2D\u521A\u7684\u6212\u5C3A",
       short: "\u5C3A",
-      price: 2500,
+      price: 2e3,
       color: "#7a8fa6",
       desc: "+25 \u62A4\u7532\u3001+150 \u751F\u547D\uFF1B\u4E2D\u521A\u4E13\u5C5E\uFF1A\u989D\u5916 +25 \u62A4\u7532\u3001+200 \u751F\u547D\uFF1B\u4E3B\u52A8\uFF1A\u4E0B\u4E00\u6B21\u666E\u653B\u628A\u654C\u4EBA\u5F53\u524D\u751F\u547D\u538B\u5230 30%\uFF0C\u4F7F\u7528\u540E\u53D8\u6210\u65AD\u6212\u5C3A",
       stats: { armor: 25, hp: 150 },
@@ -4247,7 +4253,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "wangdi_folder",
       name: "\u738B\u4E3B\u4EFB\u7684\u6587\u4EF6\u5939",
       short: "\u5939",
-      price: 1e3,
+      price: 1600,
       color: "#7a8fa6",
       desc: "+260 \u751F\u547D\u3001+15 \u62A4\u7532\uFF1B\u738B\u4E3B\u4EFB\u4E13\u5C5E\uFF1A\u989D\u5916 +300 \u751F\u547D\u3001+20 \u9B54\u6297",
       stats: { hp: 260, armor: 15 },
@@ -4258,7 +4264,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "shitang_spoon",
       name: "\u98DF\u5802\u8001\u5934\u7684\u52FA\u5B50",
       short: "\u52FA",
-      price: 1e3,
+      price: 1500,
       color: "#c9a227",
       desc: "+20 \u653B\u51FB\u3001+120 \u751F\u547D\uFF1B\u98DF\u5802\u8001\u5934\u4E13\u5C5E\uFF1A\u989D\u5916 +20 \u653B\u51FB\u3001+200 \u751F\u547D",
       stats: { ad: 20, hp: 120 },
@@ -4269,19 +4275,19 @@ body.mobile .recent-mates-head { font-size: 10px; }
       id: "dajiuma_truth",
       name: "\u5927\u8205\u5988\u7684\u771F\u5FC3\u8BDD\u5927\u5192\u9669",
       short: "\u771F",
-      price: 3e3,
+      price: 2200,
       color: "#8b6fd8",
-      desc: "+30 \u6CD5\u5F3A\u3001+120 \u751F\u547D\uFF1B\u5927\u8205\u5988\u4E13\u5C5E\uFF1A\u989D\u5916 +20 \u6CD5\u5F3A\u3001+200 \u751F\u547D\u3001+5 \u751F\u547D/\u79D2\uFF1B\u4E3B\u52A8\uFF1A\u5168\u5C4F\u51B2\u51FB\u6CE2\uFF0C\u5BF9\u654C\u65B9\u82F1\u96C4\u548C\u5C0F\u5175\u9020\u6210 200 \u4F24\u5BB3\uFF0C\u4F7F\u7528\u540E\u6D88\u8017",
+      desc: "+30 \u6CD5\u5F3A\u3001+120 \u751F\u547D\uFF1B\u5927\u8205\u5988\u4E13\u5C5E\uFF1A\u989D\u5916 +20 \u6CD5\u5F3A\u3001+200 \u751F\u547D\u3001+5 \u751F\u547D/\u79D2\uFF1B\u4E3B\u52A8\uFF1A\u5168\u5C4F\u51B2\u51FB\u6CE2\uFF0C\u5BF9\u654C\u65B9\u82F1\u96C4\u548C\u5C0F\u5175\u9020\u6210 250 \u4F24\u5BB3\uFF0C\u4F7F\u7528\u540E\u6D88\u8017",
       stats: { ap: 30, hp: 120 },
       heroId: "dajiuma",
       heroStats: { ap: 20, hp: 200, hpRegen: 5 },
-      active: { name: "\u5927\u5192\u9669", cd: 0, desc: "\u5168\u5C4F\u51B2\u51FB\u6CE2\uFF0C\u5BF9\u654C\u65B9\u82F1\u96C4\u548C\u5C0F\u5175\u9020\u6210 200 \u4F24\u5BB3\uFF1B\u4F7F\u7528\u540E\u6D88\u8017\u88C5\u5907", kind: "dajiuma" }
+      active: { name: "\u5927\u5192\u9669", cd: 0, desc: "\u5168\u5C4F\u51B2\u51FB\u6CE2\uFF0C\u5BF9\u654C\u65B9\u82F1\u96C4\u548C\u5C0F\u5175\u9020\u6210 250 \u4F24\u5BB3\uFF1B\u4F7F\u7528\u540E\u6D88\u8017\u88C5\u5907", kind: "dajiuma" }
     },
     {
       id: "erjiu_cup",
       name: "\u4E8C\u8205\u5988\u7684\u84DD\u8272\u6C34\u676F",
       short: "\u676F",
-      price: 1e3,
+      price: 1600,
       color: "#4a90d9",
       desc: "+260 \u751F\u547D\u3001+15 \u62A4\u7532\uFF1B\u4E8C\u8205\u5988\u4E13\u5C5E\uFF1A\u989D\u5916 +300 \u751F\u547D\u3001+20 \u62A4\u7532",
       stats: { hp: 260, armor: 15 },
@@ -4830,7 +4836,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
         const slow2 = hasBuff(u, "slowImmune") ? 0 : clamp(buffMax(u, "slow"), 0, 0.85);
         const haste = buffVal(u, "haste") + buffVal(u, "yugan") + buffVal(u, "carryHaste") + itemMods(u).speed;
         const raw2 = Math.max(40, base * (1 + haste - slow2));
-        return hasBuff(u, "atai_basin") ? Math.max(40, raw2 * 0.4) : raw2;
+        return hasBuff(u, "atai_basin") ? Math.max(40, raw2 * 0.6) : raw2;
       }
       case "atkSpeed":
         const raw = clamp(base * (1 + buffVal(u, "atkspeed") + itemMods(u).atkSpeed), 0.15, 3);
@@ -5557,9 +5563,9 @@ body.mobile .recent-mates-head { font-size: 10px; }
       if (hasBuff(u, "atai_basin")) return false;
       u.maxHp += 500;
       u.hp += 500;
-      addBuff(w, u, u, "atai_basin", 20, 500);
+      addBuff(w, u, u, "atai_basin", 12, 500);
       floatText(w, { x: u.pos.x, y: u.pos.y - u.radius - 30 }, "\u5F00\u76C6\uFF01\u653B\u901F\u2191 \u79FB\u901F\u2193", "#c9a227", 16);
-      after(w, 20, () => {
+      after(w, 12, () => {
         removeBuff(u, "atai_basin");
         u.maxHp = Math.max(1, u.maxHp - 500);
         u.hp = Math.min(u.hp, u.maxHp);
@@ -5597,7 +5603,7 @@ body.mobile .recent-mates-head { font-size: 10px; }
         return false;
       }
       const enemies = w.units.filter((t) => !t.dead && t.team !== u.team && (t.kind === "hero" || t.kind === "minion"));
-      for (const t of enemies) damage(w, u, t, 200, "true", { skill: true });
+      for (const t of enemies) damage(w, u, t, 250, "true", { skill: true });
       w.particles.push({ pos: { ...u.pos }, vel: { x: 0, y: 0 }, life: 0.7, maxLife: 0.7, color: "#8b6fd8", size: 340, kind: "ring" });
       floatText(w, { x: u.pos.x, y: u.pos.y - u.radius - 34 }, "\u771F\u5FC3\u8BDD\u5927\u5192\u9669\uFF01\u5168\u5C4F 200", "#8b6fd8", 16);
       removeItemAt(u, slot);
@@ -5611,7 +5617,16 @@ body.mobile .recent-mates-head { font-size: 10px; }
     if (u.kind !== "hero" || u.isPlayer) return;
     u.itemIds = u.itemIds ?? [];
     if (u.itemIds.length >= 6) return;
-    const build = AI_BUILDS[u.role ?? "fighter"] ?? AI_BUILDS.fighter;
+    if (u.hp / Math.max(1, u.maxHp) < 0.58 && !u.itemIds.includes("bandaid") && u.gold >= 400) {
+      if (buyItem(w, u, "bandaid")) return;
+    }
+    const base = AI_BUILDS[u.role ?? "fighter"] ?? AI_BUILDS.fighter;
+    const build = [...base];
+    const heroItem = ITEMS.find((x) => x.heroId === u.heroId && !x.hidden);
+    if (heroItem && !build.includes(heroItem.id)) {
+      const insertAt = heroItem.price >= 2e3 ? 3 : 2;
+      build.splice(Math.min(insertAt, build.length), 0, heroItem.id);
+    }
     for (const id of build) {
       if (u.itemIds.includes(id)) continue;
       const def = ITEM_MAP[id];
@@ -8576,6 +8591,16 @@ body.mobile .recent-mates-head { font-size: 10px; }
       const all = loadBuilds();
       all[heroId] = [...items].slice(0, 6);
       localStorage.setItem(KEY2, JSON.stringify(all));
+      try {
+        window.dispatchEvent(new CustomEvent("lx:builds-saved"));
+      } catch {
+      }
+    } catch {
+    }
+  }
+  function replaceBuilds(all) {
+    try {
+      localStorage.setItem(KEY2, JSON.stringify(all));
     } catch {
     }
   }
@@ -9523,7 +9548,18 @@ body.mobile .recent-mates-head { font-size: 10px; }
       localStorage.setItem(KEY3, JSON.stringify(trimmed));
     } catch {
     }
+    try {
+      window.dispatchEvent(new CustomEvent("lx:recent-saved"));
+    } catch {
+    }
     return trimmed;
+  }
+  function replaceRecentMates(list) {
+    const trimmed = list.slice(0, MAX);
+    try {
+      localStorage.setItem(KEY3, JSON.stringify(trimmed));
+    } catch {
+    }
   }
   function relativeMateTime(at) {
     const diff = Math.max(0, Date.now() - at);
@@ -10219,6 +10255,259 @@ body.mobile .recent-mates-head { font-size: 10px; }
     } catch {
       return false;
     }
+  }
+
+  // src/progress.ts
+  var KEY4 = "lx-progress-v1";
+  var DAILY_POOL = [
+    { id: "win", title: "\u8D62\u4E00\u5C40", desc: "\u4EFB\u610F\u6A21\u5F0F\u8D62\u4E0B\u4E00\u5C40", target: 1, metric: (r) => r.win ? 1 : 0 },
+    { id: "kills", title: "\u62FF 10 \u4E2A\u4EBA\u5934", desc: "\u5355\u5C40\u51FB\u6740\u8FBE\u5230 10", target: 10, metric: (r) => r.kills },
+    { id: "assists", title: "\u6DF7 12 \u4E2A\u52A9\u653B", desc: "\u5355\u5C40\u52A9\u653B\u8FBE\u5230 12", target: 12, metric: (r) => r.assists },
+    { id: "noDeath", title: "\u4E0D\u6B7B\u8D62\u4E00\u5C40", desc: "\u80DC\u5229\u4E14\u6B7B\u4EA1 0 \u6B21", target: 1, metric: (r) => r.win && r.deaths === 0 ? 1 : 0 },
+    { id: "items", title: "\u4E70 3 \u4EF6\u4E3B\u52A8", desc: "\u5355\u5C40\u62E5\u6709 3 \u4EF6\u4E3B\u52A8\u88C5\u5907", target: 3, metric: (r) => r.items },
+    { id: "damage", title: "\u6253 12000 \u4F24\u5BB3", desc: "\u5355\u5C40\u603B\u4F24\u5BB3\u8FBE\u5230 12000", target: 12e3, metric: (r) => r.damage },
+    { id: "fast", title: "15 \u5206\u949F\u5185\u8D62", desc: "15 \u5206\u949F\u5185\u63A8\u6389\u6838\u5FC3", target: 1, metric: (r) => r.win && r.duration <= 900 ? 1 : 0 }
+  ];
+  var ACHIEVEMENTS = [
+    { id: "first_win", title: "\u7B2C\u4E00\u573A\u80DC\u5229", desc: "\u8D62\u4E0B\u4EFB\u610F\u4E00\u5C40", test: (_p, r) => r.win },
+    { id: "kills_100", title: "\u767E\u4EBA\u65A9", desc: "\u7D2F\u8BA1\u51FB\u6740 100 \u540D\u654C\u4EBA", test: (p) => total(p, "kills") >= 100 },
+    { id: "kills_20", title: "\u6740\u75AF\u4E86", desc: "\u5355\u5C40\u51FB\u6740 20 \u540D\u654C\u4EBA", test: (_p, r) => r.kills >= 20 },
+    { id: "flawless", title: "\u6BEB\u53D1\u65E0\u4F24", desc: "\u80DC\u5229\u4E14\u6B7B\u4EA1 0 \u6B21", test: (_p, r) => r.win && r.deaths === 0 },
+    { id: "collector", title: "\u88C5\u5907\u5927\u5E08", desc: "\u5355\u5C40\u62E5\u6709 3 \u4EF6\u4E3B\u52A8\u88C5\u5907", test: (_p, r) => r.items >= 3 },
+    { id: "all_heroes", title: "\u5168\u5458\u4E0A\u624B", desc: "\u4F7F\u7528\u8FC7\u5168\u90E8\u82F1\u96C4", test: (p) => Object.keys(p.heroes).length >= Object.keys(HEROES).length },
+    { id: "fast_win", title: "\u901F\u6218\u901F\u51B3", desc: "15 \u5206\u949F\u5185\u8D62\u4E0B\u4E00\u5C40", test: (_p, r) => r.win && r.duration <= 900 }
+  ];
+  function total(p, key) {
+    return Object.values(p.heroes).reduce((n, h) => n + h[key], 0);
+  }
+  function today() {
+    const d = /* @__PURE__ */ new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+  function empty() {
+    return { matches: [], heroes: {}, achievements: {}, daily: { date: "", items: [] } };
+  }
+  function dailyFor(date) {
+    let h = 2166136261;
+    for (const ch of date) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+    const chosen = [];
+    const pool = [...DAILY_POOL];
+    while (chosen.length < 3 && pool.length) {
+      h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0;
+      const idx = h % pool.length;
+      chosen.push(pool.splice(idx, 1)[0]);
+    }
+    return {
+      date,
+      items: chosen.map((d) => ({ id: d.id, title: d.title, desc: d.desc, target: d.target, progress: 0, done: false }))
+    };
+  }
+  function loadProgress() {
+    try {
+      const raw = localStorage.getItem(KEY4);
+      if (!raw) return empty();
+      const p = JSON.parse(raw);
+      if (!p || !Array.isArray(p.matches) || !p.heroes || !p.achievements) return empty();
+      return p;
+    } catch {
+      return empty();
+    }
+  }
+  function saveProgress(p) {
+    try {
+      localStorage.setItem(KEY4, JSON.stringify(p));
+    } catch {
+    }
+    try {
+      window.dispatchEvent(new CustomEvent("lx:progress-saved"));
+    } catch {
+    }
+  }
+  function replaceProgress(p) {
+    try {
+      localStorage.setItem(KEY4, JSON.stringify(p));
+    } catch {
+    }
+  }
+  function ensureDaily(p) {
+    const d = today();
+    if (!p.daily || p.daily.date !== d || !Array.isArray(p.daily.items) || p.daily.items.length === 0) {
+      p.daily = dailyFor(d);
+      saveProgress(p);
+    }
+    return p.daily;
+  }
+  function recordMatch(w, online = false) {
+    if (w.story?.id === "tutorial") return null;
+    const p = playerOf(w);
+    if (!p) return null;
+    const heroId = p.heroId ?? "messi";
+    const heroName = HEROES[heroId]?.name ?? p.name;
+    const win = w.winner === w.playerTeam;
+    const mode = w.story ? w.story.mode === "duel" ? "\u5355\u6311" : "\u5267\u60C5" : w.config.teamSize === 5 ? "5v5" : online ? "\u8054\u673A 3v3" : "3v3";
+    const record = {
+      at: Date.now(),
+      mode,
+      heroId,
+      heroName,
+      win,
+      kills: p.kills,
+      deaths: p.deaths,
+      assists: p.assists,
+      damage: Math.round(p.damageDealt),
+      gold: Math.round(p.gold),
+      duration: Math.round(w.time),
+      items: (p.itemIds ?? []).filter((id) => !!id).length,
+      online
+    };
+    const progress = loadProgress();
+    progress.matches.unshift(record);
+    progress.matches = progress.matches.slice(0, 20);
+    const h = progress.heroes[heroId] ?? { matches: 0, wins: 0, kills: 0, deaths: 0, assists: 0, damage: 0 };
+    h.matches++;
+    if (win) h.wins++;
+    h.kills += record.kills;
+    h.deaths += record.deaths;
+    h.assists += record.assists;
+    h.damage += record.damage;
+    progress.heroes[heroId] = h;
+    const daily = ensureDaily(progress);
+    for (const item of daily.items) {
+      const def = DAILY_POOL.find((d) => d.id === item.id);
+      if (!def || item.done) continue;
+      item.progress = Math.min(item.target, Math.max(item.progress, def.metric(record)));
+      item.done = item.progress >= item.target;
+    }
+    const newAchievements = [];
+    for (const a of ACHIEVEMENTS) {
+      if (progress.achievements[a.id]) continue;
+      if (a.test(progress, record)) {
+        progress.achievements[a.id] = Date.now();
+        newAchievements.push(a.title);
+      }
+    }
+    saveProgress(progress);
+    const level = Math.min(10, 1 + Math.floor((h.matches + h.wins * 2) / 4));
+    return {
+      record,
+      mastery: { level, matches: h.matches, wins: h.wins, nextAt: level >= 10 ? 0 : level * 4 },
+      newAchievements,
+      daily: daily.items
+    };
+  }
+  function masteryFor(heroId) {
+    const h = loadProgress().heroes[heroId];
+    if (!h) return { level: 1, matches: 0, wins: 0 };
+    return { level: Math.min(10, 1 + Math.floor((h.matches + h.wins * 2) / 4)), matches: h.matches, wins: h.wins };
+  }
+  function dateLabel(at) {
+    const d = new Date(at);
+    return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+  }
+
+  // src/works.ts
+  function worksApi() {
+    return window.ZerobyteWorks ?? null;
+  }
+  function validProgress(value) {
+    if (!value || typeof value !== "object") return null;
+    const p = value;
+    if (!Array.isArray(p.matches) || !p.heroes || typeof p.heroes !== "object" || !p.achievements || typeof p.achievements !== "object" || !p.daily) return null;
+    return {
+      matches: p.matches,
+      heroes: p.heroes,
+      achievements: p.achievements,
+      daily: p.daily
+    };
+  }
+  function validSnapshot(value) {
+    if (!value || typeof value !== "object") return null;
+    const v = value;
+    if (v.version !== 1) return null;
+    const progress = validProgress(v.progress);
+    if (!progress) return null;
+    return {
+      version: 1,
+      savedAt: Number(v.savedAt) || 0,
+      progress,
+      recentMates: Array.isArray(v.recentMates) ? v.recentMates : [],
+      builds: v.builds && typeof v.builds === "object" ? v.builds : {}
+    };
+  }
+  function mergeDaily(a, b) {
+    if (!a || !a.date) return b;
+    if (!b || !b.date) return a;
+    if (a.date > b.date) return a;
+    if (b.date > a.date) return b;
+    const map = /* @__PURE__ */ new Map();
+    for (const item of [...a.items, ...b.items]) {
+      const old = map.get(item.id);
+      if (!old || item.progress > old.progress || item.done) map.set(item.id, item);
+    }
+    return { date: a.date, items: [...map.values()] };
+  }
+  function mergeProgress(local, cloud) {
+    const matches = /* @__PURE__ */ new Map();
+    for (const m of [...cloud.matches, ...local.matches]) {
+      if (m && Number.isFinite(m.at)) matches.set(`${m.at}|${m.heroId}|${m.mode}`, m);
+    }
+    const heroes = {};
+    for (const key of /* @__PURE__ */ new Set([...Object.keys(cloud.heroes), ...Object.keys(local.heroes)])) {
+      const a = local.heroes[key];
+      const b = cloud.heroes[key];
+      if (!a) heroes[key] = b;
+      else if (!b) heroes[key] = a;
+      else if (a.matches > b.matches) heroes[key] = a;
+      else if (b.matches > a.matches) heroes[key] = b;
+      else heroes[key] = a.wins >= b.wins ? a : b;
+    }
+    const achievements = { ...cloud.achievements };
+    for (const [key, at] of Object.entries(local.achievements)) {
+      achievements[key] = Math.min(achievements[key] ?? at, at);
+    }
+    return {
+      matches: [...matches.values()].sort((a, b) => b.at - a.at).slice(0, 20),
+      heroes,
+      achievements,
+      daily: mergeDaily(cloud.daily, local.daily)
+    };
+  }
+  function mergeRecent(local, cloud) {
+    const map = /* @__PURE__ */ new Map();
+    for (const m of [...cloud, ...local]) {
+      if (!m || typeof m.name !== "string") continue;
+      const old = map.get(m.name);
+      if (!old || (m.at ?? 0) > (old.at ?? 0)) map.set(m.name, m);
+    }
+    return [...map.values()].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 8);
+  }
+  function localSnapshot() {
+    return {
+      version: 1,
+      savedAt: Date.now(),
+      progress: loadProgress(),
+      recentMates: loadRecentMates(),
+      builds: loadBuilds()
+    };
+  }
+  function applySnapshot(snapshot) {
+    replaceProgress(snapshot.progress);
+    replaceRecentMates(snapshot.recentMates);
+    replaceBuilds(snapshot.builds);
+  }
+  function mergeSnapshot(local, cloud) {
+    const newer = cloud.savedAt > local.savedAt;
+    return {
+      version: 1,
+      savedAt: Math.max(local.savedAt, cloud.savedAt, Date.now()),
+      progress: mergeProgress(local.progress, cloud.progress),
+      recentMates: newer ? mergeRecent(local.recentMates, cloud.recentMates) : mergeRecent(local.recentMates, cloud.recentMates),
+      builds: newer ? cloud.builds : local.builds
+    };
+  }
+  function parseWorkSave(save) {
+    if (!save || save.data == null) return null;
+    return validSnapshot(save.data);
   }
 
   // src/render.ts
@@ -13138,6 +13427,26 @@ body.mobile .recent-mates-head { font-size: 10px; }
       botThink(w, u);
     }
   }
+  function aiUseActives(w, u, nearestHero, enemies) {
+    const items = u.itemIds ?? [];
+    for (let i = 0; i < items.length; i++) {
+      const def = ITEM_MAP[items[i]];
+      if (!def?.active || (u.itemCds?.[i] ?? 0) > w.time) continue;
+      const hp = u.hp / u.maxHp;
+      const near = nearestHero && dist(u.pos, nearestHero.pos);
+      const kind = def.active.kind;
+      let use = false;
+      if (kind === "heal") use = hp < 0.56;
+      else if (kind === "mana") use = u.mp / Math.max(1, u.maxMp) < 0.3;
+      else if (kind === "haste") use = hp < 0.34 || !!near && near < 420 && hp < 0.5;
+      else if (kind === "atai") use = u.heroId === "atai" && !!near && near < 620 && hp < 0.82;
+      else if (kind === "suit") use = u.heroId === "chaoran" && !!near && near < 280 && hp < 0.86;
+      else if (kind === "zhonggang") use = u.heroId === "zhonggang" && !!near && near < 230 && (nearestHero?.hp ?? 0) / Math.max(1, nearestHero?.maxHp ?? 1) > 0.45;
+      else if (kind === "dajiuma") use = enemies.length >= 2 || !!nearestHero && nearestHero.hp < 300;
+      if (!use) continue;
+      if (useItem(w, u, i)) return;
+    }
+  }
   function botThink(w, u) {
     if (u.channel?.hold) {
       if (w.time - u.channel.start >= 1.55) releaseChannel(w, u);
@@ -13146,14 +13455,6 @@ body.mobile .recent-mates-head { font-size: 10px; }
     aiBuy(w, u);
     if (u.recallUntil) return;
     const hpPct = u.hp / u.maxHp;
-    if (hpPct < 0.45) {
-      const i = u.itemIds?.indexOf("bandaid") ?? -1;
-      if (i >= 0) useItem(w, u, i);
-    }
-    if (hpPct < 0.28) {
-      const i = u.itemIds?.indexOf("redbull") ?? -1;
-      if (i >= 0) useItem(w, u, i);
-    }
     const enemyHeroes = w.units.filter(
       (t) => t.kind === "hero" && !t.dead && t.team !== u.team && isTargetable(w, t) && isVisibleToTeam(w, u.team, t)
     );
@@ -13164,6 +13465,22 @@ body.mobile .recent-mates-head { font-size: 10px; }
       if (d2 < 1e3 && d2 < bestD) {
         bestD = d2;
         nearestHero = t;
+      }
+    }
+    aiUseActives(w, u, nearestHero, enemyHeroes);
+    const home = u.spawnPos ?? SPAWN[u.team === "student" ? "student" : "teacher"];
+    const homeDist = dist(u.pos, home);
+    if (u.aiHealing) {
+      if (hpPct >= 0.72) {
+        u.aiHealing = false;
+      } else {
+        u.targetId = null;
+        if (homeDist <= 280) u.moveTo = void 0;
+        else {
+          u.moveTo = { ...home };
+          if (homeDist > 850 && hpPct < 0.3 && (!nearestHero || dist(nearestHero.pos, u.pos) > 900)) tryRecall(w, u);
+        }
+        return;
       }
     }
     if (w.exam && !w.exam.done && (u.team === "student" || u.team === "teacher") && hpPct > 0.45) {
@@ -13177,16 +13494,17 @@ body.mobile .recent-mates-head { font-size: 10px; }
         return;
       }
     }
-    if (hpPct < 0.28) {
-      u.moveTo = { ...u.spawnPos ?? SPAWN[u.team === "student" ? "student" : "teacher"] };
+    if (hpPct < 0.34) {
+      u.aiHealing = true;
       u.targetId = null;
-      if (hpPct < 0.18 && !u.recallUntil && (!nearestHero || dist(nearestHero.pos, u.pos) > 900)) {
+      u.moveTo = { ...home };
+      if (homeDist > 850 && hpPct < 0.27 && !u.recallUntil && (!nearestHero || dist(nearestHero.pos, u.pos) > 800)) {
         tryRecall(w, u);
       }
       if (nearestHero && dist(nearestHero.pos, u.pos) < 500) botCast(w, u, nearestHero, "e");
       return;
     }
-    let target = pickTarget(w, u, nearestHero);
+    let target = pickTarget(w, u);
     if (!target && hpPct > 0.5) {
       target = nearestCamp(w, u, 700) ?? void 0;
     }
@@ -13195,9 +13513,17 @@ body.mobile .recent-mates-head { font-size: 10px; }
       u.targetId = null;
       return;
     }
-    if (underEnemyTower(w, u) && !hasFriendlyMinionNear(w, u)) {
-      u.moveTo = { ...u.spawnPos ?? SPAWN[u.team === "student" ? "student" : "teacher"] };
+    const dangerTower = enemyTowerNear(w, u);
+    if (dangerTower && shouldAvoidTower(w, u, dangerTower)) {
       u.targetId = null;
+      const hp = u.hp / Math.max(1, u.maxHp);
+      if (hp < 0.45) {
+        u.aiHealing = true;
+        u.moveTo = { ...home };
+      } else {
+        const away = norm(sub(u.pos, dangerTower.pos));
+        u.moveTo = { x: u.pos.x + away.x * 260, y: u.pos.y + away.y * 260 };
+      }
       return;
     }
     u.targetId = target.id;
@@ -13216,8 +13542,25 @@ body.mobile .recent-mates-head { font-size: 10px; }
     }
     return false;
   }
-  function pickTarget(w, u, nearestHero) {
-    if (nearestHero && dist(u.pos, nearestHero.pos) < 520 && onMyLane(u, nearestHero.pos)) return nearestHero;
+  function pickTarget(w, u) {
+    const enemies = w.units.filter(
+      (t) => t.kind === "hero" && !t.dead && t.team !== u.team && isTargetable(w, t) && isVisibleToTeam(w, u.team, t) && onMyLane(u, t.pos) && dist(u.pos, t.pos) < 950
+    );
+    let bestHero;
+    let bestScore = 1e9;
+    for (const t of enemies) {
+      const d = dist(u.pos, t.pos);
+      const missing = 1 - t.hp / Math.max(1, t.maxHp);
+      let score = d - missing * 440;
+      if (t.role === "marksman" || t.role === "mage") score -= 90;
+      if (t.role === "support") score += 50;
+      if (t.heroId === "fan" && t.team === "neutral") score += 120;
+      if (score < bestScore) {
+        bestScore = score;
+        bestHero = t;
+      }
+    }
+    if (bestHero && dist(u.pos, bestHero.pos) < 520) return bestHero;
     let struct;
     let structD = 820;
     for (const t of w.units) {
@@ -13231,7 +13574,21 @@ body.mobile .recent-mates-head { font-size: 10px; }
       }
     }
     if (struct && hasFriendlyMinionNear(w, u)) return struct;
-    if (nearestHero && dist(u.pos, nearestHero.pos) < 950 && onMyLane(u, nearestHero.pos)) return nearestHero;
+    if (bestHero) return bestHero;
+    const ad = eff(w, u, "ad");
+    let lastHit;
+    let lhD = 560;
+    for (const t of w.units) {
+      if (t.kind !== "minion" || t.dead || t.team === u.team) continue;
+      if (!isTargetable(w, t) || !isVisibleToTeam(w, u.team, t)) continue;
+      if (!onMyLane(u, t.pos)) continue;
+      const d = dist(u.pos, t.pos);
+      if (t.hp <= ad * 1.2 + 18 && d < lhD) {
+        lhD = d;
+        lastHit = t;
+      }
+    }
+    if (lastHit) return lastHit;
     let best;
     let bestD = 900;
     for (const t of w.units) {
@@ -13248,12 +13605,26 @@ body.mobile .recent-mates-head { font-size: 10px; }
     }
     return best;
   }
-  function underEnemyTower(w, u) {
+  function enemyTowerNear(w, u) {
+    let tower;
     for (const t of w.units) {
       if (t.kind !== "tower" || t.dead || t.team === u.team) continue;
-      if (dist(u.pos, t.pos) < 760) return true;
+      if (dist(u.pos, t.pos) < 760) {
+        tower = t;
+        break;
+      }
     }
-    return false;
+    return tower;
+  }
+  function shouldAvoidTower(w, u, tower = enemyTowerNear(w, u)) {
+    if (!tower) return false;
+    if (!hasFriendlyMinionNear(w, u)) return true;
+    if (u.hp / Math.max(1, u.maxHp) < 0.45) return true;
+    let nearbyEnemies = 0;
+    for (const t of w.units) {
+      if (t.kind === "hero" && !t.dead && t.team !== u.team && dist(t.pos, u.pos) < 650) nearbyEnemies++;
+    }
+    return nearbyEnemies >= 3;
   }
   function hasFriendlyMinionNear(w, u) {
     return w.units.some(
@@ -13310,8 +13681,56 @@ body.mobile .recent-mates-head { font-size: 10px; }
   }
 
   // src/data/changelog.ts
-  var CURRENT_VERSION = "1.8.0";
+  var CURRENT_VERSION = "2.0.0";
   var CHANGELOG = [
+    {
+      version: "2.0.0",
+      date: "2026.12.24",
+      title: "\u63A5\u5165\u7AD9\u70B9\u8D26\u53F7\u4E0E\u4E91\u5B58\u6863",
+      tags: ["\u8D26\u53F7", "\u4E91\u5B58\u6863"],
+      latest: true,
+      items: [
+        "\u63A5\u5165 jl0 \u4F5C\u54C1\u6865\u63A5\uFF1A\u73A9\u5BB6\u76F4\u63A5\u7528\u7AD9\u70B9\u8D26\u53F7\uFF0C\u4E0D\u518D\u9700\u8981\u6D4B\u8BD5\u8D26\u53F7\u548C\u5BC6\u7801\u767B\u5F55\u3002",
+        "\u767B\u5F55\u540E\u53EF\u8BFB\u53D6\u548C\u4FDD\u5B58\u4E91\u5B58\u6863\uFF1A\u6218\u7EE9\u3001\u82F1\u96C4\u719F\u7EC3\u5EA6\u3001\u6210\u5C31\u3001\u6BCF\u65E5\u6311\u6218\u3001\u6700\u8FD1\u961F\u53CB\u548C\u51FA\u88C5\u9884\u8BBE\u3002",
+        "\u672C\u5730\u8FDB\u5EA6\u4E0E\u4E91\u7AEF\u8FDB\u5EA6\u81EA\u52A8\u5408\u5E76\uFF0C\u79BB\u7EBF/\u672A\u767B\u5F55\u65F6\u7EE7\u7EED\u4F7F\u7528\u672C\u5730\u5B58\u6863\u3002",
+        "\u6807\u9898\u9875\u65B0\u589E\u8D26\u53F7\u5165\u53E3\uFF1A\u672A\u767B\u5F55\u53EF\u8DF3\u8F6C\u7AD9\u70B9\u767B\u5F55\uFF0C\u5DF2\u767B\u5F55\u53EF\u624B\u52A8\u7ACB\u5373\u540C\u6B65\u3002"
+      ]
+    },
+    {
+      version: "1.9.0",
+      date: "2026.12.10",
+      title: "AI \u884C\u4E3A\u8C03\u6574",
+      tags: ["AI", "\u5E73\u8861"],
+      items: [
+        "AI \u4F1A\u8D2D\u4E70\u672C\u547D\u4E13\u5C5E\u88C5\u5907\uFF0C\u5E76\u4F18\u5148\u8D2D\u4E70\u4FDD\u547D\u521B\u53EF\u8D34\u3002",
+        "AI \u4F1A\u4F7F\u7528\u963F\u592A\u76C6\u3001\u8D85\u7136\u5957\u3001\u4E2D\u521A\u6212\u5C3A\u3001\u5927\u8205\u5988\u7B49\u4E3B\u52A8\u88C5\u5907\u3002",
+        "AI \u4F4E\u8840\u56DE\u57CE\u540E\u4F1A\u8865\u5230 72% \u518D\u51FA\u95E8\uFF0C\u51CF\u5C11\u6765\u56DE\u8DD1\u548C\u534A\u8840\u9001\u3002",
+        "AI \u76EE\u6807\u9009\u62E9\u52A0\u5165\u6B8B\u8840\u3001\u540E\u6392\u548C\u5854\u4E0B\u98CE\u9669\u6743\u91CD\u3002",
+        "AI \u9760\u8FD1\u654C\u65B9\u5854\u65F6\u5148\u9000\u51FA\u5854\u5708\uFF0C\u4E0D\u518D\u76F4\u63A5\u8DD1\u56DE\u6C34\u6676\u3002"
+      ]
+    },
+    {
+      version: "1.8.2",
+      date: "2026.12.10",
+      title: "\u82F1\u96C4\u4E13\u5C5E\u88C5\u5907\u4EF7\u683C\u4E0A\u8C03",
+      tags: ["\u88C5\u5907", "\u5E73\u8861"],
+      items: [
+        "\u9AD8\u5C5E\u6027\u82F1\u96C4\u4E13\u5C5E\u88C5\u5907\u4EF7\u683C\u4E0A\u8C03\u5230 1300\u20131600\uFF0C\u51CF\u5C11\u540E\u671F\u91D1\u5E01\u6EA2\u51FA\u3002",
+        "\u6770\u7684\u7535\u74F6\u8F66\u4FDD\u6301 1000\uFF0C\u907F\u514D\u7EE7\u7EED\u524A\u5F31\u504F\u5F31\u88C5\u5907\u3002",
+        "\u4E2D\u521A\u7684\u6212\u5C3A 2000\u3001\u5927\u8205\u5988 2200 \u4FDD\u6301\u4E0D\u53D8\u3002"
+      ]
+    },
+    {
+      version: "1.8.1",
+      date: "2026.12.10",
+      title: "\u5E73\u8861\u8C03\u6574",
+      tags: ["\u5E73\u8861"],
+      items: [
+        "\u963F\u592A\u7684\u76C6\u4E3B\u52A8\uFF1A\u6301\u7EED\u65F6\u95F4 20 \u79D2 \u2192 12 \u79D2\uFF0C\u79FB\u901F\u60E9\u7F5A 40% \u2192 60%\u3002",
+        "\u4E2D\u521A\u7684\u6212\u5C3A\u4EF7\u683C 2500 \u2192 2000\u3002",
+        "\u5927\u8205\u5988\u7684\u771F\u5FC3\u8BDD\u5927\u5192\u9669\u4EF7\u683C 3000 \u2192 2200\uFF0C\u5168\u5C4F\u4F24\u5BB3 200 \u2192 250\u3002"
+      ]
+    },
     {
       version: "1.8.0",
       date: "2026.12.10",
@@ -14006,144 +14425,6 @@ body.mobile .recent-mates-head { font-size: 10px; }
       ]
     }
   ];
-
-  // src/progress.ts
-  var KEY4 = "lx-progress-v1";
-  var DAILY_POOL = [
-    { id: "win", title: "\u8D62\u4E00\u5C40", desc: "\u4EFB\u610F\u6A21\u5F0F\u8D62\u4E0B\u4E00\u5C40", target: 1, metric: (r) => r.win ? 1 : 0 },
-    { id: "kills", title: "\u62FF 10 \u4E2A\u4EBA\u5934", desc: "\u5355\u5C40\u51FB\u6740\u8FBE\u5230 10", target: 10, metric: (r) => r.kills },
-    { id: "assists", title: "\u6DF7 12 \u4E2A\u52A9\u653B", desc: "\u5355\u5C40\u52A9\u653B\u8FBE\u5230 12", target: 12, metric: (r) => r.assists },
-    { id: "noDeath", title: "\u4E0D\u6B7B\u8D62\u4E00\u5C40", desc: "\u80DC\u5229\u4E14\u6B7B\u4EA1 0 \u6B21", target: 1, metric: (r) => r.win && r.deaths === 0 ? 1 : 0 },
-    { id: "items", title: "\u4E70 3 \u4EF6\u4E3B\u52A8", desc: "\u5355\u5C40\u62E5\u6709 3 \u4EF6\u4E3B\u52A8\u88C5\u5907", target: 3, metric: (r) => r.items },
-    { id: "damage", title: "\u6253 12000 \u4F24\u5BB3", desc: "\u5355\u5C40\u603B\u4F24\u5BB3\u8FBE\u5230 12000", target: 12e3, metric: (r) => r.damage },
-    { id: "fast", title: "15 \u5206\u949F\u5185\u8D62", desc: "15 \u5206\u949F\u5185\u63A8\u6389\u6838\u5FC3", target: 1, metric: (r) => r.win && r.duration <= 900 ? 1 : 0 }
-  ];
-  var ACHIEVEMENTS = [
-    { id: "first_win", title: "\u7B2C\u4E00\u573A\u80DC\u5229", desc: "\u8D62\u4E0B\u4EFB\u610F\u4E00\u5C40", test: (_p, r) => r.win },
-    { id: "kills_100", title: "\u767E\u4EBA\u65A9", desc: "\u7D2F\u8BA1\u51FB\u6740 100 \u540D\u654C\u4EBA", test: (p) => total(p, "kills") >= 100 },
-    { id: "kills_20", title: "\u6740\u75AF\u4E86", desc: "\u5355\u5C40\u51FB\u6740 20 \u540D\u654C\u4EBA", test: (_p, r) => r.kills >= 20 },
-    { id: "flawless", title: "\u6BEB\u53D1\u65E0\u4F24", desc: "\u80DC\u5229\u4E14\u6B7B\u4EA1 0 \u6B21", test: (_p, r) => r.win && r.deaths === 0 },
-    { id: "collector", title: "\u88C5\u5907\u5927\u5E08", desc: "\u5355\u5C40\u62E5\u6709 3 \u4EF6\u4E3B\u52A8\u88C5\u5907", test: (_p, r) => r.items >= 3 },
-    { id: "all_heroes", title: "\u5168\u5458\u4E0A\u624B", desc: "\u4F7F\u7528\u8FC7\u5168\u90E8\u82F1\u96C4", test: (p) => Object.keys(p.heroes).length >= Object.keys(HEROES).length },
-    { id: "fast_win", title: "\u901F\u6218\u901F\u51B3", desc: "15 \u5206\u949F\u5185\u8D62\u4E0B\u4E00\u5C40", test: (_p, r) => r.win && r.duration <= 900 }
-  ];
-  function total(p, key) {
-    return Object.values(p.heroes).reduce((n, h) => n + h[key], 0);
-  }
-  function today() {
-    const d = /* @__PURE__ */ new Date();
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  }
-  function empty() {
-    return { matches: [], heroes: {}, achievements: {}, daily: { date: "", items: [] } };
-  }
-  function dailyFor(date) {
-    let h = 2166136261;
-    for (const ch of date) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
-    const chosen = [];
-    const pool = [...DAILY_POOL];
-    while (chosen.length < 3 && pool.length) {
-      h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0;
-      const idx = h % pool.length;
-      chosen.push(pool.splice(idx, 1)[0]);
-    }
-    return {
-      date,
-      items: chosen.map((d) => ({ id: d.id, title: d.title, desc: d.desc, target: d.target, progress: 0, done: false }))
-    };
-  }
-  function loadProgress() {
-    try {
-      const raw = localStorage.getItem(KEY4);
-      if (!raw) return empty();
-      const p = JSON.parse(raw);
-      if (!p || !Array.isArray(p.matches) || !p.heroes || !p.achievements) return empty();
-      return p;
-    } catch {
-      return empty();
-    }
-  }
-  function saveProgress(p) {
-    try {
-      localStorage.setItem(KEY4, JSON.stringify(p));
-    } catch {
-    }
-  }
-  function ensureDaily(p) {
-    const d = today();
-    if (!p.daily || p.daily.date !== d || !Array.isArray(p.daily.items) || p.daily.items.length === 0) {
-      p.daily = dailyFor(d);
-      saveProgress(p);
-    }
-    return p.daily;
-  }
-  function recordMatch(w, online = false) {
-    if (w.story?.id === "tutorial") return null;
-    const p = playerOf(w);
-    if (!p) return null;
-    const heroId = p.heroId ?? "messi";
-    const heroName = HEROES[heroId]?.name ?? p.name;
-    const win = w.winner === w.playerTeam;
-    const mode = w.story ? w.story.mode === "duel" ? "\u5355\u6311" : "\u5267\u60C5" : w.config.teamSize === 5 ? "5v5" : online ? "\u8054\u673A 3v3" : "3v3";
-    const record = {
-      at: Date.now(),
-      mode,
-      heroId,
-      heroName,
-      win,
-      kills: p.kills,
-      deaths: p.deaths,
-      assists: p.assists,
-      damage: Math.round(p.damageDealt),
-      gold: Math.round(p.gold),
-      duration: Math.round(w.time),
-      items: (p.itemIds ?? []).filter((id) => !!id).length,
-      online
-    };
-    const progress = loadProgress();
-    progress.matches.unshift(record);
-    progress.matches = progress.matches.slice(0, 20);
-    const h = progress.heroes[heroId] ?? { matches: 0, wins: 0, kills: 0, deaths: 0, assists: 0, damage: 0 };
-    h.matches++;
-    if (win) h.wins++;
-    h.kills += record.kills;
-    h.deaths += record.deaths;
-    h.assists += record.assists;
-    h.damage += record.damage;
-    progress.heroes[heroId] = h;
-    const daily = ensureDaily(progress);
-    for (const item of daily.items) {
-      const def = DAILY_POOL.find((d) => d.id === item.id);
-      if (!def || item.done) continue;
-      item.progress = Math.min(item.target, Math.max(item.progress, def.metric(record)));
-      item.done = item.progress >= item.target;
-    }
-    const newAchievements = [];
-    for (const a of ACHIEVEMENTS) {
-      if (progress.achievements[a.id]) continue;
-      if (a.test(progress, record)) {
-        progress.achievements[a.id] = Date.now();
-        newAchievements.push(a.title);
-      }
-    }
-    saveProgress(progress);
-    const level = Math.min(10, 1 + Math.floor((h.matches + h.wins * 2) / 4));
-    return {
-      record,
-      mastery: { level, matches: h.matches, wins: h.wins, nextAt: level >= 10 ? 0 : level * 4 },
-      newAchievements,
-      daily: daily.items
-    };
-  }
-  function masteryFor(heroId) {
-    const h = loadProgress().heroes[heroId];
-    if (!h) return { level: 1, matches: 0, wins: 0 };
-    return { level: Math.min(10, 1 + Math.floor((h.matches + h.wins * 2) / 4)), matches: h.matches, wins: h.wins };
-  }
-  function dateLabel(at) {
-    const d = new Date(at);
-    return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  }
 
   // src/ui/icons.ts
   var PATHS = {
@@ -15414,6 +15695,14 @@ body.mobile .recent-mates-head { font-size: 10px; }
   var pendingTraining = false;
   var onlinePickMode = false;
   var roomKicked = false;
+  var worksState = null;
+  var worksReady = false;
+  var worksAccountId = "";
+  var cloudApplying = false;
+  var cloudPushing = false;
+  var cloudPending = false;
+  var cloudUnavailable = false;
+  var cloudTimer = 0;
   var recentRecorded = false;
   var trainingMode = false;
   var trainingDummyId = 0;
@@ -15845,6 +16134,8 @@ body.mobile .recent-mates-head { font-size: 10px; }
   ui.setTowerRanges(touchTowerRanges);
   bindTrainingPanel();
   bindSocialUI();
+  bindWorksAccount();
+  void initWorksAccount();
   var inviteParam = (params.get("room") ?? "").toUpperCase().trim();
   if (/^[A-Z0-9]{4}$/.test(inviteParam)) {
     window.setTimeout(() => {
@@ -16986,6 +17277,157 @@ body.mobile .recent-mates-head { font-size: 10px; }
       addChat(text, "\u4F60");
     }
     toggleChatWheel(false);
+  }
+  function updateAccountUi() {
+    const btn = document.getElementById("btn-account");
+    if (!btn) return;
+    const api = worksApi();
+    if (!api || !worksReady) {
+      btn.textContent = "\u8D26\u53F7";
+      btn.title = "\u5728 jl0 \u4F5C\u54C1\u9875\u4E2D\u6253\u5F00\u540E\u53EF\u4F7F\u7528\u7AD9\u70B9\u8D26\u53F7\u4E0E\u4E91\u5B58\u6863";
+      btn.classList.remove("synced");
+      return;
+    }
+    if (!worksState || !worksState.loggedIn || !worksState.account) {
+      btn.textContent = "\u767B\u5F55\u540C\u6B65";
+      btn.title = "\u767B\u5F55\u7AD9\u70B9\u8D26\u53F7\u540E\u540C\u6B65\u4E91\u5B58\u6863";
+      btn.classList.remove("synced");
+      return;
+    }
+    btn.textContent = `\u8D26\u53F7\uFF1A${worksState.account.name || worksState.account.handle}`;
+    btn.title = cloudUnavailable ? "\u4E91\u5B58\u6863\u6682\u4E0D\u53EF\u7528\uFF0C\u70B9\u51FB\u91CD\u8BD5" : "\u70B9\u51FB\u7ACB\u5373\u4FDD\u5B58\u4E91\u5B58\u6863";
+    btn.classList.toggle("synced", !cloudUnavailable);
+  }
+  function bindWorksAccount() {
+    document.getElementById("btn-account")?.addEventListener("click", () => {
+      const api = worksApi();
+      if (!api || !worksReady) {
+        ui.toast("\u7AD9\u5185\u8D26\u53F7\u4E0E\u4E91\u5B58\u6863\u53EA\u5728 jl0 \u4F5C\u54C1\u9875\u4E2D\u53EF\u7528");
+        return;
+      }
+      if (!worksState?.loggedIn || !worksState.account) {
+        void api.openLogin().catch(() => ui.toast("\u6253\u5F00\u767B\u5F55\u9875\u5931\u8D25\uFF0C\u8BF7\u5237\u65B0\u91CD\u8BD5"));
+        return;
+      }
+      if (cloudUnavailable) {
+        cloudUnavailable = false;
+        void loadWorksCloud(true);
+        return;
+      }
+      void pushWorksCloud(true);
+    });
+    for (const event of ["lx:progress-saved", "lx:builds-saved", "lx:recent-saved"]) {
+      window.addEventListener(event, scheduleWorksSave);
+    }
+  }
+  function applyWorksState(state) {
+    worksState = state;
+    updateAccountUi();
+    if (!state.loggedIn || !state.account) {
+      worksAccountId = "";
+      return;
+    }
+    if (state.account.id !== worksAccountId) {
+      worksAccountId = state.account.id;
+      cloudUnavailable = false;
+      void loadWorksCloud(false);
+    }
+  }
+  async function initWorksAccount() {
+    const api = worksApi();
+    updateAccountUi();
+    if (!api) return;
+    try {
+      const state = await api.ready;
+      worksReady = true;
+      applyWorksState(state);
+      api.onChange((next) => applyWorksState(next));
+      api.onSaveChange((save) => {
+        if (!worksAccountId) return;
+        const cloud = parseWorkSave(save);
+        if (!cloud) return;
+        void applyRemoteWorksSave(cloud);
+      });
+    } catch {
+      worksReady = false;
+      updateAccountUi();
+    }
+  }
+  async function loadWorksCloud(showStatus) {
+    const api = worksApi();
+    if (!api || !worksReady || !worksState?.loggedIn || !worksAccountId) return;
+    try {
+      const save = await api.getSave();
+      const cloud = parseWorkSave(save);
+      const local = localSnapshot();
+      if (cloud) {
+        const merged = mergeSnapshot(local, cloud);
+        cloudApplying = true;
+        applySnapshot(merged);
+        cloudApplying = false;
+        await pushWorksCloud(showStatus);
+      } else if (local.progress.matches.length || local.progress.heroes && Object.keys(local.progress.heroes).length) {
+        await pushWorksCloud(showStatus);
+      }
+      cloudUnavailable = false;
+      if (showStatus) ui.toast("\u4E91\u5B58\u6863\u5DF2\u540C\u6B65");
+    } catch (err) {
+      cloudApplying = false;
+      cloudUnavailable = true;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (showStatus || !msg.includes("403")) ui.toast("\u4E91\u5B58\u6863\u6682\u4E0D\u53EF\u7528\uFF0C\u8FDB\u5EA6\u4ECD\u4FDD\u5B58\u5728\u672C\u5730");
+    }
+    updateAccountUi();
+  }
+  async function applyRemoteWorksSave(cloud) {
+    if (!cloud || !worksAccountId) return;
+    const local = localSnapshot();
+    const merged = mergeSnapshot(local, cloud);
+    cloudApplying = true;
+    applySnapshot(merged);
+    cloudApplying = false;
+    updateAccountUi();
+  }
+  function scheduleWorksSave() {
+    if (!worksState?.loggedIn || !worksAccountId || cloudUnavailable || cloudApplying) return;
+    if (cloudTimer) window.clearTimeout(cloudTimer);
+    cloudTimer = window.setTimeout(() => {
+      cloudTimer = 0;
+      void pushWorksCloud(false);
+    }, 700);
+  }
+  async function pushWorksCloud(showStatus) {
+    const api = worksApi();
+    if (!api || !worksReady || !worksState?.loggedIn || !worksAccountId) return;
+    if (cloudPushing) {
+      cloudPending = true;
+      return;
+    }
+    cloudPushing = true;
+    try {
+      const snapshot = localSnapshot();
+      const text = JSON.stringify(snapshot);
+      if (text.length > 64 * 1024) {
+        if (showStatus) ui.toast("\u4E91\u5B58\u6863\u8D85\u8FC7 64KB\uFF0C\u672A\u4E0A\u4F20");
+        return;
+      }
+      await api.setSave(snapshot);
+      cloudUnavailable = false;
+      cloudPending = false;
+      if (showStatus) ui.toast("\u4E91\u5B58\u6863\u5DF2\u4FDD\u5B58");
+      updateAccountUi();
+    } catch (err) {
+      cloudUnavailable = true;
+      const msg = err instanceof Error ? err.message : String(err);
+      if (showStatus) ui.toast(`\u4E91\u5B58\u6863\u4FDD\u5B58\u5931\u8D25\uFF1A${msg}`);
+      updateAccountUi();
+    } finally {
+      cloudPushing = false;
+      if (cloudPending) {
+        cloudPending = false;
+        scheduleWorksSave();
+      }
+    }
   }
   function bindSocialUI() {
     document.querySelectorAll("#chat-wheel [data-chat]").forEach((b) => {
