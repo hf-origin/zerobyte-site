@@ -456,6 +456,27 @@
   gap: 8px;
 }
 
+.theme-card-head .theme-title-row {
+  flex: 1;
+  min-width: 0;
+}
+
+.theme-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.theme-mark {
+  display: block;
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  object-fit: contain;
+}
+
 .theme-title {
   font-size: 14px;
   font-weight: 600;
@@ -489,6 +510,7 @@
 
 .theme-preview {
   display: flex;
+  position: relative;
   gap: 8px;
   height: 88px;
   padding: 10px;
@@ -496,6 +518,16 @@
   border: 1px solid #e7eaf2;
   border-radius: 10px;
   background: #ffffff;
+}
+
+.theme-preview-mark {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
 }
 
 .theme-preview .tp-side {

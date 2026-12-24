@@ -19,7 +19,6 @@ import type {
 let current: Settings = { ...DEFAULT_SETTINGS };
 let initialized = false;
 let themeCatalog: ThemeCatalogItem[] = builtinThemeCatalog();
-let activeThemeLogo: string | null = null;
 
 const CUSTOM_THEME_VARS = [
   '--bg',
@@ -47,23 +46,16 @@ const FONT_STACKS: Record<ThemeBodyFont, string> = {
   mono: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "PingFang SC", monospace',
 };
 
-function assetSrc(asset: ThemeLogo): string {
-  return asset.type === 'url'
-    ? asset.value
-    : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(asset.value)}`;
-}
-
 function assetCssUrl(asset: ThemeLogo): string {
-  return `url("${assetSrc(asset).replace(/["\\\n\r]/g, '\\$&')}")`;
+  const src =
+    asset.type === 'url'
+      ? asset.value
+      : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(asset.value)}`;
+  return `url("${src.replace(/["\\\n\r]/g, '\\$&')}")`;
 }
 
 export function getSettings(): Settings {
   return current;
-}
-
-/** 当前正在预览或使用的投稿主题的自定义标志（URL 或 data URI）。 */
-export function getActiveThemeLogo(): string | null {
-  return activeThemeLogo;
 }
 
 /** 读取本地偏好并立刻应用到 <html> 上（主题 / 语言）。 */
@@ -115,29 +107,27 @@ function applySettings(settings: Settings): void {
   const root = document.documentElement;
   root.lang = settings.language === 'zh' ? 'zh-CN' : 'en';
   const theme = themeCatalog.find((item) => item.id === settings.skin);
-  const customSpec = applyThemeBase(theme, settings.appearance);
+  const hasSpec = applyThemeBase(theme, settings.appearance);
   const palette = buildAccentPalette(settings.accent, settings.appearance);
   if (palette) {
     root.style.setProperty('--accent', palette.accent);
     root.style.setProperty('--on-accent', palette.onAccent);
     root.style.setProperty('--focus', palette.accent);
-  } else if (!customSpec) {
+  } else if (!hasSpec) {
     for (const name of ['--accent', '--on-accent', '--focus']) {
       root.style.removeProperty(name);
     }
   }
 }
 
-/** 应用主题基础外观；返回是否为自定义主题（自定义主题自带强调色）。 */
+/** 应用主题基础外观；返回主题是否自带完整规格（自带强调色）。 */
 function applyThemeBase(theme: ThemeCatalogItem | undefined, appearance: 'light' | 'dark'): boolean {
   const root = document.documentElement;
   root.dataset.theme = appearance;
   for (const name of CUSTOM_THEME_VARS) root.style.removeProperty(name);
   root.style.removeProperty('--accent-soft');
   root.style.removeProperty('--accent-softer');
-  activeThemeLogo = null;
-
-  const spec = theme?.custom ? theme.spec : undefined;
+  const spec = theme?.spec;
   if (!spec) {
     delete root.dataset.customBg;
     delete root.dataset.customHeading;
@@ -163,8 +153,6 @@ function applyThemeBase(theme: ThemeCatalogItem | undefined, appearance: 'light'
   root.dataset.customHeading = spec.headingFont;
   root.dataset.customCard = spec.cardStyle;
   root.dataset.iconSet = spec.iconSet;
-  if (spec.logo) activeThemeLogo = assetSrc(spec.logo);
-
   const colors = appearance === 'dark' ? spec.dark : spec.light;
   root.style.setProperty('--bg', colors.bg);
   root.style.setProperty('--surface', colors.surface);

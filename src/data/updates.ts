@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-christmas-theme',
+    kind: 'update',
+    title: { zh: '免费圣诞主题「圣诞夜曲」上线', en: 'Free Christmas theme "Christmas Night" is live' },
+    body: {
+      zh: '新增免费主题「圣诞夜曲」：暖红与松绿配色、雪花 SVG 背景、圣诞主题徽标和圣诞图标集。应用后侧边栏导航图标（首页、作品、讨论、工单、商店、账号、设置、管理）会切换为圣诞风格。主题标志现在只显示在主题卡片和预览页，不再替换网站导航顶部的品牌 logo。免费主题无需登录即可使用。',
+      en: 'A new free theme, Christmas Night, brings warm red and pine green colors, a snowflake SVG background, a festive theme emblem and a Christmas icon set. Applying it also switches the sidebar icons (home, works, discussions, tickets, shop, account, settings, admin) to Christmas style. Theme marks now appear on theme cards and the preview page instead of replacing the site logo in the sidebar. Free themes can be used without signing in.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T12:10:00.000Z',
+  },
+  {
     id: 'update-2026-12-20-theme-preview-delist-creator',
     kind: 'update',
     title: { zh: '主题可预览、可下架，主题包支持更多创作', en: 'Theme previews, delisting and richer theme packs' },

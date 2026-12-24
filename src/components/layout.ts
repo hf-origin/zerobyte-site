@@ -1,6 +1,5 @@
 import { escapeHtml } from '../lib/html';
 import { accountHref } from '../app/router';
-import { getActiveThemeLogo } from '../app/store';
 import type { NavKey } from '../app/router';
 import type { MessageKey, Translate } from '../i18n';
 import { canAccessAdmin } from '../shared/roles';
@@ -70,18 +69,12 @@ export function renderShell({
         <a href="#/register">${escapeHtml(t('nav.register'))}</a>
       </div>`;
 
-  const customLogo = getActiveThemeLogo();
-  const brandHtml = customLogo
-    ? `<span class="brand-full"><img class="brand-custom-logo" src="${escapeHtml(customLogo)}" alt="" /></span>
-       <span class="brand-mark"><img class="brand-custom-logo" src="${escapeHtml(customLogo)}" alt="" /></span>`
-    : `<span class="brand-full">${fullLogoHtml}</span>
-       <span class="brand-mark">${markLogoHtml}</span>`;
-
   return `${iconSprite()}
   <div class="app">
     <aside class="sidebar">
       <a class="brand" href="#/home" aria-label="惊澜 JING LAN">
-        ${brandHtml}
+        <span class="brand-full">${fullLogoHtml}</span>
+        <span class="brand-mark">${markLogoHtml}</span>
       </a>
       <nav class="menu" aria-label="${escapeHtml(t('nav.aria'))}">${navHtml}</nav>
       <div class="side-bottom">

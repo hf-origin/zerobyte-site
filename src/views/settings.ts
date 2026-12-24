@@ -1,5 +1,5 @@
 import { icon } from '../components/icons';
-import { themePreviewHtml } from '../components/theme';
+import { themeMarkHtml, themePreviewHtml } from '../components/theme';
 import { escapeHtml, pick } from '../lib/html';
 import type { SettingKey, Settings } from '../data/settings';
 import type { MessageKey, Translate } from '../i18n';
@@ -96,13 +96,17 @@ function renderThemes(ctx: ViewContext): string {
       const name = pick(theme.name, lang);
       const description = pick(theme.description, lang);
       const current = settings.skin === theme.id;
+      const basePrice = theme.originalPrice ?? theme.price;
       const available =
         theme.id === 'default' ||
+        basePrice === 0 ||
         Boolean(shop?.isOwner) ||
         Boolean(currentAccount && shop?.unlocked.includes(theme.id));
       const status = current
         ? t('themes.current')
-        : available
+        : basePrice === 0
+          ? t('shop.free')
+          : available
           ? t(shop?.isOwner ? 'themes.ownerFree' : 'themes.owned')
           : `${t('themes.locked')} · ${theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free')}`;
       const author =
@@ -112,7 +116,7 @@ function renderThemes(ctx: ViewContext): string {
       return `<button type="button" class="theme-card${current ? ' is-current' : ''}${available ? '' : ' is-locked'}" data-theme-pick="${theme.id}" data-theme-locked="${available ? 'false' : 'true'}">
         ${themePreviewHtml(theme)}
         <span class="theme-card-head">
-          <span class="theme-title">${escapeHtml(name)}</span>
+          <span class="theme-title-row">${themeMarkHtml(theme)}<span class="theme-title">${escapeHtml(name)}</span></span>
           ${current ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>` : ''}
         </span>
         <span class="theme-desc">${escapeHtml(description)}</span>

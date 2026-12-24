@@ -47,14 +47,6 @@
   height: auto;
 }
 
-.brand-full .brand-custom-logo {
-  display: block;
-  width: 150px;
-  height: auto;
-  max-height: 64px;
-  object-fit: contain;
-}
-
 .brand-mark {
   display: none;
 }
@@ -63,13 +55,6 @@
   display: block;
   width: 36px;
   height: auto;
-}
-
-.brand-mark .brand-custom-logo {
-  display: block;
-  width: 36px;
-  height: 36px;
-  object-fit: contain;
 }
 
 .menu {

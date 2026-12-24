@@ -1,5 +1,5 @@
 import { icon } from '../components/icons';
-import { themePreviewHtml } from '../components/theme';
+import { themeMarkHtml, themePreviewHtml } from '../components/theme';
 import type { MessageKey } from '../i18n';
 import { escapeHtml, pick } from '../lib/html';
 import { canAccessAdmin } from '../shared/roles';
@@ -63,8 +63,10 @@ export function renderThemePreview(ctx: ViewContext): ViewResult {
   }
   const name = pick(theme.name, lang);
   const description = pick(theme.description, lang);
+  const basePrice = theme.originalPrice ?? theme.price;
   const available =
     theme.id === 'default' ||
+    basePrice === 0 ||
     Boolean(shop?.isOwner) ||
     Boolean(currentAccount && shop?.unlocked.includes(theme.id));
   const current = settings.skin === theme.id;
@@ -99,7 +101,7 @@ export function renderThemePreview(ctx: ViewContext): ViewResult {
         </div>
       </div>
       <section class="theme-preview-head card">
-        <h2 class="theme-preview-name">${escapeHtml(name)}</h2>
+        <h2 class="theme-preview-name">${themeMarkHtml(theme, 'theme-mark theme-preview-mark-big')}${escapeHtml(name)}</h2>
         <p class="theme-desc">${escapeHtml(description)}</p>
         <div class="theme-preview-meta">
           ${author}

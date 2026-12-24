@@ -22,6 +22,8 @@ export interface ThemeItem {
   /** 兑换所需积分；0 表示默认免费主题 */
   price: number;
   iconSet: IconSetName;
+  /** 可选的主题规格（内置主题也可使用完整主题包能力） */
+  spec?: ThemeSpec;
 }
 
 export const DEFAULT_SKIN: SkinId = 'default';
@@ -33,6 +35,66 @@ export function themeAuthorShare(price: number): number {
   return Math.max(0, Math.floor(price * THEME_AUTHOR_SHARE));
 }
 
+const CHRISTMAS_BACKGROUND_SVG =
+  "<svg xmlns='http://www.w3.org/2000/svg' width='52' height='52'>" +
+  "<g fill='none' stroke='#d94b3f' stroke-opacity='.2' stroke-width='1.2' stroke-linecap='round'>" +
+  "<path d='M10 2v14M3 9h14M6 5l8 8M14 5l-8 8'/>" +
+  "<path d='M38 29v14M31 36h14M34 32l8 8M42 32l-8 8'/>" +
+  '</g>' +
+  "<g fill='#3f8f5a' fill-opacity='.22'><circle cx='38' cy='12' r='2'/><circle cx='10' cy='39' r='2'/><circle cx='48' cy='46' r='1.5'/></g>" +
+  '</svg>';
+
+const CHRISTMAS_LOGO_SVG =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'>" +
+  "<circle cx='48' cy='52' r='40' fill='#1f5f45'/>" +
+  "<circle cx='48' cy='52' r='37' fill='none' stroke='#f6d58b' stroke-width='2'/>" +
+  "<path d='M48 22l10 17H53l8 15H57l9 16H30l9-16h-4l8-15h-5l10-17Z' fill='#2f8b5e'/>" +
+  "<path d='M48 22l10 17H53l8 15H57l9 16h-6V22Z' fill='#24734d' opacity='.55'/>" +
+  "<rect x='44' y='70' width='8' height='8' rx='1.5' fill='#b8322f'/>" +
+  "<path d='M48 10l2.4 4.8 5.3.8-3.8 3.7.9 5.3L48 22.1l-4.8 2.5.9-5.3-3.8-3.7 5.3-.8L48 10Z' fill='#f6d58b'/>" +
+  "<circle cx='28' cy='30' r='2' fill='#ffffff' fill-opacity='.8'/><circle cx='66' cy='38' r='1.6' fill='#ffffff' fill-opacity='.7'/><circle cx='24' cy='58' r='1.4' fill='#ffffff' fill-opacity='.6'/>" +
+  '</svg>';
+
+const CHRISTMAS_SPEC: ThemeSpec = {
+  light: {
+    bg: '#fff8f1',
+    surface: '#fffdf9',
+    sidebarBg: '#fff1e3',
+    text: '#2b1a18',
+    textSub: '#6b4a43',
+    textMuted: '#9b7a70',
+    accent: '#c8262e',
+    onAccent: '#ffffff',
+    border: '#f0d7c8',
+    toggleOff: '#efdcd0',
+  },
+  dark: {
+    bg: '#191214',
+    surface: '#241a1d',
+    sidebarBg: '#1e1518',
+    text: '#fff4ec',
+    textSub: '#e2c7b8',
+    textMuted: '#b09284',
+    accent: '#ff7770',
+    onAccent: '#24100f',
+    border: '#3d2b2e',
+    toggleOff: '#3a2a2e',
+  },
+  background: {
+    type: 'image',
+    source: 'svg',
+    value: CHRISTMAS_BACKGROUND_SVG,
+    size: 'auto',
+    repeat: true,
+  },
+  logo: { type: 'svg', value: CHRISTMAS_LOGO_SVG },
+  headingFont: 'serif',
+  bodyFont: 'sans',
+  cardStyle: 'default',
+  iconSet: 'christmas',
+  radius: 18,
+};
+
 export const THEME_ITEMS: readonly ThemeItem[] = [
   {
     id: 'default',
@@ -43,6 +105,17 @@ export const THEME_ITEMS: readonly ThemeItem[] = [
     },
     price: 0,
     iconSet: 'line',
+  },
+  {
+    id: 'christmas',
+    name: { zh: '圣诞夜曲', en: 'Christmas Night' },
+    description: {
+      zh: '暖红与松绿的圣诞配色、雪花背景、主题徽标和圣诞图标集，免费使用。',
+      en: 'Warm red and pine green, snowflake background, a theme emblem and a Christmas icon set — free for everyone.',
+    },
+    price: 0,
+    iconSet: 'christmas',
+    spec: CHRISTMAS_SPEC,
   },
   {
     id: 'pixel',
@@ -77,7 +150,13 @@ export const THEME_ITEMS: readonly ThemeItem[] = [
 ];
 
 export function isSkinId(value: unknown): value is SkinId {
-  return value === 'default' || value === 'pixel' || value === 'paper' || value === 'aurora';
+  return (
+    value === 'default' ||
+    value === 'christmas' ||
+    value === 'pixel' ||
+    value === 'paper' ||
+    value === 'aurora'
+  );
 }
 
 export function isSafeThemeId(value: unknown): value is string {
@@ -101,6 +180,7 @@ export function builtinThemeCatalog(): ThemeCatalogItem[] {
     price: item.price,
     iconSet: item.iconSet,
     custom: false,
+    ...(item.spec ? { spec: item.spec } : {}),
   }));
 }
 
@@ -294,7 +374,7 @@ export function normalizeThemeSpec(input: unknown): ThemeSpec | null {
     raw.iconSet === undefined || raw.iconSet === null || raw.iconSet === ''
       ? 'line'
       : (raw.iconSet as ThemeIconSet);
-  if (!['line', 'pixel'].includes(iconSet)) return null;
+  if (!['line', 'pixel', 'christmas'].includes(iconSet)) return null;
 
   let radius = 14;
   if (raw.radius !== undefined && raw.radius !== null && raw.radius !== '') {

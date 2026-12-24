@@ -1,4 +1,4 @@
-import { themePreviewHtml } from '../components/theme';
+import { themeMarkHtml, themePreviewHtml } from '../components/theme';
 import { escapeHtml, pick } from '../lib/html';
 import { THEME_AUTHOR_SHARE } from '../shared/themes';
 import type { ThemeCatalogItem } from '../shared/types';
@@ -9,8 +9,10 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
   const name = pick(theme.name, lang);
   const description = pick(theme.description, lang);
   const current = settings.skin === theme.id;
+  const basePrice = theme.originalPrice ?? theme.price;
   const available =
     theme.id === 'default' ||
+    basePrice === 0 ||
     Boolean(shop?.isOwner) ||
     Boolean(currentAccount && shop?.unlocked.includes(theme.id));
   const price = theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free');
@@ -51,7 +53,7 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
   return `<article class="theme-card shop-card${current ? ' is-current' : ''}${theme.custom ? ' is-custom' : ''}">
     ${themePreviewHtml(theme)}
     <div class="theme-card-head">
-      <h2 class="theme-title">${escapeHtml(name)}</h2>
+      <div class="theme-title-row">${themeMarkHtml(theme)}<h2 class="theme-title">${escapeHtml(name)}</h2></div>
       <span class="theme-badges">${discountBadge}${current ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>` : ''}</span>
     </div>
     <p class="theme-desc">${escapeHtml(description)}</p>

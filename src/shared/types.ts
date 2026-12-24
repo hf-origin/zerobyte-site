@@ -27,11 +27,11 @@ export type IconName =
 export type UserRole = 'owner' | 'admin' | 'developer' | 'member' | 'banned';
 
 /** 主题皮肤 */
-export type SkinId = 'default' | 'pixel' | 'paper' | 'aurora';
+export type SkinId = 'default' | 'pixel' | 'paper' | 'aurora' | 'christmas';
 /** 任意主题 id：内置主题或用户投稿并审核通过的主题 */
 export type ThemeId = string;
 
-export type ThemeIconSet = 'line' | 'pixel';
+export type ThemeIconSet = 'line' | 'pixel' | 'christmas';
 export type ThemePresetBackground = 'plain' | 'dots' | 'grid' | 'aurora';
 export type ThemeBackground =
   | { type: 'preset'; value: ThemePresetBackground }

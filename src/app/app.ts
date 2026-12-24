@@ -155,7 +155,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   function canUseSkin(id: string): boolean {
-    return id === 'default' || Boolean(currentAccount && shopState?.unlocked.includes(id));
+    if (id === 'default') return true;
+    const theme = themes.find((item) => item.id === id);
+    if (theme && (theme.originalPrice ?? theme.price) === 0) return true;
+    return Boolean(currentAccount && shopState?.unlocked.includes(id));
   }
 
   if (currentAccount) await Promise.all([refreshCheckin(), refreshShop()]);

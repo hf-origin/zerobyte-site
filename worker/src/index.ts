@@ -1306,6 +1306,7 @@ async function getShopState(env: Env, user: UserRow): Promise<ShopState> {
     .filter(
       (theme) =>
         theme.id === 'default' ||
+        (theme.originalPrice ?? theme.price) === 0 ||
         owned.has(theme.id) ||
         (theme.custom && theme.author === user.handle),
     )
