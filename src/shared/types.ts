@@ -310,15 +310,38 @@ export interface MeResponse {
 }
 
 export interface RegisterInput {
-  email: string;
+  inviteCode: string;
   password: string;
   handle: string;
   name: string;
 }
 
 export interface LoginInput {
-  email: string;
+  /** 邮箱或邀请码 */
+  identifier: string;
   password: string;
+}
+
+export interface InviteCode {
+  id: string;
+  code: string;
+  createdBy: string;
+  note: string;
+  createdAt: string;
+  usedAt?: string;
+  usedBy?: string;
+}
+
+export interface CreateInviteCodeInput {
+  note?: string;
+}
+
+export interface InviteCodeListResponse {
+  inviteCodes: InviteCode[];
+}
+
+export interface InviteCodeResponse {
+  inviteCode: InviteCode;
 }
 
 export interface CreateWorkInput {

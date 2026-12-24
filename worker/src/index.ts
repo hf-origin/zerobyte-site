@@ -6,6 +6,7 @@ import type {
   Discussion,
   DiscussionReply,
   IconName,
+  InviteCode,
   PromotionScope,
   ShopPromotion,
   ShopState,
@@ -64,7 +65,6 @@ import type {
 
 export type { Env } from './env';
 
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HANDLE_PATTERN = /^[a-z0-9_-]{3,20}$/;
 const PREVIEW_PATTERN = /^previews\/[A-Za-z0-9][A-Za-z0-9_-]*\/$/;
 const TICKET_STATUSES: readonly TicketStatus[] = ['open', 'processing', 'resolved', 'closed'];
@@ -254,16 +254,40 @@ function firstChar(value: string): string {
   return Array.from(value)[0]?.toUpperCase() ?? '?';
 }
 
+const INVITE_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const INVITE_CODE_PATTERN = /^JL-[A-Z0-9]{4}-[A-Z0-9]{4}$/;
+
+function normalizeInviteCode(value: unknown): string {
+  if (typeof value !== 'string') return '';
+  const compact = value
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, '');
+  if (compact.length === 10 && compact.startsWith('JL')) {
+    return `JL-${compact.slice(2, 6)}-${compact.slice(6)}`;
+  }
+  return value.trim().toUpperCase();
+}
+
+function generateInviteCode(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  let chars = '';
+  for (const byte of bytes) chars += INVITE_CODE_ALPHABET[byte % INVITE_CODE_ALPHABET.length];
+  return `JL-${chars.slice(0, 4)}-${chars.slice(4)}`;
+}
+
 async function handleRegister(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
 
-  const email = text(body.email, 254).toLowerCase();
+  const inviteCode = normalizeInviteCode(body.inviteCode ?? body.code);
   const password = typeof body.password === 'string' ? body.password : '';
   const handle = text(body.handle, 20).toLowerCase();
   const name = text(body.name, 40);
 
-  if (!EMAIL_PATTERN.test(email)) return errorResponse(request, env, 400, '邮箱格式不正确');
+  if (!INVITE_CODE_PATTERN.test(inviteCode)) {
+    return errorResponse(request, env, 400, '邀请码格式不正确');
+  }
   if (password.length < 8) return errorResponse(request, env, 400, '密码至少 8 位');
   if (password.length > 128) return errorResponse(request, env, 400, '密码过长');
   if (!HANDLE_PATTERN.test(handle)) {
@@ -271,17 +295,30 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
   }
   if (!name) return errorResponse(request, env, 400, '请填写显示名称');
 
-  const existing = await env.DB.prepare(
-    'SELECT id FROM users WHERE email = ? OR handle = ?',
-  )
-    .bind(email, handle)
+  const invite = await env.DB.prepare('SELECT id, code, used_at FROM invite_codes WHERE code = ?')
+    .bind(inviteCode)
+    .first<{ id: string; code: string; used_at: string | null }>();
+  if (!invite) return errorResponse(request, env, 400, '邀请码无效');
+  if (invite.used_at) return errorResponse(request, env, 409, '邀请码已被使用');
+
+  const existing = await env.DB.prepare('SELECT id FROM users WHERE handle = ?')
+    .bind(handle)
     .first<{ id: string }>();
-  if (existing) return errorResponse(request, env, 409, '邮箱或用户名已被使用');
+  if (existing) return errorResponse(request, env, 409, '用户名已被使用');
 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const avatar = firstChar(name);
   const passwordHash = await hashPassword(password);
+  const email = `invite-${id}@invite.invalid`;
+  const claimed = await env.DB.prepare(
+    'UPDATE invite_codes SET used_at = ?, used_by = ? WHERE id = ? AND used_at IS NULL',
+  )
+    .bind(now, id, invite.id)
+    .run();
+  if (Number((claimed as { meta?: { changes?: number } }).meta?.changes ?? 0) !== 1) {
+    return errorResponse(request, env, 409, '邀请码已被使用');
+  }
   try {
     await env.DB.prepare(
       `INSERT INTO users
@@ -292,7 +329,16 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
       .run();
   } catch (error) {
     console.error('register insert failed', error);
-    return errorResponse(request, env, 409, '邮箱或用户名已被使用');
+    try {
+      await env.DB.prepare(
+        'UPDATE invite_codes SET used_at = NULL, used_by = NULL WHERE id = ? AND used_by = ?',
+      )
+        .bind(invite.id, id)
+        .run();
+    } catch (releaseError) {
+      console.error('release invite code failed', releaseError);
+    }
+    return errorResponse(request, env, 409, '用户名已被使用');
   }
 
   const row: UserRow = {
@@ -321,16 +367,28 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
 async function handleLogin(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
-  const email = text(body.email, 254).toLowerCase();
+  const identifier =
+    text(body.identifier, 254) || text(body.email, 254) || text(body.inviteCode, 64);
   const password = typeof body.password === 'string' ? body.password : '';
-  if (!email || !password) return errorResponse(request, env, 400, '请填写邮箱和密码');
+  if (!identifier || !password) return errorResponse(request, env, 400, '请填写账号和密码');
 
-  const row = await env.DB.prepare('SELECT * FROM users WHERE email = ?')
-    .bind(email)
-    .first<UserRow>();
-  if (!row) return errorResponse(request, env, 401, '邮箱或密码错误');
+  let row: UserRow | null = null;
+  const inviteCode = normalizeInviteCode(identifier);
+  if (INVITE_CODE_PATTERN.test(inviteCode)) {
+    row = await env.DB.prepare(
+      `SELECT u.* FROM users u JOIN invite_codes c ON c.used_by = u.id WHERE c.code = ?`,
+    )
+      .bind(inviteCode)
+      .first<UserRow>();
+  }
+  if (!row) {
+    row = await env.DB.prepare('SELECT * FROM users WHERE email = ?')
+      .bind(identifier.toLowerCase())
+      .first<UserRow>();
+  }
+  if (!row) return errorResponse(request, env, 401, '账号或密码错误');
   const valid = await verifyPassword(password, row.password_hash);
-  if (!valid) return errorResponse(request, env, 401, '邮箱或密码错误');
+  if (!valid) return errorResponse(request, env, 401, '账号或密码错误');
   if (isBanned(normalizeRole(row.access_role))) {
     const reason = row.ban_reason?.trim();
     return errorResponse(
@@ -349,6 +407,88 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
     200,
     { 'Set-Cookie': sessionCookie(request, token) },
   );
+}
+
+interface InviteCodeRow {
+  id: string;
+  code: string;
+  created_by: string;
+  note: string;
+  created_at: string;
+  used_at: string | null;
+  used_by: string | null;
+  used_by_handle?: string | null;
+}
+
+function mapInviteCodeRow(row: InviteCodeRow): InviteCode {
+  const invite: InviteCode = {
+    id: row.id,
+    code: row.code,
+    createdBy: row.created_by,
+    note: row.note || '',
+    createdAt: row.created_at,
+  };
+  if (row.used_at) invite.usedAt = row.used_at;
+  if (row.used_by_handle) invite.usedBy = row.used_by_handle;
+  return invite;
+}
+
+async function handleListInviteCodes(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限管理邀请码');
+  }
+  const result = await env.DB.prepare(
+    `SELECT c.*, u.handle AS used_by_handle
+     FROM invite_codes c LEFT JOIN users u ON u.id = c.used_by
+     ORDER BY c.created_at DESC LIMIT 200`,
+  ).all<InviteCodeRow>();
+  return jsonResponse(request, env, {
+    inviteCodes: (result.results ?? []).map(mapInviteCodeRow),
+  });
+}
+
+async function handleCreateInviteCode(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限创建邀请码');
+  }
+  let body: Record<string, unknown> = {};
+  try {
+    body = (await readJson(request)) ?? {};
+  } catch {
+    body = {};
+  }
+  const note = text(body.note, 100);
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const id = crypto.randomUUID();
+    const code = generateInviteCode();
+    const now = new Date().toISOString();
+    try {
+      await env.DB.prepare(
+        `INSERT INTO invite_codes (id, code, created_by, note, created_at)
+         VALUES (?, ?, ?, ?, ?)`,
+      )
+        .bind(id, code, user.handle, note, now)
+        .run();
+      return jsonResponse(
+        request,
+        env,
+        {
+          inviteCode: { id, code, createdBy: user.handle, note, createdAt: now },
+        },
+        201,
+      );
+    } catch (error) {
+      if (attempt === 7) {
+        console.error('create invite code failed', error);
+        return errorResponse(request, env, 500, '生成邀请码失败，请重试');
+      }
+    }
+  }
+  return errorResponse(request, env, 500, '生成邀请码失败，请重试');
 }
 
 async function handleLogout(request: Request, env: Env): Promise<Response> {
@@ -2056,6 +2196,12 @@ export default {
       if (pathname === '/api/auth/logout') {
         if (method !== 'POST') return methodNotAllowed(request, env);
         return handleLogout(request, env);
+      }
+
+      if (pathname === '/api/invite-codes') {
+        if (method === 'GET') return handleListInviteCodes(request, env);
+        if (method === 'POST') return handleCreateInviteCode(request, env);
+        return methodNotAllowed(request, env);
       }
 
       if (pathname === '/api/works/upload') {

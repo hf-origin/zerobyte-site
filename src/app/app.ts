@@ -15,6 +15,7 @@ import { builtinThemeCatalog } from '../shared/themes';
 import type {
   ShopState,
   ShopPromotion,
+  InviteCode,
   ThemeCatalogItem,
   TicketCategory,
   TicketDetail,
@@ -55,7 +56,8 @@ type FormKind =
   | 'ticket-status'
   | 'theme-submit'
   | 'work-edit'
-  | 'promotion';
+  | 'promotion'
+  | 'invite';
 
 function showToast(message: string): void {
   const toastRoot = document.getElementById('toast-root');
@@ -119,6 +121,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let myWorksError = false;
   let workReviews: Work[] | null = null;
   let workReviewsError = false;
+  let inviteCodes: InviteCode[] | null = null;
+  let inviteCodesError = false;
   let workBridgeHost: WorkBridgeHost | null = null;
   async function refreshCheckin(): Promise<void> {
     if (!currentAccount) {
@@ -248,6 +252,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       myWorksError,
       workReviews,
       workReviewsError,
+      inviteCodes,
+      inviteCodesError,
       settings,
       lang,
       t,
@@ -287,6 +293,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void loadThemePreviewRouteData();
       void loadMyWorksRouteData();
       void loadWorkReviewsRouteData();
+      void loadInviteCodesRouteData();
     } else {
       window.location.hash = hash;
     }
@@ -487,6 +494,33 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function loadInviteCodesRouteData(): Promise<void> {
+    if (route.name !== 'admin') return;
+    if (!currentAccount || !canAccessAdmin(currentAccount.accessRole)) {
+      inviteCodes = null;
+      inviteCodesError = false;
+      return;
+    }
+    inviteCodes = null;
+    inviteCodesError = false;
+    render({ entering: false });
+    try {
+      const list = await contentApi.getInviteCodes();
+      if (route.name === 'admin') {
+        inviteCodes = list;
+        inviteCodesError = false;
+        render({ entering: false });
+      }
+    } catch (error) {
+      console.warn('Invite codes unavailable', error);
+      if (route.name === 'admin') {
+        inviteCodes = null;
+        inviteCodesError = true;
+        render({ entering: false });
+      }
+    }
+  }
+
   function errorMessage(error: unknown, t: Translate): string {
     if (error instanceof ApiError) {
       if (error.code === 'offline') return t('offline.unavailable');
@@ -528,30 +562,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     try {
       switch (kind) {
         case 'login': {
-          const account = await authApi.login({ email: get('email'), password: raw('password') });
-          currentAccount = account;
-          tickets = null;
-          ticketsError = false;
-          ticket = null;
-          ticketError = false;
-          themeSubmissions = null;
-          themeSubmissionsError = false;
-          promotions = null;
-          promotionsError = false;
-          myWorks = null;
-          myWorksError = false;
-          workReviews = null;
-          workReviewsError = false;
-          await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
-          enforceSkinAccess();
-          navigate('#/profile');
-          break;
-        }
-        case 'register': {
-          const account = await authApi.register({
-            handle: get('handle').toLowerCase(),
-            name: get('name'),
-            email: get('email'),
+          const account = await authApi.login({
+            identifier: get('identifier'),
             password: raw('password'),
           });
           currentAccount = account;
@@ -567,6 +579,35 @@ export async function startApp(root: HTMLElement): Promise<void> {
           myWorksError = false;
           workReviews = null;
           workReviewsError = false;
+          inviteCodes = null;
+          inviteCodesError = false;
+          await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
+          enforceSkinAccess();
+          navigate('#/profile');
+          break;
+        }
+        case 'register': {
+          const account = await authApi.register({
+            inviteCode: get('inviteCode'),
+            handle: get('handle').toLowerCase(),
+            name: get('name'),
+            password: raw('password'),
+          });
+          currentAccount = account;
+          tickets = null;
+          ticketsError = false;
+          ticket = null;
+          ticketError = false;
+          themeSubmissions = null;
+          themeSubmissionsError = false;
+          promotions = null;
+          promotionsError = false;
+          myWorks = null;
+          myWorksError = false;
+          workReviews = null;
+          workReviewsError = false;
+          inviteCodes = null;
+          inviteCodesError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
           navigate('#/profile');
@@ -768,6 +809,18 @@ export async function startApp(root: HTMLElement): Promise<void> {
           }
           break;
         }
+        case 'invite': {
+          const created = await contentApi.createInviteCode({ note: get('note').trim() });
+          inviteCodes = await contentApi.getInviteCodes();
+          inviteCodesError = false;
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(
+              translate(getSettings().language, 'invite.created', { code: created.code }),
+            );
+          }
+          break;
+        }
       }
     } catch (error) {
       console.error('Form submit failed', error);
@@ -797,6 +850,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     myWorksError = false;
     workReviews = null;
     workReviewsError = false;
+    inviteCodes = null;
+    inviteCodesError = false;
     if (getSettings().skin !== 'default') setSkin('default');
     navigate('#/home');
   }
@@ -1179,6 +1234,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     void loadThemePreviewRouteData();
     void loadMyWorksRouteData();
     void loadWorkReviewsRouteData();
+    void loadInviteCodesRouteData();
   });
 
   render({ entering: true });
@@ -1188,4 +1244,5 @@ export async function startApp(root: HTMLElement): Promise<void> {
   void loadThemePreviewRouteData();
   void loadMyWorksRouteData();
   void loadWorkReviewsRouteData();
+  void loadInviteCodesRouteData();
 }

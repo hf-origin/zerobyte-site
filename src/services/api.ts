@@ -10,6 +10,7 @@ import type {
   ChangeWorkPointsResponse,
   CreateAnnouncementInput,
   CreateDiscussionInput,
+  CreateInviteCodeInput,
   CreatePromotionInput,
   CreateReplyInput,
   CreateTicketInput,
@@ -19,6 +20,9 @@ import type {
   Discussion,
   DiscussionReply,
   DiscussionResponse,
+  InviteCode,
+  InviteCodeListResponse,
+  InviteCodeResponse,
   LoginInput,
   MeResponse,
   RegisterInput,
@@ -137,6 +141,8 @@ export interface ContentApi {
   reviewWork(id: string, input: ReviewWorkInput): Promise<Work>;
   getWorkBridgeState(id: string): Promise<WorkBridgeState>;
   changeWorkPoints(id: string, input: ChangeWorkPointsInput): Promise<ChangeWorkPointsResponse>;
+  getInviteCodes(): Promise<InviteCode[]>;
+  createInviteCode(input: CreateInviteCodeInput): Promise<InviteCode>;
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
   createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
@@ -232,6 +238,14 @@ export class StaticContentApi implements ContentApi {
     _id: string,
     _input: ChangeWorkPointsInput,
   ): Promise<ChangeWorkPointsResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  getInviteCodes(): Promise<InviteCode[]> {
+    return Promise.reject(offlineError());
+  }
+
+  createInviteCode(_input: CreateInviteCodeInput): Promise<InviteCode> {
     return Promise.reject(offlineError());
   }
 
@@ -531,6 +545,21 @@ export class HttpContentApi implements ContentApi {
       `/api/works/${encodeURIComponent(id)}/bridge/points`,
       { method: 'POST', body: JSON.stringify(input) },
     );
+  }
+
+  async getInviteCodes(): Promise<InviteCode[]> {
+    const payload = await requestJson<InviteCodeListResponse>(this.baseUrl, '/api/invite-codes');
+    if (!Array.isArray(payload?.inviteCodes)) throw new ApiError(500, '邀请码响应异常');
+    return payload.inviteCodes;
+  }
+
+  async createInviteCode(input: CreateInviteCodeInput): Promise<InviteCode> {
+    const payload = await requestJson<InviteCodeResponse>(this.baseUrl, '/api/invite-codes', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!payload?.inviteCode) throw new ApiError(500, '邀请码响应异常');
+    return payload.inviteCode;
   }
 
   async createDiscussion(input: CreateDiscussionInput): Promise<Discussion> {

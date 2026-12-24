@@ -265,8 +265,49 @@ function renderWorkReviewSection(ctx: ViewContext): string {
   </section>`;
 }
 
+function renderInviteSection(ctx: ViewContext): string {
+  const { inviteCodes, inviteCodesError, t } = ctx;
+  let list: string;
+  if (inviteCodesError) {
+    list = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('invite.unavailable'))}</p></div>`;
+  } else if (inviteCodes === null) {
+    list = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('invite.loading'))}</p></div>`;
+  } else if (inviteCodes.length === 0) {
+    list = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('invite.empty'))}</p></div>`;
+  } else {
+    list = `<div class="invite-list">${inviteCodes
+      .map((invite) => {
+        const used = Boolean(invite.usedAt);
+        return `<div class="invite-row">
+          <code class="invite-code">${escapeHtml(invite.code)}</code>
+          <span class="invite-status${used ? ' is-used' : ''}">${escapeHtml(used ? t('invite.used') : t('invite.unused'))}</span>
+          ${invite.note ? `<span class="invite-meta">${escapeHtml(t('invite.note'))}: ${escapeHtml(invite.note)}</span>` : ''}
+          <span class="invite-meta">${escapeHtml(t('invite.creator'))}: @${escapeHtml(invite.createdBy)} · ${escapeHtml(invite.createdAt.slice(0, 16).replace('T', ' '))}</span>
+          ${invite.usedBy ? `<span class="invite-meta">${escapeHtml(t('invite.usedBy'))}: @${escapeHtml(invite.usedBy)}</span>` : ''}
+        </div>`;
+      })
+      .join('')}</div>`;
+  }
+  return `<section class="admin-section" id="admin-invites" aria-labelledby="admin-invites-title">
+    <h2 class="section-title" id="admin-invites-title">${escapeHtml(t('admin.invites'))}</h2>
+    <p class="section-hint">${escapeHtml(t('invite.hint'))}</p>
+    <form class="form-card card invite-form" data-form="invite">
+      <div class="field">
+        <label for="invite-note">${escapeHtml(t('invite.noteLabel'))}</label>
+        <input id="invite-note" name="note" type="text" maxlength="100" placeholder="${escapeHtml(t('invite.notePlaceholder'))}" />
+      </div>
+      <p class="form-error" data-form-error role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">${escapeHtml(t('invite.submit'))}</button>
+      </div>
+    </form>
+    <h3 class="settings-subhead-title promotion-list-title">${escapeHtml(t('invite.listTitle'))}</h3>
+    ${list}
+  </section>`;
+}
+
 function renderAdminIndex(ctx: ViewContext, includeRoles: boolean): string {
-  const { content, themeSubmissions, promotions, workReviews, t } = ctx;
+  const { content, themeSubmissions, promotions, workReviews, inviteCodes, t } = ctx;
   const pending =
     themeSubmissions === null
       ? '…'
@@ -291,6 +332,14 @@ function renderAdminIndex(ctx: ViewContext, includeRoles: boolean): string {
       target: 'admin-promotions',
       label: t('promotions.title'),
       count: promotions === null ? '…' : String(promotions.length),
+    },
+    {
+      target: 'admin-invites',
+      label: t('admin.invites'),
+      count:
+        inviteCodes === null
+          ? '…'
+          : String(inviteCodes.filter((invite) => !invite.usedAt).length),
     },
     { target: 'admin-announcements', label: t('announcements.formTitle') },
   ];
@@ -328,6 +377,7 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
       ${renderWorkReviewSection(ctx)}
       ${renderThemeReviewSection(ctx)}
       ${renderPromotionSection(ctx)}
+      ${renderInviteSection(ctx)}
       ${renderAnnouncementSection(ctx)}
       ${renderRoleSection(ctx)}`,
   };

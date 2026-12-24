@@ -7,8 +7,9 @@ export function renderLogin({ t }: ViewContext): ViewResult {
     html: `<h1 class="page-title">${escapeHtml(t('auth.loginTitle'))}</h1>
       <form class="form-card card" data-form="login">
         <div class="field">
-          <label for="login-email">${escapeHtml(t('auth.email'))}</label>
-          <input id="login-email" name="email" type="email" autocomplete="email" required />
+          <label for="login-identifier">${escapeHtml(t('auth.loginIdentifier'))}</label>
+          <input id="login-identifier" name="identifier" type="text" autocomplete="username" required />
+          <p class="field-hint">${escapeHtml(t('auth.loginIdentifierHint'))}</p>
         </div>
         <div class="field">
           <label for="login-password">${escapeHtml(t('auth.password'))}</label>
@@ -29,6 +30,11 @@ export function renderRegister({ t }: ViewContext): ViewResult {
     html: `<h1 class="page-title">${escapeHtml(t('auth.registerTitle'))}</h1>
       <form class="form-card card" data-form="register">
         <div class="field">
+          <label for="register-invite">${escapeHtml(t('auth.inviteCode'))}</label>
+          <input id="register-invite" name="inviteCode" type="text" autocomplete="off" placeholder="JL-XXXX-XXXX" required />
+          <p class="field-hint">${escapeHtml(t('auth.inviteCodeHint'))}</p>
+        </div>
+        <div class="field">
           <label for="register-handle">${escapeHtml(t('auth.handle'))}</label>
           <input id="register-handle" name="handle" type="text" autocomplete="username" pattern="[a-z0-9_\\-]{3,20}" maxlength="20" required />
           <p class="field-hint">${escapeHtml(t('auth.handleHint'))}</p>
@@ -36,10 +42,6 @@ export function renderRegister({ t }: ViewContext): ViewResult {
         <div class="field">
           <label for="register-name">${escapeHtml(t('auth.name'))}</label>
           <input id="register-name" name="name" type="text" autocomplete="nickname" maxlength="40" required />
-        </div>
-        <div class="field">
-          <label for="register-email">${escapeHtml(t('auth.email'))}</label>
-          <input id="register-email" name="email" type="email" autocomplete="email" required />
         </div>
         <div class="field">
           <label for="register-password">${escapeHtml(t('auth.password'))}</label>

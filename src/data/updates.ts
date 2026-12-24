@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-invite-codes',
+    kind: 'update',
+    title: { zh: '邀请码注册与登录上线', en: 'Invite-code signup and login are live' },
+    body: {
+      zh: '站长和管理员可在管理页「邀请码」生成唯一邀请码；每个邀请码只能注册一个新账号。用户注册时填写邀请码、用户名、显示名称和密码，无需邮箱；注册后使用「邀请码 + 密码」登录。已有的邮箱账号仍可使用邮箱 + 密码登录。',
+      en: 'The owner and admins can generate unique invite codes in Admin → Invite codes; each code registers one new account. Sign-up now asks for an invite code, handle, display name and password — no email needed. After signing up, users log in with their invite code + password. Existing email accounts can still log in with email + password.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T12:45:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-work-bridge-review',
     kind: 'update',
     title: { zh: '作品接口与作品审核上线', en: 'Works API and API review are live' },
