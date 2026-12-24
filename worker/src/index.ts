@@ -20,6 +20,8 @@ import type {
   Work,
   WorkBridgeState,
   WorkBridgeUsage,
+  WorkLeaderboard,
+  WorkLeaderboardEntry,
 } from '../../src/shared/types';
 import {
   canAccessAdmin,
@@ -1091,6 +1093,7 @@ function buildWorkBridgeState(user: UserRow | null, points: number | null): Work
   return {
     loggedIn: true,
     account: {
+      id: user.id,
       handle: user.handle,
       name: user.name,
       role,
@@ -1190,6 +1193,8 @@ async function handleGetWorkBridgeState(
 
 const MAX_WORK_POINTS_DELTA = 500;
 const MAX_WORK_POINTS_DAILY_ABS = 1000;
+const MAX_WORK_SAVE_BYTES = 64 * 1024;
+const CLOUD_FEATURE_OWNER_ONLY_MESSAGE = '云存档和排行榜接口目前仅对站长开放';
 
 async function handleChangeWorkPoints(
   request: Request,
@@ -1256,6 +1261,205 @@ async function handleChangeWorkPoints(
     .run();
   const points = await getAvailablePoints(env, user.id);
   return jsonResponse(request, env, { delta, state: buildWorkBridgeState(user, points) });
+}
+
+async function requireCloudFeatureAccess(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<{ user: UserRow; workId: string } | Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录站长账号');
+  if (normalizeRole(user.access_role) !== 'owner') {
+    return errorResponse(request, env, 403, CLOUD_FEATURE_OWNER_ONLY_MESSAGE);
+  }
+  const work = await env.DB.prepare(
+    'SELECT id, review_status, uses_bridge FROM works WHERE id = ?',
+  )
+    .bind(workId)
+    .first<{ id: string; review_status: string; uses_bridge: number }>();
+  if (!work || work.review_status !== 'approved' || Number(work.uses_bridge) !== 1) {
+    return errorResponse(request, env, 404, '作品不存在或未开放作品接口');
+  }
+  return { user, workId };
+}
+
+async function handleGetWorkSave(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<Response> {
+  const access = await requireCloudFeatureAccess(request, env, workId);
+  if (access instanceof Response) return access;
+  const row = await env.DB.prepare(
+    'SELECT data_json, updated_at FROM work_saves WHERE work_id = ? AND user_id = ?',
+  )
+    .bind(workId, access.user.id)
+    .first<{ data_json: string; updated_at: string }>();
+  if (!row) return jsonResponse(request, env, { save: { data: null, updatedAt: null } });
+  let data: unknown = null;
+  try {
+    data = JSON.parse(row.data_json);
+  } catch {
+    data = null;
+  }
+  return jsonResponse(request, env, { save: { data, updatedAt: row.updated_at } });
+}
+
+async function handleSetWorkSave(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<Response> {
+  const access = await requireCloudFeatureAccess(request, env, workId);
+  if (access instanceof Response) return access;
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  if (!Object.prototype.hasOwnProperty.call(body, 'data')) {
+    return errorResponse(request, env, 400, '请填写存档数据 data');
+  }
+  let dataJson: string | undefined;
+  try {
+    dataJson = JSON.stringify(body.data);
+  } catch {
+    dataJson = undefined;
+  }
+  if (typeof dataJson !== 'string') {
+    return errorResponse(request, env, 400, '存档数据无法序列化');
+  }
+  const size = new TextEncoder().encode(dataJson).length;
+  if (size > MAX_WORK_SAVE_BYTES) {
+    return errorResponse(
+      request,
+      env,
+      413,
+      `存档过大，上限 ${MAX_WORK_SAVE_BYTES / 1024} KB`,
+    );
+  }
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO work_saves (work_id, user_id, data_json, size, updated_at)
+     VALUES (?, ?, ?, ?, ?)
+     ON CONFLICT(work_id, user_id) DO UPDATE SET
+       data_json = excluded.data_json,
+       size = excluded.size,
+       updated_at = excluded.updated_at`,
+  )
+    .bind(workId, access.user.id, dataJson, size, now)
+    .run();
+  return jsonResponse(request, env, { save: { data: body.data, updatedAt: now } });
+}
+
+interface LeaderboardRow {
+  user_id: string;
+  score: number;
+  updated_at: string;
+  handle: string;
+  name: string;
+}
+
+async function buildWorkLeaderboard(
+  env: Env,
+  workId: string,
+  user: UserRow,
+  limit: number,
+): Promise<WorkLeaderboard> {
+  const result = await env.DB.prepare(
+    `SELECT l.user_id, l.score, l.updated_at, u.handle, u.name
+     FROM work_leaderboard l JOIN users u ON u.id = l.user_id
+     WHERE l.work_id = ?
+     ORDER BY l.score DESC, l.updated_at ASC
+     LIMIT ?`,
+  )
+    .bind(workId, limit)
+    .all<LeaderboardRow>();
+  const entries: WorkLeaderboardEntry[] = (result.results ?? []).map((row, index) => ({
+    rank: index + 1,
+    accountId: row.user_id,
+    handle: row.handle,
+    name: row.name,
+    score: Number(row.score),
+    updatedAt: row.updated_at,
+  }));
+  let me: WorkLeaderboardEntry | null = null;
+  const meRow = await env.DB.prepare(
+    `SELECT l.user_id, l.score, l.updated_at, u.handle, u.name
+     FROM work_leaderboard l JOIN users u ON u.id = l.user_id
+     WHERE l.work_id = ? AND l.user_id = ?`,
+  )
+    .bind(workId, user.id)
+    .first<LeaderboardRow>();
+  if (meRow) {
+    const rankRow = await env.DB.prepare(
+      `SELECT COUNT(*) + 1 AS rank FROM work_leaderboard
+       WHERE work_id = ? AND (score > ? OR (score = ? AND updated_at < ?))`,
+    )
+      .bind(workId, meRow.score, meRow.score, meRow.updated_at)
+      .first<{ rank: number }>();
+    me = {
+      rank: Number(rankRow?.rank ?? 1),
+      accountId: user.id,
+      handle: user.handle,
+      name: user.name,
+      score: Number(meRow.score),
+      updatedAt: meRow.updated_at,
+    };
+  }
+  return { entries, me };
+}
+
+async function handleGetWorkLeaderboard(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<Response> {
+  const access = await requireCloudFeatureAccess(request, env, workId);
+  if (access instanceof Response) return access;
+  const url = new URL(request.url);
+  const rawLimit = Number(url.searchParams.get('limit') ?? 50);
+  const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 50;
+  const leaderboard = await buildWorkLeaderboard(env, workId, access.user, limit);
+  return jsonResponse(request, env, { leaderboard });
+}
+
+async function handleSubmitWorkScore(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<Response> {
+  const access = await requireCloudFeatureAccess(request, env, workId);
+  if (access instanceof Response) return access;
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const score = body.score;
+  if (
+    typeof score !== 'number' ||
+    !Number.isFinite(score) ||
+    Math.abs(score) > 1_000_000_000_000
+  ) {
+    return errorResponse(request, env, 400, 'score 需为有限数字');
+  }
+  const existing = await env.DB.prepare(
+    'SELECT score FROM work_leaderboard WHERE work_id = ? AND user_id = ?',
+  )
+    .bind(workId, access.user.id)
+    .first<{ score: number }>();
+  const now = new Date().toISOString();
+  if (!existing) {
+    await env.DB.prepare(
+      'INSERT INTO work_leaderboard (work_id, user_id, score, updated_at) VALUES (?, ?, ?, ?)',
+    )
+      .bind(workId, access.user.id, score, now)
+      .run();
+  } else if (score > Number(existing.score)) {
+    await env.DB.prepare(
+      'UPDATE work_leaderboard SET score = ?, updated_at = ? WHERE work_id = ? AND user_id = ?',
+    )
+      .bind(score, now, workId, access.user.id)
+      .run();
+  }
+  const leaderboard = await buildWorkLeaderboard(env, workId, access.user, 50);
+  return jsonResponse(request, env, { leaderboard });
 }
 
 async function handleCreateDiscussion(request: Request, env: Env): Promise<Response> {
@@ -2447,6 +2651,34 @@ export default {
           // keep raw segment
         }
         return handleChangeWorkPoints(request, env, workId);
+      }
+
+      const workBridgeSaveMatch = /^\/api\/works\/([^/]+)\/bridge\/save$/.exec(pathname);
+      if (workBridgeSaveMatch) {
+        let workId = workBridgeSaveMatch[1];
+        try {
+          workId = decodeURIComponent(workId);
+        } catch {
+          // keep raw segment
+        }
+        if (method === 'GET') return handleGetWorkSave(request, env, workId);
+        if (method === 'POST') return handleSetWorkSave(request, env, workId);
+        return methodNotAllowed(request, env);
+      }
+
+      const workBridgeLeaderboardMatch = /^\/api\/works\/([^/]+)\/bridge\/leaderboard$/.exec(
+        pathname,
+      );
+      if (workBridgeLeaderboardMatch) {
+        let workId = workBridgeLeaderboardMatch[1];
+        try {
+          workId = decodeURIComponent(workId);
+        } catch {
+          // keep raw segment
+        }
+        if (method === 'GET') return handleGetWorkLeaderboard(request, env, workId);
+        if (method === 'POST') return handleSubmitWorkScore(request, env, workId);
+        return methodNotAllowed(request, env);
       }
 
       const workUploadUpdateMatch = /^\/api\/works\/([^/]+)\/upload$/.exec(pathname);

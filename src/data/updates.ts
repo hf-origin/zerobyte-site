@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-work-save-leaderboard',
+    kind: 'update',
+    title: { zh: '云存档、排行榜与 openLogin 作品接口上线（暂只对站长开放）', en: 'Cloud saves, leaderboards and openLogin are live (owner-only for now)' },
+    body: {
+      zh: '作品接口新增：account.id；可选 workId 的 getSave / setSave / onSaveChange（云存档）；可选 openLogin（未登录时跳转站点登录，登录后自动回到作品）；可选排行榜 getLeaderboard / submitScore。云存档与排行榜目前仅对站长账号（owner）开放，其他账号调用返回 403；account.id 与 openLogin 对所有作品接口开放。使用接口的作品仍需填写用途并通过审核。文档已更新：站点 #/docs/works-bridge 与 docs/works-bridge-api.md。',
+      en: 'New works APIs: account.id; getSave / setSave / onSaveChange cloud saves with optional workId; optional openLogin (redirects to site login and returns to the work); optional leaderboard getLeaderboard / submitScore. Cloud saves and leaderboards are currently limited to the owner account (other accounts get 403); account.id and openLogin are available to all works using the API. Works using the API still require a purpose statement and review. Docs updated at #/docs/works-bridge and docs/works-bridge-api.md.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T13:10:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-register-email-and-invite',
     kind: 'update',
     title: { zh: '注册同时支持邮箱与邀请码', en: 'Sign-up supports both email and invite codes' },

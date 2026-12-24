@@ -169,6 +169,7 @@ function dateLabel(createdAt: string): string {
 export function toAccount(row: UserRow): Account {
   const accessRole = normalizeRole(row.access_role);
   const account: Account = {
+    id: row.id,
     handle: row.handle,
     name: row.name,
     avatar: row.avatar,

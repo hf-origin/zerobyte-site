@@ -79,6 +79,26 @@ function splitTags(value: string): string[] {
   return [...new Set(value.split(/[,，]/).map((item) => item.trim()).filter(Boolean))].slice(0, 6);
 }
 
+const LOGIN_RETURN_KEY = 'zerobyte.login.returnHash';
+
+function consumeLoginReturn(): string | null {
+  try {
+    const hash = window.sessionStorage.getItem(LOGIN_RETURN_KEY);
+    window.sessionStorage.removeItem(LOGIN_RETURN_KEY);
+    if (
+      hash &&
+      hash.startsWith('#/') &&
+      !hash.startsWith('#/login') &&
+      !hash.startsWith('#/register')
+    ) {
+      return hash;
+    }
+  } catch {
+    // sessionStorage 不可用时忽略
+  }
+  return null;
+}
+
 export async function startApp(root: HTMLElement): Promise<void> {
   initSettings();
 
@@ -181,6 +201,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     return {
       loggedIn: true,
       account: {
+        id: currentAccount.id ?? '',
         handle: currentAccount.handle,
         name: currentAccount.name,
         role: currentAccount.accessRole,
@@ -205,6 +226,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     workBridgeHost = new WorkBridgeHost({
       iframe,
       previewUrl: iframe.src,
+      workId: work.id,
       getState: () => currentBridgeState(),
       changePoints: async (delta, reason) => {
         const result = await contentApi.changeWorkPoints(workId, { delta, reason });
@@ -212,6 +234,24 @@ export async function startApp(root: HTMLElement): Promise<void> {
           shopState = { ...shopState, points: result.state.points };
         }
         return result.state;
+      },
+      getSave: async (targetWorkId) => contentApi.getWorkSave(targetWorkId || work.id),
+      setSave: async (data, targetWorkId) =>
+        contentApi.setWorkSave(targetWorkId || work.id, data),
+      getLeaderboard: async (options) =>
+        contentApi.getWorkLeaderboard(options.workId || work.id, options.limit),
+      submitScore: async (score, targetWorkId) =>
+        contentApi.submitWorkScore(targetWorkId || work.id, score),
+      openLogin: () => {
+        try {
+          window.sessionStorage.setItem(
+            LOGIN_RETURN_KEY,
+            `#/works/${encodeURIComponent(work.id)}`,
+          );
+        } catch {
+          // sessionStorage 不可用时仅返回主页
+        }
+        navigate('#/login');
       },
     });
     workBridgeHost.start();
@@ -584,7 +624,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
           inviteCodesError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
-          navigate('#/profile');
+          navigate(consumeLoginReturn() ?? '#/profile');
           break;
         }
         case 'register': {
@@ -611,7 +651,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
           inviteCodesError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
-          navigate('#/profile');
+          navigate(consumeLoginReturn() ?? '#/profile');
           break;
         }
         case 'register-invite': {
@@ -638,7 +678,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
           inviteCodesError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
-          navigate('#/profile');
+          navigate(consumeLoginReturn() ?? '#/profile');
           break;
         }
         case 'work': {

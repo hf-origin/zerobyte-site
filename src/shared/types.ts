@@ -210,6 +210,8 @@ export interface Work {
 
 /** 作品接口同步给作品的账号信息（仅公开字段）。 */
 export interface WorkBridgeAccount {
+  /** 站点账号 id（user id） */
+  id: string;
   handle: string;
   name: string;
   role: UserRole;
@@ -242,6 +244,35 @@ export interface WorkListResponse {
   works: Work[];
 }
 
+/** 云存档：data 为 null 且 updatedAt 为 null 表示尚无存档。 */
+export interface WorkSave {
+  data: unknown;
+  updatedAt: string | null;
+}
+
+export interface WorkSaveResponse {
+  save: WorkSave;
+}
+
+export interface WorkLeaderboardEntry {
+  rank: number;
+  accountId: string;
+  handle: string;
+  name: string;
+  score: number;
+  updatedAt: string;
+}
+
+export interface WorkLeaderboard {
+  entries: WorkLeaderboardEntry[];
+  /** 当前账号的排行；未上榜或未登录为 null */
+  me: WorkLeaderboardEntry | null;
+}
+
+export interface WorkLeaderboardResponse {
+  leaderboard: WorkLeaderboard;
+}
+
 export interface Discussion {
   id: string;
   /** 发起者账号的 handle（对应 `SiteContent.accounts[].handle`） */
@@ -270,6 +301,8 @@ export interface AccountLink {
 
 /** 一个账号的公开资料；`handle` 是主页地址 `#/u/:handle` 的唯一标识。 */
 export interface Account {
+  /** 账号 id（静态内容中的账号可能没有） */
+  id?: string;
   handle: string;
   name: string;
   avatar: string;

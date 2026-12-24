@@ -1,10 +1,16 @@
-import type { WorkBridgeState } from '../shared/types';
+import type { WorkBridgeState, WorkLeaderboard, WorkSave } from '../shared/types';
 
 export interface WorkBridgeHostOptions {
   iframe: HTMLIFrameElement;
   previewUrl: string;
+  workId: string;
   getState: () => WorkBridgeState;
   changePoints: (delta: number, reason: string) => Promise<WorkBridgeState>;
+  getSave: (workId?: string) => Promise<WorkSave>;
+  setSave: (data: unknown, workId?: string) => Promise<WorkSave>;
+  getLeaderboard: (options: { workId?: string; limit?: number }) => Promise<WorkLeaderboard>;
+  submitScore: (score: number, workId?: string) => Promise<WorkLeaderboard>;
+  openLogin: () => void;
   onState?: (state: WorkBridgeState) => void;
 }
 
@@ -96,8 +102,18 @@ export class WorkBridgeHost {
   private sendReady(): void {
     if (this.destroyed) return;
     const state = this.options.getState();
-    this.post({ type: 'zerobyte:works:ready', data: state });
+    this.post({ type: 'zerobyte:works:ready', data: state, workId: this.options.workId });
     this.pushState(state);
+  }
+
+  private optionalWorkId(params: Record<string, unknown>): string | undefined {
+    return typeof params.workId === 'string' && params.workId.trim()
+      ? params.workId.trim()
+      : undefined;
+  }
+
+  private resolveWorkId(params: Record<string, unknown>): string {
+    return this.optionalWorkId(params) ?? this.options.workId;
   }
 
   private respond(payload: {
@@ -152,6 +168,57 @@ export class WorkBridgeHost {
           this.options.onState?.(state);
           this.pushState(state);
           result = state;
+          break;
+        }
+        case 'save.get': {
+          result = await this.options.getSave(this.optionalWorkId(params));
+          break;
+        }
+        case 'save.set': {
+          if (!Object.prototype.hasOwnProperty.call(params, 'data') || params.data === undefined) {
+            throw new BridgeRequestError('bad_save', '缺少存档数据 data');
+          }
+          const targetWorkId = this.resolveWorkId(params);
+          const save = await this.options.setSave(params.data, targetWorkId);
+          this.post({
+            type: 'zerobyte:works:event',
+            event: 'save',
+            workId: targetWorkId,
+            data: save,
+          });
+          result = save;
+          break;
+        }
+        case 'login.open': {
+          const state = this.options.getState();
+          if (state.loggedIn) {
+            result = { loggedIn: true, redirecting: false };
+          } else {
+            result = { loggedIn: false, redirecting: true };
+            window.setTimeout(() => {
+              if (!this.destroyed) this.options.openLogin();
+            }, 0);
+          }
+          break;
+        }
+        case 'leaderboard.get': {
+          const limitRaw = params.limit;
+          const limit =
+            typeof limitRaw === 'number' && Number.isFinite(limitRaw)
+              ? Math.min(100, Math.max(1, Math.floor(limitRaw)))
+              : undefined;
+          result = await this.options.getLeaderboard({
+            workId: this.optionalWorkId(params),
+            limit,
+          });
+          break;
+        }
+        case 'leaderboard.submit': {
+          const score = params.score;
+          if (typeof score !== 'number' || !Number.isFinite(score)) {
+            throw new BridgeRequestError('bad_score', 'score 需为有限数字');
+          }
+          result = await this.options.submitScore(score, this.optionalWorkId(params));
           break;
         }
         default:

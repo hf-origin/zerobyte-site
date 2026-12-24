@@ -53,8 +53,12 @@ import type {
   UpdateWorkInput,
   Work,
   WorkBridgeState,
+  WorkLeaderboard,
+  WorkLeaderboardResponse,
   WorkListResponse,
   WorkResponse,
+  WorkSave,
+  WorkSaveResponse,
 } from '../shared/types';
 import { builtinThemeCatalog } from '../shared/themes';
 
@@ -141,6 +145,10 @@ export interface ContentApi {
   reviewWork(id: string, input: ReviewWorkInput): Promise<Work>;
   getWorkBridgeState(id: string): Promise<WorkBridgeState>;
   changeWorkPoints(id: string, input: ChangeWorkPointsInput): Promise<ChangeWorkPointsResponse>;
+  getWorkSave(id: string): Promise<WorkSave>;
+  setWorkSave(id: string, data: unknown): Promise<WorkSave>;
+  getWorkLeaderboard(id: string, limit?: number): Promise<WorkLeaderboard>;
+  submitWorkScore(id: string, score: number): Promise<WorkLeaderboard>;
   getInviteCodes(): Promise<InviteCode[]>;
   createInviteCode(input: CreateInviteCodeInput): Promise<InviteCode>;
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
@@ -238,6 +246,22 @@ export class StaticContentApi implements ContentApi {
     _id: string,
     _input: ChangeWorkPointsInput,
   ): Promise<ChangeWorkPointsResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  getWorkSave(_id: string): Promise<WorkSave> {
+    return Promise.reject(offlineError());
+  }
+
+  setWorkSave(_id: string, _data: unknown): Promise<WorkSave> {
+    return Promise.reject(offlineError());
+  }
+
+  getWorkLeaderboard(_id: string, _limit?: number): Promise<WorkLeaderboard> {
+    return Promise.reject(offlineError());
+  }
+
+  submitWorkScore(_id: string, _score: number): Promise<WorkLeaderboard> {
     return Promise.reject(offlineError());
   }
 
@@ -545,6 +569,45 @@ export class HttpContentApi implements ContentApi {
       `/api/works/${encodeURIComponent(id)}/bridge/points`,
       { method: 'POST', body: JSON.stringify(input) },
     );
+  }
+
+  async getWorkSave(id: string): Promise<WorkSave> {
+    const payload = await requestJson<WorkSaveResponse>(
+      this.baseUrl,
+      `/api/works/${encodeURIComponent(id)}/bridge/save`,
+    );
+    if (!payload?.save) throw new ApiError(500, '云存档响应异常');
+    return payload.save;
+  }
+
+  async setWorkSave(id: string, data: unknown): Promise<WorkSave> {
+    const payload = await requestJson<WorkSaveResponse>(
+      this.baseUrl,
+      `/api/works/${encodeURIComponent(id)}/bridge/save`,
+      { method: 'POST', body: JSON.stringify({ data }) },
+    );
+    if (!payload?.save) throw new ApiError(500, '云存档响应异常');
+    return payload.save;
+  }
+
+  async getWorkLeaderboard(id: string, limit?: number): Promise<WorkLeaderboard> {
+    const query = limit === undefined ? '' : `?limit=${encodeURIComponent(String(limit))}`;
+    const payload = await requestJson<WorkLeaderboardResponse>(
+      this.baseUrl,
+      `/api/works/${encodeURIComponent(id)}/bridge/leaderboard${query}`,
+    );
+    if (!payload?.leaderboard) throw new ApiError(500, '排行榜响应异常');
+    return payload.leaderboard;
+  }
+
+  async submitWorkScore(id: string, score: number): Promise<WorkLeaderboard> {
+    const payload = await requestJson<WorkLeaderboardResponse>(
+      this.baseUrl,
+      `/api/works/${encodeURIComponent(id)}/bridge/leaderboard`,
+      { method: 'POST', body: JSON.stringify({ score }) },
+    );
+    if (!payload?.leaderboard) throw new ApiError(500, '排行榜响应异常');
+    return payload.leaderboard;
   }
 
   async getInviteCodes(): Promise<InviteCode[]> {
