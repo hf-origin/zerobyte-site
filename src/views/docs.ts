@@ -98,7 +98,7 @@ export function renderWorksBridgeDoc(ctx: ViewContext): ViewResult {
         </div>
       </div>
       <p class="field-hint doc-agent-links">AI Agent 直读：<a class="text-link" href="/docs/works-bridge-api.md">Markdown 原文</a><a class="text-link" href="/docs/index.json">${escapeHtml(t('docs.agentIndex'))}</a><a class="text-link" href="/llms.txt">llms.txt</a></p>
-      <p class="section-hint">本文档面向上传网站作品（.zip / 单文件 .html）的开发者。作品运行在独立预览域名的 iframe 中，通过父页面的作品桥接读取当前站点账号、积分，并在允许的情况下变更积分。作品接口只在作品已通过审核、且在站点的作品详情页预览时可用；在新窗口单独打开预览地址时没有父页面桥接。</p>
+      <p class="section-hint">本文档面向上传网站作品（.zip / 单文件 .html）的开发者。作品运行在独立预览域名的 iframe 中，通过父页面的作品桥接读取当前站点账号、积分，并在允许的情况下变更积分。作品接口只在作品已通过审核、且在站点作品详情页或「新窗口游玩」页面（<code>#/works/&lt;id&gt;/play</code>）预览时可用；直接打开预览资源地址时没有父页面桥接。</p>
 
       <section class="doc-section card">
         <h2 class="section-title">1. 快速开始</h2>

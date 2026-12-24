@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-work-new-window-play',
+    kind: 'update',
+    title: { zh: '「新窗口游玩」现已支持作品接口', en: '"Play in new tab" now supports the works API' },
+    body: {
+      zh: '作品详情页的「新窗口游玩」现在打开站点内的全屏游玩页面（#/works/<id>/play），仍由站点页面作为父页面提供作品接口桥接，因此在新窗口中也可以正常同步账号、积分、云存档、排行榜和 openLogin。直接打开预览资源域名（sites.jl0.cc.cd/...）仍然没有桥接，这是为避免任意作品站点直接接触站点登录态的安全设计。',
+      en: 'The "Play in new tab" button on work detail pages now opens an in-site fullscreen play page (#/works/<id>/play). The site page remains the parent bridge host, so account, points, cloud saves, leaderboard and openLogin all work in the new tab. Opening the raw preview asset domain directly (sites.jl0.cc.cd/...) still has no bridge, by design, to keep untrusted works away from the site session.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T13:50:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-lingxiang-account-cloud-save',
     kind: 'update',
     title: { zh: '《铃响之前》接入站点账号与云存档', en: 'Lingxiang Before the Bell now uses site accounts and cloud saves' },

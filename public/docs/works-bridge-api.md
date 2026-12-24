@@ -4,7 +4,7 @@
 
 > AI Agent 直读：本文档的纯文本地址为 `https://jl0.cc.cd/docs/works-bridge-api.md`；全部技术文档清单为 `https://jl0.cc.cd/docs/index.json`（JSON）与 `https://jl0.cc.cd/llms.txt`；主题编写文档为 `https://jl0.cc.cd/docs/theme-authoring.md`。文档不依赖 JavaScript，可直接 HTTP GET。
 
-> 作品接口只在作品**已通过审核**且位于站点的作品详情页 iframe 预览中时可用；在新窗口直接打开预览地址没有父页面桥接。
+> 作品接口只在作品**已通过审核**且位于站点的作品详情页 iframe 预览或「新窗口游玩」页面（`#/works/<id>/play`）中时可用；这两种方式都由站点页面作为父页面提供桥接。直接打开预览资源地址（如 `sites.jl0.cc.cd/...` 或本地预览文件）时没有父页面桥接。
 
 ## 1. 快速开始
 

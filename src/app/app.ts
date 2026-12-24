@@ -217,12 +217,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
       workBridgeHost = null;
     }
     const currentRoute = route;
-    if (currentRoute.name !== 'work') return;
+    if (currentRoute.name !== 'work' && currentRoute.name !== 'workPlay') return;
     const work = content.works.find((item) => item.id === currentRoute.id);
     if (!work || !work.usesBridge) return;
     const iframe = root.querySelector<HTMLIFrameElement>('iframe[data-work-frame]');
     if (!iframe || !iframe.src) return;
     const workId = work.id;
+    const returnHash =
+      currentRoute.name === 'workPlay'
+        ? `#/works/${encodeURIComponent(work.id)}/play`
+        : `#/works/${encodeURIComponent(work.id)}`;
     workBridgeHost = new WorkBridgeHost({
       iframe,
       previewUrl: iframe.src,
@@ -244,10 +248,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
         contentApi.submitWorkScore(targetWorkId || work.id, score),
       openLogin: () => {
         try {
-          window.sessionStorage.setItem(
-            LOGIN_RETURN_KEY,
-            `#/works/${encodeURIComponent(work.id)}`,
-          );
+          window.sessionStorage.setItem(LOGIN_RETURN_KEY, returnHash);
         } catch {
           // sessionStorage 不可用时仅返回主页
         }
@@ -302,6 +303,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const key = routeKey(route);
     const entering = options.entering ?? key !== lastRouteKey;
     lastRouteKey = key;
+
+    if (route.name === 'workPlay') {
+      root.innerHTML = view.html;
+      setupWorkBridge();
+      const siteName = content.site.name;
+      document.title =
+        view.title && view.title !== siteName ? `${view.title} · ${siteName}` : siteName;
+      return;
+    }
 
     root.innerHTML = renderShell({
       t,

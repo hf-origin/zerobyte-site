@@ -95,7 +95,7 @@ export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
           <h2 class="section-title" id="preview-title">${escapeHtml(t('works.previewTitle'))}</h2>
           <div class="preview-actions">
             <button type="button" class="primary-link preview-button" data-action="fullscreen-preview">${escapeHtml(t('works.fullscreen'))}</button>
-            <a class="primary-link" href="${escapeHtml(previewSrc)}" target="_blank" rel="noopener">${escapeHtml(t('works.openPreview'))}</a>
+            <a class="primary-link" href="#/works/${encodeURIComponent(work.id)}/play" target="_blank" rel="noopener">${escapeHtml(t('works.openPreview'))}</a>
           </div>
         </div>
         <div class="preview-frame">
@@ -129,6 +129,36 @@ export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
         ${editAction}
       </article>
       ${preview}`,
+  };
+}
+
+export function renderWorkPlay(work: Work, ctx: ViewContext): ViewResult {
+  const { lang, t } = ctx;
+  const title = pick(work.title, lang);
+  const previewSrc = work.preview ? previewUrl(work.preview) : '';
+  if (!previewSrc) {
+    return {
+      title,
+      html: `<div class="work-play work-play-empty">
+        <p class="field-hint">${escapeHtml(t('works.noPreview'))}</p>
+        <a class="primary-link" href="#/works/${encodeURIComponent(work.id)}">${escapeHtml(t('works.back'))}</a>
+      </div>`,
+    };
+  }
+  return {
+    title,
+    html: `<div class="work-play">
+      <iframe
+        src="${escapeHtml(previewSrc)}"
+        data-work-frame
+        title="${escapeHtml(title)}"
+        loading="eager"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads allow-presentation"
+        allow="fullscreen; autoplay; clipboard-write; encrypted-media; gamepad"
+        allowfullscreen
+      ></iframe>
+      <a class="work-play-back" href="#/works/${encodeURIComponent(work.id)}">${escapeHtml(t('works.back'))}</a>
+    </div>`,
   };
 }
 
