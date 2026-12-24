@@ -18,6 +18,7 @@ import type {
   TicketStatus,
   TicketSummary,
   Work,
+  WorkBridgeUsage,
 } from '../../src/shared/types';
 import { normalizeRole } from '../../src/shared/roles';
 import { normalizeThemeSpec } from '../../src/shared/themes';
@@ -52,6 +53,13 @@ export interface WorkRow {
   tags_json: string;
   preview: string;
   created_at: string;
+  review_status?: string;
+  uses_bridge?: number;
+  bridge_purpose?: string;
+  bridge_usage_json?: string;
+  review_note?: string;
+  reviewed_by?: string | null;
+  reviewed_at?: string | null;
 }
 
 export interface DiscussionRow {
@@ -179,6 +187,25 @@ export function toAccount(row: UserRow): Account {
   return account;
 }
 
+function parseBridgeUsage(json: string | undefined): WorkBridgeUsage[] {
+  if (!json) return [];
+  try {
+    const parsed: unknown = JSON.parse(json);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object')
+      .map((item) => ({
+        file: typeof item.file === 'string' ? item.file : '',
+        line: Number(item.line) || 0,
+        kind: typeof item.kind === 'string' ? item.kind : '',
+        excerpt: typeof item.excerpt === 'string' ? item.excerpt : '',
+      }))
+      .filter((item) => item.file || item.excerpt);
+  } catch {
+    return [];
+  }
+}
+
 export function mapWorkRow(row: WorkRow): Work {
   const work: Work = {
     id: row.id,
@@ -189,6 +216,17 @@ export function mapWorkRow(row: WorkRow): Work {
     tags: localizedTags(parseStringArray(row.tags_json)),
   };
   if (row.preview) work.preview = row.preview;
+  if (row.review_status === 'pending' || row.review_status === 'rejected') {
+    work.reviewStatus = row.review_status;
+  } else {
+    work.reviewStatus = 'approved';
+  }
+  work.usesBridge = Boolean(Number(row.uses_bridge));
+  if (work.usesBridge) {
+    work.bridgePurpose = row.bridge_purpose || '';
+    work.bridgeUsage = parseBridgeUsage(row.bridge_usage_json);
+  }
+  if (row.review_note) work.reviewNote = row.review_note;
   return work;
 }
 
@@ -307,6 +345,7 @@ export async function buildSiteContent(env: Env): Promise<SiteContent> {
     env.DB.prepare(
       `SELECT w.*, u.handle AS author_handle
        FROM works w JOIN users u ON u.id = w.author_id
+       WHERE w.review_status = 'approved'
        ORDER BY w.created_at DESC`,
     ).all<WorkRow>(),
     env.DB.prepare(

@@ -32,20 +32,37 @@ export function renderMyWorks(ctx: ViewContext): ViewResult {
       'works.noPermissionHint',
     );
   }
-  const works = content.works.filter((work) => work.author === currentAccount.handle);
+  const source = ctx.myWorks ?? content.works;
+  const works = source.filter((work) => work.author === currentAccount.handle);
   const rows = works
-    .map(
-      (work) => `<div class="admin-row">
+    .map((work) => {
+      const pending = work.reviewStatus === 'pending';
+      const rejected = work.reviewStatus === 'rejected';
+      const statusBadge = pending
+        ? `<span class="status-badge work-review-status-pending">${escapeHtml(t('works.review.pending'))}</span>`
+        : rejected
+          ? `<span class="status-badge work-review-status-rejected">${escapeHtml(t('works.review.rejected'))}</span>`
+          : '';
+      const reviewLine =
+        pending || rejected
+          ? `<span class="admin-item-meta work-review-meta">${escapeHtml(rejected ? t('works.reviewRejectedHint') : t('works.reviewPendingHint'))}${work.reviewNote ? ` · ${escapeHtml(t('works.reviewNote'))}: ${escapeHtml(work.reviewNote)}` : ''}</span>`
+          : '';
+      const purposeLine = work.bridgePurpose
+        ? `<span class="admin-item-meta work-review-meta">${escapeHtml(t('works.bridgePurposeShort'))}: ${escapeHtml(work.bridgePurpose)}</span>`
+        : '';
+      return `<div class="admin-row">
         <div class="admin-item">
-          <span class="admin-item-title">${escapeHtml(pick(work.title, lang))}</span>
+          <span class="admin-item-title">${escapeHtml(pick(work.title, lang))} ${statusBadge}</span>
           <span class="admin-item-meta">${escapeHtml(tagLine(work.tags, lang))} · ${escapeHtml(previewLabel(work, ctx))}</span>
+          ${reviewLine}
+          ${purposeLine}
         </div>
         <div class="my-work-actions">
           <a class="primary-button small" href="#/works/${encodeURIComponent(work.id)}/edit">${escapeHtml(t('works.editAction'))}</a>
           <button type="button" class="danger-button small" data-action="delete-work" data-id="${escapeHtml(work.id)}">${escapeHtml(t('admin.delete'))}</button>
         </div>
-      </div>`,
-    )
+      </div>`;
+    })
     .join('');
   const list = works.length
     ? `<div class="admin-list card">${rows}</div>`
@@ -91,6 +108,19 @@ export function renderWorkEdit(work: Work, ctx: ViewContext): ViewResult {
   ).join('');
   const tags = work.tags.map((tag) => tag.zh).join(', ');
   const uploaded = Boolean(work.preview?.startsWith('upload:'));
+  const reviewNotice =
+    work.reviewStatus === 'pending'
+      ? `<div class="notice-card card"><p class="field-hint">${escapeHtml(t('works.reviewEditPendingHint'))}</p></div>`
+      : work.reviewStatus === 'rejected'
+        ? `<div class="notice-card card"><p class="field-hint">${escapeHtml(t('works.reviewRejectedHint'))}${work.reviewNote ? ` · ${escapeHtml(t('works.reviewNote'))}: ${escapeHtml(work.reviewNote)}` : ''}</p></div>`
+        : '';
+  const bridgePurposeField = work.usesBridge
+    ? `<div class="field">
+        <label for="work-bridge-purpose">${escapeHtml(t('works.bridgePurpose'))}</label>
+        <textarea id="work-bridge-purpose" name="bridgePurpose" rows="3" maxlength="1000">${escapeHtml(work.bridgePurpose ?? '')}</textarea>
+        <p class="field-hint">${escapeHtml(t('works.bridgePurposeEditHint'))}</p>
+      </div>`
+    : '';
   const previewField = uploaded
     ? `<div class="field">
         <label>${escapeHtml(t('works.previewLabel'))}</label>
@@ -105,6 +135,7 @@ export function renderWorkEdit(work: Work, ctx: ViewContext): ViewResult {
     title: t('works.editTitle'),
     html: `<a class="back-link" href="#/works/mine">${icon('back')}<span>${escapeHtml(t('works.backToMyWorks'))}</span></a>
       <h1 class="page-title">${escapeHtml(t('works.editTitle'))}</h1>
+      ${reviewNotice}
       <form class="form-card card" data-form="work-edit" data-work-id="${escapeHtml(work.id)}">
         <div class="field">
           <label for="work-icon">${escapeHtml(t('works.icon'))}</label>
@@ -130,6 +161,7 @@ export function renderWorkEdit(work: Work, ctx: ViewContext): ViewResult {
           <label for="work-tags">${escapeHtml(t('works.tags'))}</label>
           <input id="work-tags" name="tags" type="text" maxlength="200" value="${escapeHtml(tags)}" />
         </div>
+        ${bridgePurposeField}
         <div class="field">
           <label for="work-file">${escapeHtml(t('works.uploadReplaceLabel'))}</label>
           <input id="work-file" name="file" type="file" accept=".zip,.html,.htm,application/zip,text/html" />

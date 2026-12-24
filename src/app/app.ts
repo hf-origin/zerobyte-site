@@ -21,6 +21,8 @@ import type {
   TicketStatus,
   TicketSummary,
   ThemeSubmission,
+  Work,
+  WorkBridgeState,
 } from '../shared/types';
 import { resolveView } from '../views';
 import { submissionAsTheme } from '../views/themes';
@@ -37,6 +39,7 @@ import {
   setThemeCatalog,
   updateSetting,
 } from './store';
+import { WorkBridgeHost } from './works-bridge';
 
 type FormKind =
   | 'login'
@@ -112,6 +115,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let previewTheme: ThemeCatalogItem | null = null;
   let previewError = false;
   let previewAppearance: 'light' | 'dark' = getSettings().appearance;
+  let myWorks: Work[] | null = null;
+  let myWorksError = false;
+  let workReviews: Work[] | null = null;
+  let workReviewsError = false;
+  let workBridgeHost: WorkBridgeHost | null = null;
   async function refreshCheckin(): Promise<void> {
     if (!currentAccount) {
       checkinState = null;
@@ -161,6 +169,49 @@ export async function startApp(root: HTMLElement): Promise<void> {
     return Boolean(currentAccount && shopState?.unlocked.includes(id));
   }
 
+  function currentBridgeState(): WorkBridgeState {
+    if (!currentAccount || currentAccount.accessRole === 'banned') {
+      return { loggedIn: false, account: null, points: null };
+    }
+    return {
+      loggedIn: true,
+      account: {
+        handle: currentAccount.handle,
+        name: currentAccount.name,
+        role: currentAccount.accessRole,
+        isOwner: currentAccount.accessRole === 'owner',
+      },
+      points: shopState?.points ?? null,
+    };
+  }
+
+  function setupWorkBridge(): void {
+    if (workBridgeHost) {
+      workBridgeHost.destroy();
+      workBridgeHost = null;
+    }
+    const currentRoute = route;
+    if (currentRoute.name !== 'work') return;
+    const work = content.works.find((item) => item.id === currentRoute.id);
+    if (!work || !work.usesBridge) return;
+    const iframe = root.querySelector<HTMLIFrameElement>('iframe[data-work-frame]');
+    if (!iframe || !iframe.src) return;
+    const workId = work.id;
+    workBridgeHost = new WorkBridgeHost({
+      iframe,
+      previewUrl: iframe.src,
+      getState: () => currentBridgeState(),
+      changePoints: async (delta, reason) => {
+        const result = await contentApi.changeWorkPoints(workId, { delta, reason });
+        if (shopState && result.state.points !== null) {
+          shopState = { ...shopState, points: result.state.points };
+        }
+        return result.state;
+      },
+    });
+    workBridgeHost.start();
+  }
+
   if (currentAccount) await Promise.all([refreshCheckin(), refreshShop()]);
   enforceSkinAccess();
 
@@ -193,6 +244,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
       previewTheme,
       previewError,
       previewAppearance,
+      myWorks,
+      myWorksError,
+      workReviews,
+      workReviewsError,
       settings,
       lang,
       t,
@@ -209,6 +264,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       viewHtml: view.html,
       entering,
     });
+    setupWorkBridge();
     const siteName = content.site.name;
     document.title = view.title && view.title !== siteName ? `${view.title} · ${siteName}` : siteName;
 
@@ -229,6 +285,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void loadThemeSubmissionsRouteData();
       void loadPromotionsRouteData();
       void loadThemePreviewRouteData();
+      void loadMyWorksRouteData();
+      void loadWorkReviewsRouteData();
     } else {
       window.location.hash = hash;
     }
@@ -375,6 +433,60 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function loadMyWorksRouteData(): Promise<void> {
+    if (route.name !== 'myWorks' && route.name !== 'workEdit') return;
+    if (!currentAccount) {
+      myWorks = null;
+      myWorksError = false;
+      return;
+    }
+    myWorks = null;
+    myWorksError = false;
+    render({ entering: false });
+    try {
+      const list = await contentApi.getMyWorks();
+      if (route.name === 'myWorks' || route.name === 'workEdit') {
+        myWorks = list;
+        myWorksError = false;
+        render({ entering: false });
+      }
+    } catch (error) {
+      console.warn('My works unavailable', error);
+      if (route.name === 'myWorks' || route.name === 'workEdit') {
+        myWorks = null;
+        myWorksError = true;
+        render({ entering: false });
+      }
+    }
+  }
+
+  async function loadWorkReviewsRouteData(): Promise<void> {
+    if (route.name !== 'admin') return;
+    if (!currentAccount || !canAccessAdmin(currentAccount.accessRole)) {
+      workReviews = null;
+      workReviewsError = false;
+      return;
+    }
+    workReviews = null;
+    workReviewsError = false;
+    render({ entering: false });
+    try {
+      const list = await contentApi.getWorkReviews();
+      if (route.name === 'admin') {
+        workReviews = list;
+        workReviewsError = false;
+        render({ entering: false });
+      }
+    } catch (error) {
+      console.warn('Work reviews unavailable', error);
+      if (route.name === 'admin') {
+        workReviews = null;
+        workReviewsError = true;
+        render({ entering: false });
+      }
+    }
+  }
+
   function errorMessage(error: unknown, t: Translate): string {
     if (error instanceof ApiError) {
       if (error.code === 'offline') return t('offline.unavailable');
@@ -426,6 +538,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
           themeSubmissionsError = false;
           promotions = null;
           promotionsError = false;
+          myWorks = null;
+          myWorksError = false;
+          workReviews = null;
+          workReviewsError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
           navigate('#/profile');
@@ -447,6 +563,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
           themeSubmissionsError = false;
           promotions = null;
           promotionsError = false;
+          myWorks = null;
+          myWorksError = false;
+          workReviews = null;
+          workReviewsError = false;
           await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
           enforceSkinAccess();
           navigate('#/profile');
@@ -472,7 +592,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
                 preview: get('preview'),
               });
           await refreshContent();
-          navigate(`#/works/${encodeURIComponent(work.id)}`);
+          if (work.reviewStatus === 'pending') {
+            navigate('#/works/mine');
+            if (getSettings().notifications) {
+              showToast(translate(getSettings().language, 'works.submittedForReview'));
+            }
+          } else {
+            navigate(`#/works/${encodeURIComponent(work.id)}`);
+          }
           break;
         }
         case 'discussion': {
@@ -493,6 +620,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
           const fileInput = form.querySelector<HTMLInputElement>('input[name="file"]');
           const archive = fileInput?.files?.[0];
           const previewInput = form.querySelector<HTMLInputElement>('input[name="preview"]');
+          const purposeInput = form.querySelector<HTMLTextAreaElement>('textarea[name="bridgePurpose"]');
           const work = archive
             ? await contentApi.updateWorkWithUpload(workId, new FormData(form))
             : await contentApi.updateWork(workId, {
@@ -503,11 +631,19 @@ export async function startApp(root: HTMLElement): Promise<void> {
                 summaryEn: get('summaryEn'),
                 tags: splitTags(get('tags')),
                 preview: previewInput?.value.trim() || undefined,
+                bridgePurpose: purposeInput ? purposeInput.value.trim() : undefined,
               });
           await refreshContent();
-          navigate(`#/works/${encodeURIComponent(work.id)}`);
-          if (getSettings().notifications) {
-            showToast(translate(getSettings().language, 'works.updateSuccess'));
+          if (work.reviewStatus === 'pending' || work.reviewStatus === 'rejected') {
+            navigate('#/works/mine');
+            if (getSettings().notifications) {
+              showToast(translate(getSettings().language, 'works.submittedForReview'));
+            }
+          } else {
+            navigate(`#/works/${encodeURIComponent(work.id)}`);
+            if (getSettings().notifications) {
+              showToast(translate(getSettings().language, 'works.updateSuccess'));
+            }
           }
           break;
         }
@@ -657,6 +793,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
     themeSubmissionsError = false;
     promotions = null;
     promotionsError = false;
+    myWorks = null;
+    myWorksError = false;
+    workReviews = null;
+    workReviewsError = false;
     if (getSettings().skin !== 'default') setSkin('default');
     navigate('#/home');
   }
@@ -742,6 +882,43 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function handleWorkReview(button: HTMLElement): Promise<void> {
+    const id = button.dataset.id ?? '';
+    const decision = button.dataset.workReview;
+    if (!id || (decision !== 'approved' && decision !== 'rejected')) return;
+    const t = translate.bind(null, getSettings().language);
+    const card = button.closest<HTMLElement>('[data-work-review-card]');
+    const note =
+      card?.querySelector<HTMLInputElement>('[data-work-review-note]')?.value.trim() ?? '';
+    button.setAttribute('disabled', '');
+    try {
+      const updated = await contentApi.reviewWork(id, {
+        status: decision,
+        note: note || undefined,
+      });
+      if (workReviews) {
+        workReviews =
+          decision === 'approved'
+            ? workReviews.filter((item) => item.id !== id)
+            : workReviews.map((item) => (item.id === id ? updated : item));
+      }
+      if (decision === 'approved') await refreshContent();
+      render({ entering: false });
+      if (getSettings().notifications) {
+        showToast(
+          translate(
+            getSettings().language,
+            decision === 'approved' ? 'works.reviewApproved' : 'works.reviewRejected',
+          ),
+        );
+      }
+    } catch (error) {
+      console.error('Work review failed', error);
+      button.removeAttribute('disabled');
+      showToast(errorMessage(error, t));
+    }
+  }
+
   async function handleCancelPromotion(button: HTMLElement): Promise<void> {
     const id = button.dataset.promotionDelete ?? '';
     if (!id) return;
@@ -781,6 +958,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
         await contentApi.deleteDiscussion(id);
       }
       await refreshContent();
+      if (action === 'delete-work') {
+        if (myWorks) myWorks = myWorks.filter((item) => item.id !== id);
+        if (workReviews) workReviews = workReviews.filter((item) => item.id !== id);
+      }
       if (action === 'delete-work' && route.name === 'work' && route.id === id) {
         navigate('#/works');
       } else if (action === 'delete-discussion' && route.name === 'discussion' && route.id === id) {
@@ -908,6 +1089,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void handleThemeReview(reviewButton);
       return;
     }
+    const workReviewButton = target?.closest<HTMLElement>('[data-work-review]');
+    if (workReviewButton) {
+      event.preventDefault();
+      void handleWorkReview(workReviewButton);
+      return;
+    }
     const delistButton = target?.closest<HTMLElement>('[data-theme-delist]');
     if (delistButton) {
       event.preventDefault();
@@ -990,6 +1177,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     void loadThemeSubmissionsRouteData();
     void loadPromotionsRouteData();
     void loadThemePreviewRouteData();
+    void loadMyWorksRouteData();
+    void loadWorkReviewsRouteData();
   });
 
   render({ entering: true });
@@ -997,4 +1186,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   void loadThemeSubmissionsRouteData();
   void loadPromotionsRouteData();
   void loadThemePreviewRouteData();
+  void loadMyWorksRouteData();
+  void loadWorkReviewsRouteData();
 }

@@ -6,6 +6,8 @@ import type {
   AnnouncementResponse,
   CheckinResponse,
   CheckinState,
+  ChangeWorkPointsInput,
+  ChangeWorkPointsResponse,
   CreateAnnouncementInput,
   CreateDiscussionInput,
   CreatePromotionInput,
@@ -22,6 +24,7 @@ import type {
   RegisterInput,
   ReplyResponse,
   ReviewThemeSubmissionInput,
+  ReviewWorkInput,
   PromotionListResponse,
   PromotionResponse,
   SetRoleInput,
@@ -45,6 +48,8 @@ import type {
   UpdateTicketStatusInput,
   UpdateWorkInput,
   Work,
+  WorkBridgeState,
+  WorkListResponse,
   WorkResponse,
 } from '../shared/types';
 import { builtinThemeCatalog } from '../shared/themes';
@@ -127,6 +132,11 @@ export interface ContentApi {
   createWorkWithUpload(formData: FormData): Promise<Work>;
   updateWork(id: string, input: UpdateWorkInput): Promise<Work>;
   updateWorkWithUpload(id: string, formData: FormData): Promise<Work>;
+  getMyWorks(): Promise<Work[]>;
+  getWorkReviews(): Promise<Work[]>;
+  reviewWork(id: string, input: ReviewWorkInput): Promise<Work>;
+  getWorkBridgeState(id: string): Promise<WorkBridgeState>;
+  changeWorkPoints(id: string, input: ChangeWorkPointsInput): Promise<ChangeWorkPointsResponse>;
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
   createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
@@ -199,6 +209,29 @@ export class StaticContentApi implements ContentApi {
   }
 
   updateWorkWithUpload(_id: string, _formData: FormData): Promise<Work> {
+    return Promise.reject(offlineError());
+  }
+
+  getMyWorks(): Promise<Work[]> {
+    return Promise.reject(offlineError());
+  }
+
+  getWorkReviews(): Promise<Work[]> {
+    return Promise.reject(offlineError());
+  }
+
+  reviewWork(_id: string, _input: ReviewWorkInput): Promise<Work> {
+    return Promise.reject(offlineError());
+  }
+
+  getWorkBridgeState(_id: string): Promise<WorkBridgeState> {
+    return Promise.reject(offlineError());
+  }
+
+  changeWorkPoints(
+    _id: string,
+    _input: ChangeWorkPointsInput,
+  ): Promise<ChangeWorkPointsResponse> {
     return Promise.reject(offlineError());
   }
 
@@ -458,6 +491,46 @@ export class HttpContentApi implements ContentApi {
     );
     if (!payload?.work) throw new ApiError(500, '更新响应异常');
     return payload.work;
+  }
+
+  async getMyWorks(): Promise<Work[]> {
+    const payload = await requestJson<WorkListResponse>(this.baseUrl, '/api/works/mine');
+    if (!Array.isArray(payload?.works)) throw new ApiError(500, '作品列表响应异常');
+    return payload.works;
+  }
+
+  async getWorkReviews(): Promise<Work[]> {
+    const payload = await requestJson<WorkListResponse>(this.baseUrl, '/api/works/reviews');
+    if (!Array.isArray(payload?.works)) throw new ApiError(500, '作品审核列表响应异常');
+    return payload.works;
+  }
+
+  async reviewWork(id: string, input: ReviewWorkInput): Promise<Work> {
+    const payload = await requestJson<WorkResponse>(
+      this.baseUrl,
+      `/api/works/${encodeURIComponent(id)}/review`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.work) throw new ApiError(500, '作品审核响应异常');
+    return payload.work;
+  }
+
+  async getWorkBridgeState(id: string): Promise<WorkBridgeState> {
+    return requestJson<WorkBridgeState>(
+      this.baseUrl,
+      `/api/works/${encodeURIComponent(id)}/bridge/state`,
+    );
+  }
+
+  async changeWorkPoints(
+    id: string,
+    input: ChangeWorkPointsInput,
+  ): Promise<ChangeWorkPointsResponse> {
+    return requestJson<ChangeWorkPointsResponse>(
+      this.baseUrl,
+      `/api/works/${encodeURIComponent(id)}/bridge/points`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
   }
 
   async createDiscussion(input: CreateDiscussionInput): Promise<Discussion> {

@@ -176,6 +176,16 @@ export interface Announcement {
   createdAt: string;
 }
 
+export type WorkReviewStatus = 'approved' | 'pending' | 'rejected';
+
+/** 自动扫描到的作品接口使用位置。 */
+export interface WorkBridgeUsage {
+  file: string;
+  line: number;
+  kind: string;
+  excerpt: string;
+}
+
 export interface Work {
   id: string;
   /** 发布者账号的 handle（对应 `SiteContent.accounts[].handle`） */
@@ -186,6 +196,50 @@ export interface Work {
   tags: Localized[];
   /** 站内预览目录（例如 `previews/my-game/`，对应 public/previews/my-game/） */
   preview?: string;
+  /** 作品审核状态：使用作品接口的作品需先审核；缺省视为已发布 */
+  reviewStatus?: WorkReviewStatus;
+  /** 是否使用了站点作品接口 */
+  usesBridge?: boolean;
+  /** 提交者填写的接口使用情况与用处 */
+  bridgePurpose?: string;
+  /** 程序扫描出的接口使用位置 */
+  bridgeUsage?: WorkBridgeUsage[];
+  /** 审核备注（驳回原因等） */
+  reviewNote?: string;
+}
+
+/** 作品接口同步给作品的账号信息（仅公开字段）。 */
+export interface WorkBridgeAccount {
+  handle: string;
+  name: string;
+  role: UserRole;
+  isOwner: boolean;
+}
+
+/** 作品接口同步给作品的状态。 */
+export interface WorkBridgeState {
+  loggedIn: boolean;
+  account: WorkBridgeAccount | null;
+  points: number | null;
+}
+
+export interface ChangeWorkPointsInput {
+  delta: number;
+  reason: string;
+}
+
+export interface ChangeWorkPointsResponse {
+  delta: number;
+  state: WorkBridgeState;
+}
+
+export interface ReviewWorkInput {
+  status: 'approved' | 'rejected';
+  note?: string;
+}
+
+export interface WorkListResponse {
+  works: Work[];
 }
 
 export interface Discussion {
@@ -286,6 +340,8 @@ export interface UpdateWorkInput {
   tags: string[];
   /** 手动预览目录；上传型作品会忽略该字段 */
   preview?: string;
+  /** 使用作品接口的作品可更新用途说明 */
+  bridgePurpose?: string;
 }
 
 export interface CreateDiscussionInput {

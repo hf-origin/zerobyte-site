@@ -17,6 +17,8 @@ import type {
   TicketReply,
   TicketStatus,
   Work,
+  WorkBridgeState,
+  WorkBridgeUsage,
 } from '../../src/shared/types';
 import {
   canAccessAdmin,
@@ -432,8 +434,49 @@ async function handleCreateWork(request: Request, env: Env): Promise<Response> {
 }
 
 type WebsitePreviewResult =
-  | { ok: true; uploadId: string }
+  | { ok: true; uploadId: string; usage: WorkBridgeUsage[] }
   | { ok: false; status: number; message: string };
+
+const BRIDGE_SCAN_EXTENSIONS = /\.(?:html?|js|mjs|cjs|jsx|tsx?|json|svg|css|txt)$/i;
+const BRIDGE_SCAN_FILE_LIMIT = 1024 * 1024;
+const BRIDGE_SCAN_MAX_MATCHES = 80;
+const BRIDGE_SCAN_PATTERNS: readonly { kind: string; regex: RegExp }[] = [
+  { kind: 'sdk', regex: /\bZerobyteWorks\b/ },
+  { kind: 'protocol', regex: /zerobyte:works:[a-z]+/ },
+  { kind: 'script', regex: /works-bridge\.js/ },
+];
+
+/** 扫描上传网站代码中的作品接口使用位置（文件、行号、代码片段）。 */
+function scanBridgeUsage(fileMap: Map<string, Uint8Array>): WorkBridgeUsage[] {
+  const hits: WorkBridgeUsage[] = [];
+  for (const [file, data] of fileMap) {
+    if (hits.length >= BRIDGE_SCAN_MAX_MATCHES) break;
+    if (!BRIDGE_SCAN_EXTENSIONS.test(file) || data.length > BRIDGE_SCAN_FILE_LIMIT) continue;
+    let source: string;
+    try {
+      source = new TextDecoder('utf-8', { fatal: false }).decode(data);
+    } catch {
+      continue;
+    }
+    const lines = source.split(/\r?\n/);
+    for (let index = 0; index < lines.length; index += 1) {
+      const line = lines[index];
+      for (const pattern of BRIDGE_SCAN_PATTERNS) {
+        if (!pattern.regex.test(line)) continue;
+        const compact = line.trim();
+        hits.push({
+          file,
+          line: index + 1,
+          kind: pattern.kind,
+          excerpt: compact.length > 180 ? `${compact.slice(0, 180)}…` : compact,
+        });
+        if (hits.length >= BRIDGE_SCAN_MAX_MATCHES) break;
+      }
+      if (hits.length >= BRIDGE_SCAN_MAX_MATCHES) break;
+    }
+  }
+  return hits;
+}
 
 async function storeWebsitePreview(env: Env, archive: File): Promise<WebsitePreviewResult> {
   if (archive.size === 0) return { ok: false, status: 400, message: '上传文件不能为空' };
@@ -532,6 +575,7 @@ async function storeWebsitePreview(env: Env, archive: File): Promise<WebsitePrev
     return { ok: false, status: 413, message: '网站解压后不能超过 20 MB' };
   }
 
+  const usage = scanBridgeUsage(fileMap);
   const uploadId = crypto.randomUUID();
   const sortedPaths = [...fileMap.keys()].sort();
   const manifest: Record<string, { offset: number; length: number; type: string }> = {};
@@ -557,7 +601,7 @@ async function storeWebsitePreview(env: Env, archive: File): Promise<WebsitePrev
     console.error('website preview store failed', error);
     return { ok: false, status: 500, message: '保存网站失败，请稍后重试' };
   }
-  return { ok: true, uploadId };
+  return { ok: true, uploadId, usage };
 }
 
 async function handleCreateWorkUpload(request: Request, env: Env): Promise<Response> {
@@ -586,6 +630,7 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
   const summary = field('summary', 500);
   const summaryEn = field('summaryEn', 500);
   const tags = parseTags(field('tags', 400).split(/[,，]/));
+  const bridgePurposeInput = field('bridgePurpose', 1000);
   if (!title) return errorResponse(request, env, 400, '请填写中文标题');
   if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
 
@@ -596,6 +641,19 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
   const stored = await storeWebsitePreview(env, upload as File);
   if (!stored.ok) return errorResponse(request, env, stored.status, stored.message);
   const uploadId = stored.uploadId;
+  const usesBridge = stored.usage.length > 0;
+  if (usesBridge && !bridgePurposeInput) {
+    await env.PREVIEWS.delete(`preview:${uploadId}`);
+    return errorResponse(
+      request,
+      env,
+      400,
+      '代码中检测到作品接口调用：请填写接口使用情况及用处，作品将先提交站长/管理员审核',
+    );
+  }
+  const reviewStatus = usesBridge ? 'pending' : 'approved';
+  const bridgePurpose = usesBridge ? bridgePurposeInput : '';
+  const bridgeUsageJson = usesBridge ? JSON.stringify(stored.usage) : '[]';
 
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
@@ -603,8 +661,9 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
   try {
     await env.DB.prepare(
       `INSERT INTO works
-        (id, author_id, icon, title_zh, title_en, summary_zh, summary_en, tags_json, preview, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        (id, author_id, icon, title_zh, title_en, summary_zh, summary_en, tags_json, preview,
+         review_status, uses_bridge, bridge_purpose, bridge_usage_json, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     )
       .bind(
         id,
@@ -616,6 +675,10 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
         summaryEn,
         JSON.stringify(tags),
         preview,
+        reviewStatus,
+        usesBridge ? 1 : 0,
+        bridgePurpose,
+        bridgeUsageJson,
         now,
       )
       .run();
@@ -635,6 +698,10 @@ async function handleCreateWorkUpload(request: Request, env: Env): Promise<Respo
     summary_en: summaryEn,
     tags_json: JSON.stringify(tags),
     preview,
+    review_status: reviewStatus,
+    uses_bridge: usesBridge ? 1 : 0,
+    bridge_purpose: bridgePurpose,
+    bridge_usage_json: bridgeUsageJson,
     created_at: now,
   };
   return jsonResponse(request, env, { work: mapWorkRow(row) }, 201);
@@ -657,9 +724,23 @@ async function handleUpdateWork(
 ): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
-  const existing = await env.DB.prepare('SELECT id, author_id, preview FROM works WHERE id = ?')
+  const existing = await env.DB.prepare(
+    `SELECT id, author_id, preview, uses_bridge, bridge_purpose, review_status, review_note,
+            reviewed_by, reviewed_at
+     FROM works WHERE id = ?`,
+  )
     .bind(workId)
-    .first<{ id: string; author_id: string; preview: string }>();
+    .first<{
+      id: string;
+      author_id: string;
+      preview: string;
+      uses_bridge: number;
+      bridge_purpose: string;
+      review_status: string;
+      review_note: string;
+      reviewed_by: string | null;
+      reviewed_at: string | null;
+    }>();
   if (!existing) return errorResponse(request, env, 404, '作品不存在');
   const role = normalizeRole(user.access_role);
   const canEdit = canAccessAdmin(role) || (canPublishWork(role) && existing.author_id === user.id);
@@ -679,6 +760,26 @@ async function handleUpdateWork(
   if (!title) return errorResponse(request, env, 400, '请填写中文标题');
   if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
 
+  const usesBridge = Number(existing.uses_bridge) === 1;
+  let bridgePurpose = existing.bridge_purpose || '';
+  let reviewStatus = existing.review_status || 'approved';
+  let reviewNote = existing.review_note || '';
+  let reviewedBy = existing.reviewed_by ?? null;
+  let reviewedAt = existing.reviewed_at ?? null;
+  if (usesBridge && typeof body.bridgePurpose === 'string') {
+    const nextPurpose = text(body.bridgePurpose, 1000);
+    if (!nextPurpose) return errorResponse(request, env, 400, '请填写接口使用情况及用处');
+    if (nextPurpose !== bridgePurpose) {
+      bridgePurpose = nextPurpose;
+      if (reviewStatus === 'rejected') {
+        reviewStatus = 'pending';
+        reviewNote = '';
+        reviewedBy = null;
+        reviewedAt = null;
+      }
+    }
+  }
+
   let preview = existing.preview;
   if (!preview.startsWith('upload:') && typeof body.preview === 'string') {
     const nextPreview = text(body.preview, 120);
@@ -691,7 +792,8 @@ async function handleUpdateWork(
   }
   await env.DB.prepare(
     `UPDATE works
-     SET icon = ?, title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?, tags_json = ?, preview = ?
+     SET icon = ?, title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?, tags_json = ?, preview = ?,
+         bridge_purpose = ?, review_status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?
      WHERE id = ?`,
   )
     .bind(
@@ -702,6 +804,11 @@ async function handleUpdateWork(
       summaryEn,
       JSON.stringify(tags),
       preview,
+      bridgePurpose,
+      reviewStatus,
+      reviewNote,
+      reviewedBy,
+      reviewedAt,
       workId,
     )
     .run();
@@ -744,6 +851,7 @@ async function handleUpdateWorkUpload(
   const summary = field('summary', 500);
   const summaryEn = field('summaryEn', 500);
   const tags = parseTags(field('tags', 400).split(/[,，]/));
+  const bridgePurposeInput = field('bridgePurpose', 1000);
   if (!title) return errorResponse(request, env, 400, '请填写中文标题');
   if (!summary) return errorResponse(request, env, 400, '请填写中文简介');
   const upload = form.get('file');
@@ -753,10 +861,25 @@ async function handleUpdateWorkUpload(
   const stored = await storeWebsitePreview(env, upload as File);
   if (!stored.ok) return errorResponse(request, env, stored.status, stored.message);
   const preview = `upload:${stored.uploadId}`;
+  const usesBridge = stored.usage.length > 0;
+  if (usesBridge && !bridgePurposeInput) {
+    await env.PREVIEWS.delete(`preview:${stored.uploadId}`);
+    return errorResponse(
+      request,
+      env,
+      400,
+      '代码中检测到作品接口调用：请填写接口使用情况及用处，作品将先提交站长/管理员审核',
+    );
+  }
+  const reviewStatus = usesBridge ? 'pending' : 'approved';
+  const bridgePurpose = usesBridge ? bridgePurposeInput : '';
+  const bridgeUsageJson = usesBridge ? JSON.stringify(stored.usage) : '[]';
   try {
     await env.DB.prepare(
       `UPDATE works
-       SET icon = ?, title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?, tags_json = ?, preview = ?
+       SET icon = ?, title_zh = ?, title_en = ?, summary_zh = ?, summary_en = ?, tags_json = ?, preview = ?,
+           review_status = ?, uses_bridge = ?, bridge_purpose = ?, bridge_usage_json = ?,
+           review_note = '', reviewed_by = NULL, reviewed_at = NULL
        WHERE id = ?`,
     )
       .bind(
@@ -767,6 +890,10 @@ async function handleUpdateWorkUpload(
         summaryEn,
         JSON.stringify(tags),
         preview,
+        reviewStatus,
+        usesBridge ? 1 : 0,
+        bridgePurpose,
+        bridgeUsageJson,
         workId,
       )
       .run();
@@ -784,6 +911,179 @@ async function handleUpdateWorkUpload(
   const row = await loadWorkRow(env, workId);
   if (!row) return errorResponse(request, env, 404, '作品不存在');
   return jsonResponse(request, env, { work: mapWorkRow(row) });
+}
+
+function buildWorkBridgeState(user: UserRow | null, points: number | null): WorkBridgeState {
+  if (!user) return { loggedIn: false, account: null, points: null };
+  const role = normalizeRole(user.access_role);
+  return {
+    loggedIn: true,
+    account: {
+      handle: user.handle,
+      name: user.name,
+      role,
+      isOwner: role === 'owner',
+    },
+    points,
+  };
+}
+
+async function handleListMyWorks(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canPublishWork(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有查看作品列表的权限（需要开发者及以上权限组）');
+  }
+  const result = await env.DB.prepare(
+    `SELECT w.*, u.handle AS author_handle
+     FROM works w JOIN users u ON u.id = w.author_id
+     WHERE w.author_id = ?
+     ORDER BY w.created_at DESC`,
+  )
+    .bind(user.id)
+    .all<WorkRow>();
+  return jsonResponse(request, env, { works: (result.results ?? []).map(mapWorkRow) });
+}
+
+async function handleListWorkReviews(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限审核作品接口');
+  }
+  const result = await env.DB.prepare(
+    `SELECT w.*, u.handle AS author_handle
+     FROM works w JOIN users u ON u.id = w.author_id
+     WHERE w.review_status IN ('pending', 'rejected')
+     ORDER BY CASE WHEN w.review_status = 'pending' THEN 0 ELSE 1 END, w.created_at DESC`,
+  ).all<WorkRow>();
+  return jsonResponse(request, env, { works: (result.results ?? []).map(mapWorkRow) });
+}
+
+async function handleReviewWork(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限审核作品接口');
+  }
+  const existing = await env.DB.prepare('SELECT id, uses_bridge FROM works WHERE id = ?')
+    .bind(workId)
+    .first<{ id: string; uses_bridge: number }>();
+  if (!existing) return errorResponse(request, env, 404, '作品不存在');
+  if (Number(existing.uses_bridge) !== 1) {
+    return errorResponse(request, env, 400, '该作品未使用作品接口，无需审核');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  if (body.status !== 'approved' && body.status !== 'rejected') {
+    return errorResponse(request, env, 400, '无效的审核结果');
+  }
+  const note = text(body.note, 300);
+  await env.DB.prepare(
+    `UPDATE works
+     SET review_status = ?, review_note = ?, reviewed_by = ?, reviewed_at = ?
+     WHERE id = ?`,
+  )
+    .bind(body.status, note, user.handle, new Date().toISOString(), workId)
+    .run();
+  const row = await loadWorkRow(env, workId);
+  if (!row) return errorResponse(request, env, 404, '作品不存在');
+  return jsonResponse(request, env, { work: mapWorkRow(row) });
+}
+
+async function handleGetWorkBridgeState(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<Response> {
+  const work = await env.DB.prepare(
+    'SELECT id, review_status, uses_bridge FROM works WHERE id = ?',
+  )
+    .bind(workId)
+    .first<{ id: string; review_status: string; uses_bridge: number }>();
+  if (!work || work.review_status !== 'approved' || Number(work.uses_bridge) !== 1) {
+    return errorResponse(request, env, 404, '作品不存在或未开放作品接口');
+  }
+  const user = await getSessionUser(env, request);
+  if (!user || normalizeRole(user.access_role) === 'banned') {
+    return jsonResponse(request, env, buildWorkBridgeState(null, null));
+  }
+  const points = await getAvailablePoints(env, user.id);
+  return jsonResponse(request, env, buildWorkBridgeState(user, points));
+}
+
+const MAX_WORK_POINTS_DELTA = 500;
+const MAX_WORK_POINTS_DAILY_ABS = 1000;
+
+async function handleChangeWorkPoints(
+  request: Request,
+  env: Env,
+  workId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录站点账号');
+  if (normalizeRole(user.access_role) === 'banned') {
+    return errorResponse(request, env, 403, '账号已被封禁，无法变更积分');
+  }
+  const work = await env.DB.prepare(
+    'SELECT id, review_status, uses_bridge FROM works WHERE id = ?',
+  )
+    .bind(workId)
+    .first<{ id: string; review_status: string; uses_bridge: number }>();
+  if (!work || work.review_status !== 'approved' || Number(work.uses_bridge) !== 1) {
+    return errorResponse(request, env, 404, '作品不存在或未开放作品接口');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const delta = body.delta;
+  if (
+    typeof delta !== 'number' ||
+    !Number.isInteger(delta) ||
+    delta === 0 ||
+    Math.abs(delta) > MAX_WORK_POINTS_DELTA
+  ) {
+    return errorResponse(
+      request,
+      env,
+      400,
+      `积分变更量需为非零整数，且绝对值不超过 ${MAX_WORK_POINTS_DELTA}`,
+    );
+  }
+  const reason = text(body.reason, 100);
+  if (!reason) return errorResponse(request, env, 400, '请填写积分变更原因');
+  const today = new Date().toISOString().slice(0, 10);
+  const usedRow = await env.DB.prepare(
+    `SELECT COALESCE(SUM(ABS(delta)), 0) AS used
+     FROM work_point_logs
+     WHERE user_id = ? AND work_id = ? AND substr(created_at, 1, 10) = ?`,
+  )
+    .bind(user.id, workId, today)
+    .first<{ used: number }>();
+  const used = Number(usedRow?.used ?? 0);
+  if (used + Math.abs(delta) > MAX_WORK_POINTS_DAILY_ABS) {
+    return errorResponse(
+      request,
+      env,
+      400,
+      `今日该作品的积分变更已达上限（${MAX_WORK_POINTS_DAILY_ABS}）`,
+    );
+  }
+  const available = await getAvailablePoints(env, user.id);
+  if (delta < 0 && available + delta < 0) {
+    return errorResponse(request, env, 400, '积分不足');
+  }
+  await env.DB.prepare(
+    `INSERT INTO work_point_logs (id, user_id, work_id, delta, reason, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(crypto.randomUUID(), user.id, workId, delta, reason, new Date().toISOString())
+    .run();
+  const points = await getAvailablePoints(env, user.id);
+  return jsonResponse(request, env, { delta, state: buildWorkBridgeState(user, points) });
 }
 
 async function handleCreateDiscussion(request: Request, env: Env): Promise<Response> {
@@ -1188,9 +1488,10 @@ async function getAvailablePoints(env: Env, userId: string): Promise<number> {
     `SELECT
        (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) +
        (SELECT COALESCE(SUM(amount), 0) FROM theme_earnings WHERE user_id = ?) -
-       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) AS available`,
+       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(delta), 0) FROM work_point_logs WHERE user_id = ?) AS available`,
   )
-    .bind(userId, userId, userId)
+    .bind(userId, userId, userId, userId)
     .first<{ available: number }>();
   return Math.max(0, Number(row?.available ?? 0));
 }
@@ -1762,6 +2063,16 @@ export default {
         return handleCreateWorkUpload(request, env);
       }
 
+      if (pathname === '/api/works/mine') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleListMyWorks(request, env);
+      }
+
+      if (pathname === '/api/works/reviews') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleListWorkReviews(request, env);
+      }
+
       if (pathname === '/api/works') {
         if (method !== 'POST') return methodNotAllowed(request, env);
         return handleCreateWork(request, env);
@@ -1922,6 +2233,42 @@ export default {
           // keep raw segment
         }
         return handleUpdateWork(request, env, workId);
+      }
+
+      const workReviewMatch = /^\/api\/works\/([^/]+)\/review$/.exec(pathname);
+      if (workReviewMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let workId = workReviewMatch[1];
+        try {
+          workId = decodeURIComponent(workId);
+        } catch {
+          // keep raw segment
+        }
+        return handleReviewWork(request, env, workId);
+      }
+
+      const workBridgeStateMatch = /^\/api\/works\/([^/]+)\/bridge\/state$/.exec(pathname);
+      if (workBridgeStateMatch) {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        let workId = workBridgeStateMatch[1];
+        try {
+          workId = decodeURIComponent(workId);
+        } catch {
+          // keep raw segment
+        }
+        return handleGetWorkBridgeState(request, env, workId);
+      }
+
+      const workBridgePointsMatch = /^\/api\/works\/([^/]+)\/bridge\/points$/.exec(pathname);
+      if (workBridgePointsMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let workId = workBridgePointsMatch[1];
+        try {
+          workId = decodeURIComponent(workId);
+        } catch {
+          // keep raw segment
+        }
+        return handleChangeWorkPoints(request, env, workId);
       }
 
       const workUploadUpdateMatch = /^\/api\/works\/([^/]+)\/upload$/.exec(pathname);

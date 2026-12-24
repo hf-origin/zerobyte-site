@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-work-bridge-review',
+    kind: 'update',
+    title: { zh: '作品接口与作品审核上线', en: 'Works API and API review are live' },
+    body: {
+      zh: '上传网站作品可通过 /works-bridge.js（ZerobyteWorks）同步当前站点账号与积分，并在审核通过后变更积分。代码中检测到作品接口使用时，作品不会直接发布：需填写接口使用情况及用处并提交站长/管理员审核；程序会自动扫描代码并列出使用接口的文件、行号和代码片段。作品接口技术文档：站点 #/docs/works-bridge，仓库 docs/works-bridge-api.md。',
+      en: 'Uploaded websites can include /works-bridge.js (ZerobyteWorks) to sync the signed-in site account and points, and change points once approved. Works whose code uses the API are not published directly: a usage and purpose statement is required, and the work is submitted to the owner/admin for review. The site scans the code automatically and lists files, line numbers and snippets that use the API. Documentation: #/docs/works-bridge on the site and docs/works-bridge-api.md in the repo.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T12:30:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-christmas-theme',
     kind: 'update',
     title: { zh: '免费圣诞主题「圣诞夜曲」上线', en: 'Free Christmas theme "Christmas Night" is live' },

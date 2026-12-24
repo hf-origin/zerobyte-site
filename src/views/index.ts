@@ -16,6 +16,7 @@ import { renderThemePreview, renderThemeSubmissions } from './themes';
 import { renderTickets, renderTicketDetail, renderTicketNew } from './tickets';
 import { renderWorks, renderWorkDetail, renderWorkNew } from './works';
 import { renderMyWorks, renderWorkEdit } from './my-works';
+import { renderWorksBridgeDoc } from './docs';
 
 export type { ViewContext, ViewResult } from './context';
 
@@ -44,7 +45,9 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
     case 'myWorks':
       return renderMyWorks(ctx);
     case 'workEdit': {
-      const work = ctx.content.works.find((item) => item.id === route.id);
+      const work =
+        ctx.myWorks?.find((item) => item.id === route.id) ??
+        ctx.content.works.find((item) => item.id === route.id);
       return work ? renderWorkEdit(work, ctx) : renderNotFound(ctx);
     }
     case 'discussions':
@@ -81,6 +84,8 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       return renderThemeSubmissions(ctx);
     case 'themePreview':
       return renderThemePreview(ctx);
+    case 'docsWorksBridge':
+      return renderWorksBridgeDoc(ctx);
     case 'admin':
       return renderAdmin(ctx);
     case 'notFound':

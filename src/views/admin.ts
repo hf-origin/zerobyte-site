@@ -4,6 +4,7 @@ import { ASSIGNABLE_ROLES, canAccessAdmin, canManageRoles } from '../shared/role
 import type { ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
 import { renderSubmissionCard } from './themes';
+import { previewUrl } from './works';
 
 function renderRoleSection(ctx: ViewContext): string {
   const { content, currentAccount, t } = ctx;
@@ -199,14 +200,87 @@ function renderPromotionSection(ctx: ViewContext): string {
   </section>`;
 }
 
+function renderWorkReviewSection(ctx: ViewContext): string {
+  const { workReviews, workReviewsError, lang, t } = ctx;
+  let body: string;
+  if (workReviewsError) {
+    body = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('works.reviewUnavailable'))}</p></div>`;
+  } else if (workReviews === null) {
+    body = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('works.reviewLoading'))}</p></div>`;
+  } else if (workReviews.length === 0) {
+    body = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('works.reviewEmpty'))}</p></div>`;
+  } else {
+    body = `<div class="work-review-list">${workReviews
+      .map((work) => {
+        const status =
+          work.reviewStatus === 'rejected'
+            ? `<span class="status-badge work-review-status-rejected">${escapeHtml(t('works.review.rejected'))}</span>`
+            : `<span class="status-badge work-review-status-pending">${escapeHtml(t('works.review.pending'))}</span>`;
+        const usage =
+          work.bridgeUsage && work.bridgeUsage.length > 0
+            ? `<ul class="work-usage-list">${work.bridgeUsage
+                .map(
+                  (item) =>
+                    `<li class="work-usage-item"><div class="work-usage-head"><code>${escapeHtml(item.file)}:${item.line}</code><span class="work-usage-kind">${escapeHtml(item.kind)}</span></div><code class="work-usage-excerpt">${escapeHtml(item.excerpt)}</code></li>`,
+                )
+                .join('')}</ul>`
+            : `<p class="field-hint">${escapeHtml(t('works.reviewNoUsage'))}</p>`;
+        const previewLink =
+          work.preview && work.preview.startsWith('upload:')
+            ? `<a class="text-link" href="${escapeHtml(previewUrl(work.preview))}" target="_blank" rel="noopener">${escapeHtml(t('works.openPreview'))}</a>`
+            : '';
+        return `<article class="work-review-card card" data-work-review-card="${escapeHtml(work.id)}">
+          <div class="work-review-head">
+            <h3 class="work-review-title">${escapeHtml(pick(work.title, lang))}</h3>
+            ${status}
+          </div>
+          <p class="work-review-meta">${escapeHtml(t('works.reviewAuthor', { author: work.author }))} · ${escapeHtml(t('works.reviewUsesBridge'))}</p>
+          <p class="work-review-summary">${escapeHtml(pick(work.summary, lang))}</p>
+          <div class="work-review-block">
+            <span class="work-review-label">${escapeHtml(t('works.bridgePurpose'))}</span>
+            <p class="work-review-purpose">${escapeHtml(work.bridgePurpose || t('works.reviewNoPurpose'))}</p>
+          </div>
+          <div class="work-review-block">
+            <span class="work-review-label">${escapeHtml(t('works.reviewUsageTitle'))}</span>
+            ${usage}
+          </div>
+          <div class="work-review-actions">
+            ${previewLink}
+          </div>
+          <div class="submission-review">
+            <input class="review-note" data-work-review-note type="text" maxlength="300" placeholder="${escapeHtml(t('works.reviewNotePlaceholder'))}" aria-label="${escapeHtml(t('works.reviewNote'))}" value="${escapeHtml(work.reviewNote ?? '')}" />
+            <div class="submission-review-actions">
+              <button type="button" class="primary-button small" data-work-review="approved" data-id="${escapeHtml(work.id)}">${escapeHtml(t('works.review.approve'))}</button>
+              <button type="button" class="danger-button small" data-work-review="rejected" data-id="${escapeHtml(work.id)}">${escapeHtml(t('works.review.reject'))}</button>
+            </div>
+          </div>
+        </article>`;
+      })
+      .join('')}</div>`;
+  }
+  return `<section class="admin-section" id="admin-work-reviews" aria-labelledby="admin-work-reviews-title">
+    <h2 class="section-title" id="admin-work-reviews-title">${escapeHtml(t('admin.workReviews'))}</h2>
+    <p class="section-hint">${escapeHtml(t('works.reviewHint'))}</p>
+    ${body}
+  </section>`;
+}
+
 function renderAdminIndex(ctx: ViewContext, includeRoles: boolean): string {
-  const { content, themeSubmissions, promotions, t } = ctx;
+  const { content, themeSubmissions, promotions, workReviews, t } = ctx;
   const pending =
     themeSubmissions === null
       ? '…'
       : String(themeSubmissions.filter((item) => item.status === 'pending').length);
   const items: Array<{ target: string; label: string; count?: string }> = [
     { target: 'admin-works', label: t('admin.works'), count: String(content.works.length) },
+    {
+      target: 'admin-work-reviews',
+      label: t('admin.workReviews'),
+      count:
+        workReviews === null
+          ? '…'
+          : String(workReviews.filter((work) => work.reviewStatus === 'pending').length),
+    },
     {
       target: 'admin-discussions',
       label: t('admin.discussions'),
@@ -251,6 +325,7 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
       ${renderAdminIndex(ctx, canManageRoles(currentAccount.accessRole))}
       ${renderWorksSection(ctx)}
       ${renderDiscussionsSection(ctx)}
+      ${renderWorkReviewSection(ctx)}
       ${renderThemeReviewSection(ctx)}
       ${renderPromotionSection(ctx)}
       ${renderAnnouncementSection(ctx)}

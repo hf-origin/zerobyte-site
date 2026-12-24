@@ -25,6 +25,7 @@ export type Route =
   | { name: 'shop' }
   | { name: 'themes' }
   | { name: 'themePreview'; id: string }
+  | { name: 'docsWorksBridge' }
   | { name: 'admin' }
   | { name: 'login' }
   | { name: 'register' }
@@ -92,6 +93,8 @@ export function parseRoute(hash: string): Route {
       if (!id) return { name: 'themes' };
       if (id === 'preview' && rest.length === 1) return { name: 'themePreview', id: rest[0] };
       return { name: 'notFound' };
+    case 'docs':
+      return id === 'works-bridge' ? { name: 'docsWorksBridge' } : { name: 'notFound' };
     case 'tickets':
       if (!id) return { name: 'tickets' };
       return id === 'new' ? { name: 'ticketNew' } : { name: 'ticket', id };
@@ -113,6 +116,8 @@ export function routeKey(route: Route): string {
       return `ticket/${route.id}`;
     case 'themePreview':
       return `theme-preview/${route.id}`;
+    case 'docsWorksBridge':
+      return 'docs/works-bridge';
     case 'account':
       return `account/${route.handle}`;
     default:
@@ -129,6 +134,8 @@ export function navKeyOf(route: Route): NavKey | null {
     case 'workNew':
     case 'myWorks':
     case 'workEdit':
+      return 'works';
+    case 'docsWorksBridge':
       return 'works';
     case 'discussions':
     case 'discussion':

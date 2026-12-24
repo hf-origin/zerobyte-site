@@ -17,7 +17,7 @@ function uploadedPreviewSrc(id: string): string {
   return `${base}${encodeURIComponent(id)}/`;
 }
 
-function previewUrl(preview: string): string {
+export function previewUrl(preview: string): string {
   const base = preview.startsWith('upload:')
     ? uploadedPreviewSrc(preview.slice('upload:'.length))
     : preview;
@@ -53,7 +53,7 @@ function renderWorksHead(ctx: ViewContext): string {
       : '';
   return `<div class="page-head">
     <h1 class="page-title">${escapeHtml(t('works.title'))}</h1>
-    <div class="page-actions">${myWorks}<a class="primary-link" href="#/works/new">${escapeHtml(t('works.publish'))}</a></div>
+    <div class="page-actions"><a class="text-link" href="#/docs/works-bridge">${escapeHtml(t('works.bridgeDoc'))}</a>${myWorks}<a class="primary-link" href="#/works/new">${escapeHtml(t('works.publish'))}</a></div>
   </div>`;
 }
 
@@ -101,6 +101,7 @@ export function renderWorkDetail(work: Work, ctx: ViewContext): ViewResult {
         <div class="preview-frame">
           <iframe
             src="${escapeHtml(previewSrc)}"
+            data-work-frame
             title="${escapeHtml(title)}"
             loading="lazy"
             sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups allow-pointer-lock allow-downloads allow-presentation"
@@ -183,6 +184,11 @@ export function renderWorkNew(ctx: ViewContext): ViewResult {
           <label for="work-preview">${escapeHtml(t('works.previewLabel'))}</label>
           <input id="work-preview" name="preview" type="text" maxlength="120" pattern="previews/[A-Za-z0-9][A-Za-z0-9_\\-]*/" placeholder="previews/my-game/" />
           <p class="field-hint">${escapeHtml(t('works.previewHint'))}</p>
+        </div>
+        <div class="field">
+          <label for="work-bridge-purpose">${escapeHtml(t('works.bridgePurpose'))}</label>
+          <textarea id="work-bridge-purpose" name="bridgePurpose" rows="3" maxlength="1000" placeholder="${escapeHtml(t('works.bridgePurposePlaceholder'))}"></textarea>
+          <p class="field-hint">${escapeHtml(t('works.bridgePurposeHint'))} <a class="text-link" href="#/docs/works-bridge">${escapeHtml(t('works.bridgeDoc'))}</a></p>
         </div>
         <p class="form-error" data-form-error role="alert" hidden></p>
         <div class="form-actions">

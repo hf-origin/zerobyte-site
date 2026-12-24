@@ -11,6 +11,7 @@ import type {
   ThemeSubmission,
   TicketDetail,
   TicketSummary,
+  Work,
 } from '../shared/types';
 
 export interface ViewContext {
@@ -39,6 +40,12 @@ export interface ViewContext {
   previewTheme: ThemeCatalogItem | null;
   previewError: boolean;
   previewAppearance: 'light' | 'dark';
+  /** 当前账号的全部作品（含待审核/已驳回）；未加载或不可用时为 null。 */
+  myWorks: Work[] | null;
+  myWorksError: boolean;
+  /** 管理页作品接口审核列表；未加载或不可用时为 null。 */
+  workReviews: Work[] | null;
+  workReviewsError: boolean;
   settings: Settings;
   lang: Lang;
   t: Translate;

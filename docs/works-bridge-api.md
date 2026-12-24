@@ -1,0 +1,134 @@
+# 作品接口技术文档
+
+本文档面向上传网站作品（`.zip` 或单文件 `.html`）的开发者。作品运行在独立预览域名的 iframe 中，通过站点页面提供的作品桥接读取当前账号、积分，并在允许的情况下变更积分。
+
+> 作品接口只在作品**已通过审核**且位于站点的作品详情页 iframe 预览中时可用；在新窗口直接打开预览地址没有父页面桥接。
+
+## 1. 快速开始
+
+在作品 HTML 中引入站点提供的 SDK（正式环境为 `https://jl0.cc.cd/works-bridge.js`；本地开发使用站点当前域名 + `/works-bridge.js`）：
+
+```html
+<script src="https://jl0.cc.cd/works-bridge.js"></script>
+<script>
+  async function startGame() {
+    const state = await ZerobyteWorks.ready;
+    if (!state.loggedIn) {
+      document.querySelector('#tip').textContent = '登录站点账号后可保存积分进度';
+      return;
+    }
+    document.querySelector('#tip').textContent =
+      '欢迎 ' + state.account.name + '，当前积分 ' + state.points;
+  }
+
+  // 消耗 10 积分（负数扣除，正数增加；每笔都必须填写原因）
+  async function buyItem() {
+    try {
+      const state = await ZerobyteWorks.changePoints(-10, '游戏内兑换道具');
+      console.log('最新积分：', state.points);
+    } catch (error) {
+      console.warn('积分变更失败：', error.message);
+    }
+  }
+
+  // 账号或积分变化时自动同步
+  const unsubscribe = ZerobyteWorks.onChange((state) => {
+    console.log('状态更新', state);
+  });
+
+  startGame();
+</script>
+```
+
+## 2. SDK 方法
+
+| 方法 / 属性 | 返回值 | 说明 |
+| --- | --- | --- |
+| `ZerobyteWorks.ready` | `Promise<State>` | 父页面准备好后返回当前账号与积分状态。 |
+| `getState()` | `Promise<State>` | 重新读取完整状态。 |
+| `getAccount()` | `Promise<Account \| null>` | 读取登录账号；未登录返回 `null`。 |
+| `getPoints()` | `Promise<number \| null>` | 读取当前可用积分；未登录返回 `null`。 |
+| `changePoints(delta, reason)` | `Promise<State>` | 变更当前登录用户的积分，成功后返回最新状态。 |
+| `onChange(callback)` | `() => void` | 订阅账号/积分状态更新，返回取消订阅函数；已有状态时会立即回调一次。 |
+
+### State
+
+```json
+{
+  "loggedIn": true,
+  "account": {
+    "handle": "zhangyu123",
+    "name": "张宇",
+    "role": "developer",
+    "isOwner": false
+  },
+  "points": 35
+}
+```
+
+- `role`：`owner` / `admin` / `developer` / `member` / `banned`。
+- 未登录：`{ "loggedIn": false, "account": null, "points": null }`。
+- 出于隐私，接口不返回邮箱等敏感信息。
+
+## 3. 积分变更规则与限制
+
+- 只有当前登录且未被封禁的用户才能变更积分；只操作当前用户自己的积分。
+- `delta` 必须是非零整数，单次绝对值不超过 **500**。
+- `reason` 必填，最多 100 字符（SDK 会自动 trim）。
+- 同一用户在同一作品下，每个 UTC 自然日内积分变更的绝对值之和不超过 **1000**。
+- 扣除时不能把可用积分扣成负数，否则返回「积分不足」。
+- 每次成功变更写入 `work_point_logs` 审计日志，并计入站点可用积分（与签到积分、主题分成、主题消费统一结算）。
+- 积分变更不会自动重试；请由作品自行决定重试策略并提示用户。
+
+## 4. 提交审核与自动检查
+
+上传或替换网站时，站点会自动扫描压缩包内 HTML / JS / JSON / SVG / CSS / 文本文件（单文件不超过 1 MB），查找：
+
+- `ZerobyteWorks`
+- `zerobyte:works:*` 协议消息
+- `works-bridge.js` 脚本引用
+
+若发现接口使用痕迹：
+
+1. 作品不会直接发布，而是进入「待审核」状态。
+2. 上传表单中「作品接口使用情况及用处」必须填写，否则上传被拒绝并删除已上传文件。
+3. 站点会保存并展示扫描结果（文件、行号、代码片段）和用途说明；站长/管理员在管理页「作品接口审核」中查看并「通过发布」或「驳回」。
+4. 审核通过后作品才出现在作品列表和公开详情页，作品接口才对该作品开放。
+5. 被驳回的作品可在「我的作品」看到审核备注；修改用途说明或替换网站后会重新进入审核流程。
+
+未使用这些接口的作品保持原有流程，直接发布、无需接口审核。
+
+> 自动扫描不能替代人工审核。手动预览目录（`previews/<目录名>/`）不经过上传扫描，也不开放作品接口。
+
+## 5. 原始 postMessage 协议（可选）
+
+协议消息类型：
+
+- 作品 → 父页面：`zerobyte:works:hello`、`zerobyte:works:request`（`source: 'zerobyte-works-sdk'`）
+- 父页面 → 作品：`zerobyte:works:ready`、`zerobyte:works:event`、`zerobyte:works:response`（`source: 'zerobyte:works:host'`）
+
+| method | params | result |
+| --- | --- | --- |
+| `state.get` | 无 | `State` |
+| `account.get` | 无 | `Account \| null` |
+| `points.get` | 无 | `number \| null` |
+| `points.change` | `{ delta, reason }` | `State` |
+
+父页面在 iframe 加载完成后发送 `zerobyte:works:ready`；作品也可发送 `zerobyte:works:hello` 触发就绪。请求必须带唯一 `id`，响应通过相同 `id` 匹配。推荐直接使用 SDK。
+
+## 6. 站点 API（供站点前端 / 审核页使用）
+
+| 接口 | 权限 | 说明 |
+| --- | --- | --- |
+| `GET /api/works/:id/bridge/state` | 公开 | 返回作品桥接状态；未登录或封禁返回 `loggedIn:false`。仅已通过审核且使用接口的作品可用。 |
+| `POST /api/works/:id/bridge/points` | 登录用户 | `{ delta, reason }` → `{ delta, state }`。 |
+| `GET /api/works/mine` | 开发者及以上 | 当前账号的全部作品（含待审核/已驳回）。 |
+| `GET /api/works/reviews` | 管理员/站长 | 待审核与已驳回的作品列表，包含用途、扫描结果和审核备注。 |
+| `POST /api/works/:id/review` | 管理员/站长 | `{ status: 'approved' \| 'rejected', note? }` → 审核结果。 |
+
+## 7. 常见问题
+
+- **接口返回超时或失败？** 确认作品是在站点作品详情页的 iframe 中打开且已通过审核；在新窗口直接打开预览地址、本地双击 HTML 都没有父页面。
+- **未登录能做什么？** 可以调用 `getState/getAccount/getPoints` 得到 `loggedIn:false` / `null`；不能调用 `changePoints`。
+- **为什么作品没有直接发布？** 代码中检测到了作品接口调用，需要补充用途说明并等待站长/管理员审核。
+- **如何修改用途或重新提交？** 在「我的作品」中更新作品信息、修改用途说明或重新上传网站；被驳回的作品修改用途后会回到待审核。
