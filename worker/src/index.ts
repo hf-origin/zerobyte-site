@@ -1194,7 +1194,7 @@ async function handleGetWorkBridgeState(
 const MAX_WORK_POINTS_DELTA = 500;
 const MAX_WORK_POINTS_DAILY_ABS = 1000;
 const MAX_WORK_SAVE_BYTES = 64 * 1024;
-const CLOUD_FEATURE_OWNER_ONLY_MESSAGE = '云存档和排行榜接口目前仅对站长开放';
+const CLOUD_FEATURE_OWNER_WORK_MESSAGE = '该作品暂未开放云存档/排行榜权限（目前仅限站长作为作者的作品）';
 
 async function handleChangeWorkPoints(
   request: Request,
@@ -1263,25 +1263,43 @@ async function handleChangeWorkPoints(
   return jsonResponse(request, env, { delta, state: buildWorkBridgeState(user, points) });
 }
 
-async function requireCloudFeatureAccess(
+async function requireCloudFeatureWork(
   request: Request,
   env: Env,
   workId: string,
-): Promise<{ user: UserRow; workId: string } | Response> {
-  const user = await getSessionUser(env, request);
-  if (!user) return errorResponse(request, env, 401, '请先登录站长账号');
-  if (normalizeRole(user.access_role) !== 'owner') {
-    return errorResponse(request, env, 403, CLOUD_FEATURE_OWNER_ONLY_MESSAGE);
-  }
+): Promise<{ workId: string } | Response> {
   const work = await env.DB.prepare(
-    'SELECT id, review_status, uses_bridge FROM works WHERE id = ?',
+    `SELECT w.id, w.review_status, w.uses_bridge, u.access_role
+     FROM works w JOIN users u ON u.id = w.author_id
+     WHERE w.id = ?`,
   )
     .bind(workId)
-    .first<{ id: string; review_status: string; uses_bridge: number }>();
+    .first<{
+      id: string;
+      review_status: string;
+      uses_bridge: number;
+      access_role: string;
+    }>();
   if (!work || work.review_status !== 'approved' || Number(work.uses_bridge) !== 1) {
     return errorResponse(request, env, 404, '作品不存在或未开放作品接口');
   }
-  return { user, workId };
+  if (normalizeRole(work.access_role) !== 'owner') {
+    return errorResponse(request, env, 403, CLOUD_FEATURE_OWNER_WORK_MESSAGE);
+  }
+  return { workId };
+}
+
+async function requireCloudUser(
+  request: Request,
+  env: Env,
+  action: string,
+): Promise<UserRow | Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录站点账号');
+  if (normalizeRole(user.access_role) === 'banned') {
+    return errorResponse(request, env, 403, `账号已被封禁，无法${action}`);
+  }
+  return user;
 }
 
 async function handleGetWorkSave(
@@ -1289,12 +1307,14 @@ async function handleGetWorkSave(
   env: Env,
   workId: string,
 ): Promise<Response> {
-  const access = await requireCloudFeatureAccess(request, env, workId);
+  const user = await requireCloudUser(request, env, '读取云存档');
+  if (user instanceof Response) return user;
+  const access = await requireCloudFeatureWork(request, env, workId);
   if (access instanceof Response) return access;
   const row = await env.DB.prepare(
     'SELECT data_json, updated_at FROM work_saves WHERE work_id = ? AND user_id = ?',
   )
-    .bind(workId, access.user.id)
+    .bind(workId, user.id)
     .first<{ data_json: string; updated_at: string }>();
   if (!row) return jsonResponse(request, env, { save: { data: null, updatedAt: null } });
   let data: unknown = null;
@@ -1311,7 +1331,9 @@ async function handleSetWorkSave(
   env: Env,
   workId: string,
 ): Promise<Response> {
-  const access = await requireCloudFeatureAccess(request, env, workId);
+  const user = await requireCloudUser(request, env, '写入云存档');
+  if (user instanceof Response) return user;
+  const access = await requireCloudFeatureWork(request, env, workId);
   if (access instanceof Response) return access;
   const body = await readJson(request);
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
@@ -1345,7 +1367,7 @@ async function handleSetWorkSave(
        size = excluded.size,
        updated_at = excluded.updated_at`,
   )
-    .bind(workId, access.user.id, dataJson, size, now)
+    .bind(workId, user.id, dataJson, size, now)
     .run();
   return jsonResponse(request, env, { save: { data: body.data, updatedAt: now } });
 }
@@ -1361,7 +1383,7 @@ interface LeaderboardRow {
 async function buildWorkLeaderboard(
   env: Env,
   workId: string,
-  user: UserRow,
+  user: UserRow | null,
   limit: number,
 ): Promise<WorkLeaderboard> {
   const result = await env.DB.prepare(
@@ -1382,28 +1404,30 @@ async function buildWorkLeaderboard(
     updatedAt: row.updated_at,
   }));
   let me: WorkLeaderboardEntry | null = null;
-  const meRow = await env.DB.prepare(
-    `SELECT l.user_id, l.score, l.updated_at, u.handle, u.name
-     FROM work_leaderboard l JOIN users u ON u.id = l.user_id
-     WHERE l.work_id = ? AND l.user_id = ?`,
-  )
-    .bind(workId, user.id)
-    .first<LeaderboardRow>();
-  if (meRow) {
-    const rankRow = await env.DB.prepare(
-      `SELECT COUNT(*) + 1 AS rank FROM work_leaderboard
-       WHERE work_id = ? AND (score > ? OR (score = ? AND updated_at < ?))`,
+  if (user) {
+    const meRow = await env.DB.prepare(
+      `SELECT l.user_id, l.score, l.updated_at, u.handle, u.name
+       FROM work_leaderboard l JOIN users u ON u.id = l.user_id
+       WHERE l.work_id = ? AND l.user_id = ?`,
     )
-      .bind(workId, meRow.score, meRow.score, meRow.updated_at)
-      .first<{ rank: number }>();
-    me = {
-      rank: Number(rankRow?.rank ?? 1),
-      accountId: user.id,
-      handle: user.handle,
-      name: user.name,
-      score: Number(meRow.score),
-      updatedAt: meRow.updated_at,
-    };
+      .bind(workId, user.id)
+      .first<LeaderboardRow>();
+    if (meRow) {
+      const rankRow = await env.DB.prepare(
+        `SELECT COUNT(*) + 1 AS rank FROM work_leaderboard
+         WHERE work_id = ? AND (score > ? OR (score = ? AND updated_at < ?))`,
+      )
+        .bind(workId, meRow.score, meRow.score, meRow.updated_at)
+        .first<{ rank: number }>();
+      me = {
+        rank: Number(rankRow?.rank ?? 1),
+        accountId: user.id,
+        handle: user.handle,
+        name: user.name,
+        score: Number(meRow.score),
+        updatedAt: meRow.updated_at,
+      };
+    }
   }
   return { entries, me };
 }
@@ -1413,12 +1437,15 @@ async function handleGetWorkLeaderboard(
   env: Env,
   workId: string,
 ): Promise<Response> {
-  const access = await requireCloudFeatureAccess(request, env, workId);
+  const access = await requireCloudFeatureWork(request, env, workId);
   if (access instanceof Response) return access;
+  const sessionUser = await getSessionUser(env, request);
+  const user =
+    sessionUser && normalizeRole(sessionUser.access_role) !== 'banned' ? sessionUser : null;
   const url = new URL(request.url);
   const rawLimit = Number(url.searchParams.get('limit') ?? 50);
   const limit = Number.isFinite(rawLimit) ? Math.min(100, Math.max(1, Math.floor(rawLimit))) : 50;
-  const leaderboard = await buildWorkLeaderboard(env, workId, access.user, limit);
+  const leaderboard = await buildWorkLeaderboard(env, workId, user, limit);
   return jsonResponse(request, env, { leaderboard });
 }
 
@@ -1427,7 +1454,9 @@ async function handleSubmitWorkScore(
   env: Env,
   workId: string,
 ): Promise<Response> {
-  const access = await requireCloudFeatureAccess(request, env, workId);
+  const user = await requireCloudUser(request, env, '提交排行榜分数');
+  if (user instanceof Response) return user;
+  const access = await requireCloudFeatureWork(request, env, workId);
   if (access instanceof Response) return access;
   const body = await readJson(request);
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
@@ -1442,23 +1471,23 @@ async function handleSubmitWorkScore(
   const existing = await env.DB.prepare(
     'SELECT score FROM work_leaderboard WHERE work_id = ? AND user_id = ?',
   )
-    .bind(workId, access.user.id)
+    .bind(workId, user.id)
     .first<{ score: number }>();
   const now = new Date().toISOString();
   if (!existing) {
     await env.DB.prepare(
       'INSERT INTO work_leaderboard (work_id, user_id, score, updated_at) VALUES (?, ?, ?, ?)',
     )
-      .bind(workId, access.user.id, score, now)
+      .bind(workId, user.id, score, now)
       .run();
   } else if (score > Number(existing.score)) {
     await env.DB.prepare(
       'UPDATE work_leaderboard SET score = ?, updated_at = ? WHERE work_id = ? AND user_id = ?',
     )
-      .bind(score, now, workId, access.user.id)
+      .bind(score, now, workId, user.id)
       .run();
   }
-  const leaderboard = await buildWorkLeaderboard(env, workId, access.user, 50);
+  const leaderboard = await buildWorkLeaderboard(env, workId, user, 50);
   return jsonResponse(request, env, { leaderboard });
 }
 

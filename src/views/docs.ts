@@ -118,7 +118,7 @@ export function renderWorksBridgeDoc(ctx: ViewContext): ViewResult {
             <tr><td><code>getPoints()</code></td><td><code>Promise&lt;number | null&gt;</code></td><td>读取当前可用积分；未登录返回 <code>null</code>。</td></tr>
             <tr><td><code>changePoints(delta, reason)</code></td><td><code>Promise&lt;State&gt;</code></td><td>变更当前登录用户的积分。<code>delta</code> 为正数增加、负数扣除；<code>reason</code> 必填。成功后返回最新状态，并自动推送给 <code>onChange</code>。</td></tr>
             <tr><td><code>onChange(callback)</code></td><td><code>() =&gt; void</code></td><td>订阅账号/积分状态更新，返回取消订阅函数。已有状态时会立即回调一次。</td></tr>
-            <tr><td><code>getSave(workId?)</code></td><td><code>Promise&lt;Save&gt;</code></td><td>读取当前站长账号在指定作品（缺省为当前作品）下的云存档：<code>{ data, updatedAt }</code>；没有存档时两者为 <code>null</code>。</td></tr>
+            <tr><td><code>getSave(workId?)</code></td><td><code>Promise&lt;Save&gt;</code></td><td>读取当前登录账号在指定作品（缺省为当前作品）下的云存档：<code>{ data, updatedAt }</code>；没有存档时两者为 <code>null</code>。</td></tr>
             <tr><td><code>setSave(data, workId?)</code></td><td><code>Promise&lt;Save&gt;</code></td><td>写入或覆盖云存档并返回最新存档；可选 <code>workId</code> 指定其他已开放作品。上限 64 KB JSON；成功后推送 <code>onSaveChange</code> 事件。</td></tr>
             <tr><td><code>onSaveChange(callback, workId?)</code></td><td><code>() =&gt; void</code></td><td>订阅云存档变更，回调参数为 <code>{ data, updatedAt }</code>；可选 <code>workId</code> 只监听指定作品；返回取消订阅函数。</td></tr>
             <tr><td><code>openLogin()</code></td><td><code>Promise&lt;{ loggedIn, redirecting }&gt;</code></td><td>可选功能：未登录时让站点页面跳到登录页，登录成功后自动回到当前作品详情页；已登录时直接返回。</td></tr>
@@ -155,13 +155,13 @@ export function renderWorksBridgeDoc(ctx: ViewContext): ViewResult {
       </section>
 
       <section class="doc-section card">
-        <h2 class="section-title">4. 云存档与排行榜（目前仅站长账号开放）</h2>
-        <p>云存档和排行榜接口目前<strong>只对站长账号（owner）开放</strong>：其他账号调用 <code>getSave/setSave/onSaveChange/getLeaderboard/submitScore</code> 会收到 403「云存档和排行榜接口目前仅对站长开放」。作品本身仍需已通过审核且使用了作品接口；后续可以在服务端放开权限范围。账号的 <code>account.id</code> 与 <code>openLogin()</code> 对所有作品接口开放。</p>
+        <h2 class="section-title">4. 云存档与排行榜（目前仅限站长作为作者的作品）</h2>
+        <p>云存档和排行榜接口目前只对<strong>站长作为作者（作者账号权限组为 owner）的作品</strong>开放；非站长作者的作品调用会收到 403「该作品暂未开放云存档/排行榜权限（目前仅限站长作为作者的作品）」。在站长作品内，<strong>所有登录用户</strong>都可以保存/读取自己的云存档、提交排行榜分数并读取排行榜（排行榜 GET 公开可读，未登录时 <code>me</code> 为 <code>null</code>；云存档需登录）。作品本身仍需已通过审核且使用了作品接口；后续可以用同样方式放开更多作品。账号的 <code>account.id</code> 与 <code>openLogin()</code> 对所有作品接口开放。</p>
         <ul class="doc-list">
           <li><strong>账号 id：</strong><code>state.account.id</code> / <code>getAccount().id</code> 为站点账号（user id）；未登录时账号为 <code>null</code>。</li>
-          <li><strong>可选 workId：</strong><code>getSave(workId?)</code>、<code>setSave(data, workId?)</code>、<code>onSaveChange(callback, workId?)</code>、<code>getLeaderboard(workId?, limit?)</code>、<code>submitScore(score, workId?)</code> 都接受可选的 <code>workId</code>；省略时使用当前作品。传入其他作品 id 时，该作品也必须是已通过审核且使用接口的作品。</li>
-          <li><strong>云存档：</strong>每个作品、每个账号保存一份 JSON 文档；没有存档时 <code>getSave()</code> 返回 <code>{ data: null, updatedAt: null }</code>。存档数据上限 <strong>64 KB</strong>，调用 <code>setSave</code> 全量覆盖并返回最新存档；写入成功后会向当前作品的 <code>onSaveChange</code> 订阅者推送 <code>{ data, updatedAt }</code>。只保存/读取当前登录站长自己的存档。</li>
-          <li><strong>排行榜：</strong><code>submitScore(score)</code> 只保留当前账号的最高分（更高分才更新）；<code>getLeaderboard()</code> 按分数从高到低返回（同分先达到者在前），默认前 50 条、最多 100 条；<code>me</code> 为当前账号的排名信息，未上榜为 <code>null</code>。分数需为有限数字。</li>
+          <li><strong>可选 workId：</strong><code>getSave(workId?)</code>、<code>setSave(data, workId?)</code>、<code>onSaveChange(callback, workId?)</code>、<code>getLeaderboard(workId?, limit?)</code>、<code>submitScore(score, workId?)</code> 都接受可选的 <code>workId</code>；省略时使用当前作品。传入其他作品 id 时，该作品也必须是已通过审核、使用接口且为站长作为作者的作品。</li>
+          <li><strong>云存档：</strong>每个作品、每个登录账号保存一份 JSON 文档；没有存档时 <code>getSave()</code> 返回 <code>{ data: null, updatedAt: null }</code>。存档数据上限 <strong>64 KB</strong>，调用 <code>setSave</code> 全量覆盖并返回最新存档；写入成功后会向当前作品的 <code>onSaveChange</code> 订阅者推送 <code>{ data, updatedAt }</code>。只保存/读取当前登录用户自己的存档；未登录返回 401。</li>
+          <li><strong>排行榜：</strong><code>submitScore(score)</code> 需登录，只保留当前账号的最高分（更高分才更新）；<code>getLeaderboard()</code> 公开可读，按分数从高到低返回（同分先达到者在前），默认前 50 条、最多 100 条；<code>me</code> 为当前账号的排名信息，未上榜或未登录为 <code>null</code>。分数需为有限数字；被封禁账号不能写入存档或提交分数。</li>
           <li><strong>openLogin：</strong>未登录时调用会保存当前作品地址并跳转站点登录页，登录（或注册）成功后自动回到当前作品详情页；已登录时直接返回 <code>{ loggedIn: true, redirecting: false }</code>。</li>
         </ul>
         <pre><code>${escapeHtml(SAVE_LEADERBOARD_EXAMPLE)}</code></pre>
@@ -203,10 +203,10 @@ export function renderWorksBridgeDoc(ctx: ViewContext): ViewResult {
           <tbody>
             <tr><td><code>GET /api/works/:id/bridge/state</code></td><td>公开</td><td>返回作品桥接状态；未登录或封禁返回 <code>loggedIn:false</code>。仅已通过审核且使用接口的作品可用。</td></tr>
             <tr><td><code>POST /api/works/:id/bridge/points</code></td><td>登录用户</td><td><code>{ delta, reason }</code> → <code>{ delta, state }</code>；校验规则见第 3 节。</td></tr>
-            <tr><td><code>GET /api/works/:id/bridge/save</code></td><td>仅站长账号</td><td>读取当前站长在该作品的云存档，返回 <code>{ save: { data, updatedAt } }</code>；未登录 401，非站长 403。</td></tr>
-            <tr><td><code>POST /api/works/:id/bridge/save</code></td><td>仅站长账号</td><td><code>{ data }</code> → <code>{ save }</code>；全量覆盖，JSON 上限 64 KB。</td></tr>
-            <tr><td><code>GET /api/works/:id/bridge/leaderboard</code></td><td>仅站长账号</td><td><code>?limit=50</code> → <code>{ leaderboard: { entries, me } }</code>；limit 1–100。</td></tr>
-            <tr><td><code>POST /api/works/:id/bridge/leaderboard</code></td><td>仅站长账号</td><td><code>{ score }</code> → <code>{ leaderboard }</code>；保留最高分。</td></tr>
+            <tr><td><code>GET /api/works/:id/bridge/save</code></td><td>登录用户；仅限站长作为作者的作品</td><td>读取当前登录用户在该作品的云存档，返回 <code>{ save: { data, updatedAt } }</code>；未登录 401，非站长作者作品 403。</td></tr>
+            <tr><td><code>POST /api/works/:id/bridge/save</code></td><td>登录用户；仅限站长作为作者的作品</td><td><code>{ data }</code> → <code>{ save }</code>；只写当前登录用户自己的存档；全量覆盖，JSON 上限 64 KB。</td></tr>
+            <tr><td><code>GET /api/works/:id/bridge/leaderboard</code></td><td>公开；仅限站长作为作者的作品</td><td><code>?limit=50</code> → <code>{ leaderboard: { entries, me } }</code>；未登录时 <code>me</code> 为 <code>null</code>；limit 1–100。</td></tr>
+            <tr><td><code>POST /api/works/:id/bridge/leaderboard</code></td><td>登录用户；仅限站长作为作者的作品</td><td><code>{ score }</code> → <code>{ leaderboard }</code>；每个账号保留最高分。</td></tr>
             <tr><td><code>GET /api/works/mine</code></td><td>开发者及以上</td><td>当前账号的全部作品（含待审核/已驳回）。</td></tr>
             <tr><td><code>GET /api/works/reviews</code></td><td>管理员/站长</td><td>待审核与已驳回的作品列表，包含用途、扫描结果和审核备注。</td></tr>
             <tr><td><code>POST /api/works/:id/review</code></td><td>管理员/站长</td><td><code>{ status: 'approved' | 'rejected', note? }</code> → 审核结果。</td></tr>
@@ -220,7 +220,7 @@ export function renderWorksBridgeDoc(ctx: ViewContext): ViewResult {
           <li><strong>作品接口返回超时或失败？</strong> 确认作品是在站点作品详情页的 iframe 中打开，且作品已通过审核；在新窗口直接打开预览地址、本地双击 HTML 都不具备父页面。</li>
           <li><strong>未登录用户能做什么？</strong> 可以调用 <code>getState/getAccount/getPoints</code>，得到 <code>loggedIn:false</code> / <code>null</code>；不能调用 <code>changePoints</code>。</li>
           <li><strong>为什么我的作品没有直接发布？</strong> 代码中检测到了作品接口调用，需要补充用途说明并等待站长/管理员审核。</li>
-          <li><strong>为什么云存档 / 排行榜返回 403？</strong> 目前这两组接口只对站长账号（owner）开放，其他账号调用会收到 403；这是阶段性权限限制。</li>
+          <li><strong>为什么云存档 / 排行榜返回 403？</strong> 目前这两组接口只对站长作为作者的作品开放；非站长作者的作品调用会收到 403「该作品暂未开放云存档/排行榜权限（目前仅限站长作为作者的作品）」。站长作品内所有登录用户都可以使用云存档并提交排行榜分数。</li>
           <li><strong>如何修改用途或重新提交？</strong> 在「我的作品」中更新作品信息、修改用途说明或重新上传网站；被驳回的作品修改用途后会回到待审核。</li>
         </ul>
       </section>`,

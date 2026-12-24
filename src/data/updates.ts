@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-work-save-owner-authored',
+    kind: 'update',
+    title: { zh: '云存档与排行榜改为仅限站长作品开放，作品内所有登录用户可用', en: 'Cloud saves and leaderboards are now open to owner-authored works, usable by all signed-in users' },
+    body: {
+      zh: '权限调整：云存档和排行榜不再按调用账号限制，而是只对站长作为作者（作者权限组为 owner）的作品开放。在站长作品内，所有登录用户都可以保存/读取自己的云存档并提交排行榜分数；排行榜 GET 公开可读，云存档读写和提交分数需要登录。非站长作者的作品调用相关接口返回 403。作品仍需已通过审核且使用作品接口；account.id 与 openLogin 对所有作品接口开放。文档已同步更新：/docs/works-bridge-api.md。',
+      en: 'Permission update: cloud saves and leaderboards are no longer restricted by the caller account. They are now open only for works authored by the owner (work author role = owner). Inside owner-authored works, every signed-in user can read/write their own cloud save and submit leaderboard scores; leaderboard GET is public, while saves and score submission require sign-in. Non-owner-authored works get 403 from these endpoints. Works still need to pass review and use the works API. account.id and openLogin remain available to all works using the API. Docs updated: /docs/works-bridge-api.md.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T13:40:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-theme-authoring-docs',
     kind: 'update',
     title: { zh: '主题编写技术文档上线，技术文档支持 AI Agent 直读', en: 'Theme authoring guide and agent-readable technical docs are live' },
@@ -20,10 +31,10 @@ export const siteUpdates: Announcement[] = [
   {
     id: 'update-2026-12-24-work-save-leaderboard',
     kind: 'update',
-    title: { zh: '云存档、排行榜与 openLogin 作品接口上线（暂只对站长开放）', en: 'Cloud saves, leaderboards and openLogin are live (owner-only for now)' },
+    title: { zh: '云存档、排行榜与 openLogin 作品接口上线', en: 'Cloud saves, leaderboards and openLogin are live' },
     body: {
-      zh: '作品接口新增：account.id；可选 workId 的 getSave / setSave / onSaveChange（云存档）；可选 openLogin（未登录时跳转站点登录，登录后自动回到作品）；可选排行榜 getLeaderboard / submitScore。云存档与排行榜目前仅对站长账号（owner）开放，其他账号调用返回 403；account.id 与 openLogin 对所有作品接口开放。使用接口的作品仍需填写用途并通过审核。文档已更新：站点 #/docs/works-bridge 与 https://jl0.cc.cd/docs/works-bridge-api.md。',
-      en: 'New works APIs: account.id; getSave / setSave / onSaveChange cloud saves with optional workId; optional openLogin (redirects to site login and returns to the work); optional leaderboard getLeaderboard / submitScore. Cloud saves and leaderboards are currently limited to the owner account (other accounts get 403); account.id and openLogin are available to all works using the API. Works using the API still require a purpose statement and review. Docs updated at #/docs/works-bridge and https://jl0.cc.cd/docs/works-bridge-api.md.',
+      zh: '作品接口新增：account.id；可选 workId 的 getSave / setSave / onSaveChange（云存档）；可选 openLogin（未登录时跳转站点登录，登录后自动回到作品）；可选排行榜 getLeaderboard / submitScore。云存档与排行榜目前仅对站长作为作者的作品开放，站长作品内所有登录用户可用（详见最新权限调整公告）；account.id 与 openLogin 对所有作品接口开放。使用接口的作品仍需填写用途并通过审核。文档已更新：站点 #/docs/works-bridge 与 https://jl0.cc.cd/docs/works-bridge-api.md。',
+      en: 'New works APIs: account.id; getSave / setSave / onSaveChange cloud saves with optional workId; optional openLogin (redirects to site login and returns to the work); optional leaderboard getLeaderboard / submitScore. Cloud saves and leaderboards are currently limited to works authored by the owner, usable by all signed-in users inside those works (see the latest permission update). account.id and openLogin are available to all works using the API. Works using the API still require a purpose statement and review. Docs updated at #/docs/works-bridge and https://jl0.cc.cd/docs/works-bridge-api.md.',
     },
     author: 'system',
     createdAt: '2026-12-24T13:10:00.000Z',

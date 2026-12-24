@@ -52,7 +52,7 @@
 | `getPoints()` | `Promise<number \| null>` | 读取当前可用积分；未登录返回 `null`。 |
 | `changePoints(delta, reason)` | `Promise<State>` | 变更当前登录用户的积分，成功后返回最新状态。 |
 | `onChange(callback)` | `() => void` | 订阅账号/积分状态更新，返回取消订阅函数；已有状态时会立即回调一次。 |
-| `getSave(workId?)` | `Promise<Save>` | 读取当前站长账号在指定作品（缺省当前作品）的云存档：`{ data, updatedAt }`；没有存档时两者为 `null`。 |
+| `getSave(workId?)` | `Promise<Save>` | 读取当前登录账号在指定作品（缺省当前作品）的云存档：`{ data, updatedAt }`；没有存档时两者为 `null`。 |
 | `setSave(data, workId?)` | `Promise<Save>` | 写入或覆盖云存档并返回最新存档；上限 64 KB JSON；成功后推送 `onSaveChange` 事件。 |
 | `onSaveChange(callback, workId?)` | `() => void` | 订阅云存档变更，回调 `{ data, updatedAt }`；可选 `workId` 只监听指定作品。 |
 | `openLogin()` | `Promise<{ loggedIn, redirecting }>` | 未登录时跳到站点登录页，登录/注册成功后自动回到当前作品详情页。 |
@@ -89,14 +89,14 @@
 - 每次成功变更写入 `work_point_logs` 审计日志，并计入站点可用积分（与签到积分、主题分成、主题消费统一结算）。
 - 积分变更不会自动重试；请由作品自行决定重试策略并提示用户。
 
-## 4. 云存档与排行榜（目前仅站长账号开放）
+## 4. 云存档与排行榜（目前仅限站长作为作者的作品）
 
-云存档和排行榜接口目前**只对站长账号（owner）开放**：其他账号调用会收到 403「云存档和排行榜接口目前仅对站长开放」。作品仍需已通过审核且使用作品接口；`account.id` 与 `openLogin()` 对所有作品接口开放。
+云存档和排行榜接口目前只对**站长作为作者（作者账号权限组为 `owner`）的作品**开放；非站长作者的作品即使已通过审核并使用了作品接口，调用存档/排行榜接口也会收到 403「该作品暂未开放云存档/排行榜权限（目前仅限站长作为作者的作品）」。在站长作为作者的作品内，**所有登录用户都可以保存/读取自己的云存档、提交排行榜分数并读取排行榜**。作品本身仍需已通过审核且使用作品接口；`account.id` 与 `openLogin()` 对所有作品接口开放。
 
 - **account.id**：`state.account.id` / `getAccount().id` 为站点账号（user id）；未登录为 `null`。
-- **可选 workId**：`getSave(workId?)`、`setSave(data, workId?)`、`onSaveChange(callback, workId?)`、`getLeaderboard(workId?, limit?)`、`submitScore(score, workId?)` 均支持可选 `workId`，省略时使用当前作品；目标作品也必须已通过审核且使用接口。
-- **云存档**：每个作品、每个账号一份 JSON 文档；没有存档返回 `{ data: null, updatedAt: null }`。上限 **64 KB**；`setSave` 全量覆盖，写入成功推送 `onSaveChange` 事件。只读写当前登录站长自己的存档。
-- **排行榜**：`submitScore` 只保留当前账号最高分；`getLeaderboard` 按分数降序（同分先达到者在前），默认前 50、最多 100；`me` 为当前账号排名，未上榜为 `null`。分数需为有限数字。
+- **可选 workId**：`getSave(workId?)`、`setSave(data, workId?)`、`onSaveChange(callback, workId?)`、`getLeaderboard(workId?, limit?)`、`submitScore(score, workId?)` 均支持可选 `workId`，省略时使用当前作品；目标作品也必须已通过审核、使用接口且为站长作为作者的作品。
+- **云存档**：每个作品、每个登录账号一份 JSON 文档；没有存档返回 `{ data: null, updatedAt: null }`。上限 **64 KB**；`setSave` 全量覆盖，写入成功推送 `onSaveChange` 事件。只读写当前登录账号自己的存档（未登录返回 401）。
+- **排行榜**：`getLeaderboard` 公开可读（未登录时 `me` 为 `null`），`submitScore` 需要登录；每个账号只保留最高分；按分数降序（同分先达到者在前），默认前 50、最多 100；`me` 为当前账号排名，未上榜为 `null`。分数需为有限数字。被封禁账号不能写入存档或提交分数。
 - **openLogin**：未登录时保存当前作品地址并跳转站点登录页，登录或注册成功后自动返回当前作品详情页；已登录时返回 `{ loggedIn: true, redirecting: false }`。
 
 ```js
@@ -160,10 +160,10 @@ if (!state.loggedIn) {
 | --- | --- | --- |
 | `GET /api/works/:id/bridge/state` | 公开 | 返回作品桥接状态；未登录或封禁返回 `loggedIn:false`。仅已通过审核且使用接口的作品可用。 |
 | `POST /api/works/:id/bridge/points` | 登录用户 | `{ delta, reason }` → `{ delta, state }`。 |
-| `GET /api/works/:id/bridge/save` | 仅站长账号 | 读取当前站长在该作品的云存档 → `{ save: { data, updatedAt } }`；未登录 401，非站长 403。 |
-| `POST /api/works/:id/bridge/save` | 仅站长账号 | `{ data }` → `{ save }`；全量覆盖，JSON 上限 64 KB。 |
-| `GET /api/works/:id/bridge/leaderboard` | 仅站长账号 | `?limit=50` → `{ leaderboard: { entries, me } }`。 |
-| `POST /api/works/:id/bridge/leaderboard` | 仅站长账号 | `{ score }` → `{ leaderboard }`；保留最高分。 |
+| `GET /api/works/:id/bridge/save` | 登录用户；仅限站长作为作者的作品 | 读取当前登录用户在该作品的云存档 → `{ save: { data, updatedAt } }`；未登录 401，非站长作者作品 403。 |
+| `POST /api/works/:id/bridge/save` | 登录用户；仅限站长作为作者的作品 | `{ data }` → `{ save }`；只写当前登录用户自己的存档；全量覆盖，JSON 上限 64 KB。 |
+| `GET /api/works/:id/bridge/leaderboard` | 公开；仅限站长作为作者的作品 | `?limit=50` → `{ leaderboard: { entries, me } }`；未登录时 `me` 为 `null`。 |
+| `POST /api/works/:id/bridge/leaderboard` | 登录用户；仅限站长作为作者的作品 | `{ score }` → `{ leaderboard }`；每个账号保留最高分。 |
 | `GET /api/works/mine` | 开发者及以上 | 当前账号的全部作品（含待审核/已驳回）。 |
 | `GET /api/works/reviews` | 管理员/站长 | 待审核与已驳回的作品列表，包含用途、扫描结果和审核备注。 |
 | `POST /api/works/:id/review` | 管理员/站长 | `{ status: 'approved' \| 'rejected', note? }` → 审核结果。 |
@@ -173,5 +173,5 @@ if (!state.loggedIn) {
 - **接口返回超时或失败？** 确认作品是在站点作品详情页的 iframe 中打开且已通过审核；在新窗口直接打开预览地址、本地双击 HTML 都没有父页面。
 - **未登录能做什么？** 可以调用 `getState/getAccount/getPoints` 得到 `loggedIn:false` / `null`；不能调用 `changePoints`。
 - **为什么作品没有直接发布？** 代码中检测到了作品接口调用，需要补充用途说明并等待站长/管理员审核。
-- **为什么云存档 / 排行榜返回 403？** 目前这两组接口只对站长账号（owner）开放，其他账号调用会收到 403；这是阶段性权限限制。
+- **为什么云存档 / 排行榜返回 403？** 目前这两组接口只对**站长作为作者的作品**开放；非站长作者的作品调用会收到 403「该作品暂未开放云存档/排行榜权限（目前仅限站长作为作者的作品）」。在站长作为作者的作品内，所有登录用户都可以使用云存档、提交排行榜分数，排行榜可公开读取；这是阶段性权限限制。
 - **如何修改用途或重新提交？** 在「我的作品」中更新作品信息、修改用途说明或重新上传网站；被驳回的作品修改用途后会回到待审核。
