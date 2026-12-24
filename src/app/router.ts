@@ -15,6 +15,7 @@ export type Route =
   | { name: 'workPlay'; id: string }
   | { name: 'myWorks' }
   | { name: 'workEdit'; id: string }
+  | { name: 'announcement'; id: string }
   | { name: 'discussions' }
   | { name: 'discussion'; id: string }
   | { name: 'tickets' }
@@ -86,6 +87,8 @@ export function parseRoute(hash: string): Route {
     case 'discussions':
       if (!id) return { name: 'discussions' };
       return id === 'new' ? { name: 'discussionNew' } : { name: 'discussion', id };
+    case 'announcements':
+      return id ? { name: 'announcement', id } : { name: 'notFound' };
     case 'profile':
       return id ? { name: 'notFound' } : { name: 'profile' };
     case 'u':
@@ -126,6 +129,8 @@ export function routeKey(route: Route): string {
       return `work/${route.id}/play`;
     case 'workEdit':
       return `work/${route.id}/edit`;
+    case 'announcement':
+      return `announcement/${route.id}`;
     case 'discussion':
       return `discussion/${route.id}`;
     case 'ticket':
@@ -148,6 +153,8 @@ export function routeKey(route: Route): string {
 export function navKeyOf(route: Route): NavKey | null {
   switch (route.name) {
     case 'home':
+      return 'home';
+    case 'announcement':
       return 'home';
     case 'works':
     case 'work':

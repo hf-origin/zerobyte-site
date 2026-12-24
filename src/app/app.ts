@@ -774,11 +774,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
           break;
         }
         case 'announcement': {
+          const pinnedInput = form.querySelector<HTMLInputElement>('input[name="pinned"]');
           await contentApi.createAnnouncement({
             title: get('title'),
             titleEn: get('titleEn'),
             body: raw('body').trim(),
             bodyEn: raw('bodyEn').trim(),
+            linkUrl: get('linkUrl'),
+            linkLabel: get('linkLabel'),
+            linkLabelEn: get('linkLabelEn'),
+            pinned: pinnedInput?.checked === true,
           });
           await refreshContent();
           render({ entering: false });
@@ -1114,12 +1119,43 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function handleToggleAnnouncementPin(button: HTMLElement): Promise<void> {
+    const id = button.dataset.id ?? '';
+    if (!id) return;
+    const t = translate.bind(null, getSettings().language);
+    const pinned = button.dataset.pinned !== 'true';
+    button.setAttribute('disabled', '');
+    try {
+      await contentApi.setAnnouncementPin(id, { pinned });
+      await refreshContent();
+      render({ entering: false });
+      if (getSettings().notifications) {
+        showToast(
+          translate(
+            getSettings().language,
+            pinned ? 'announcements.pinnedToast' : 'announcements.unpinnedToast',
+          ),
+        );
+      }
+    } catch (error) {
+      console.error('Toggle announcement pin failed', error);
+      button.removeAttribute('disabled');
+      showToast(errorMessage(error, t));
+    }
+  }
+
   root.addEventListener('click', (event) => {
     const target = event.target as Element | null;
     const logout = target?.closest<HTMLElement>('[data-action="logout"]');
     if (logout) {
       event.preventDefault();
       void handleLogout();
+      return;
+    }
+    const pinButton = target?.closest<HTMLElement>('[data-action="toggle-announcement-pin"]');
+    if (pinButton) {
+      event.preventDefault();
+      void handleToggleAnnouncementPin(pinButton);
       return;
     }
     const deleteButton = target?.closest<HTMLElement>(

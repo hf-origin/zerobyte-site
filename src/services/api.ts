@@ -9,6 +9,7 @@ import type {
   ChangeWorkPointsInput,
   ChangeWorkPointsResponse,
   CreateAnnouncementInput,
+  AnnouncementPinInput,
   CreateDiscussionInput,
   CreateInviteCodeInput,
   CreatePromotionInput,
@@ -154,6 +155,7 @@ export interface ContentApi {
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
   createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
+  setAnnouncementPin(id: string, input: AnnouncementPinInput): Promise<Announcement>;
   getCheckin(): Promise<CheckinState>;
   checkIn(): Promise<CheckinResponse>;
   getShop(): Promise<ShopState>;
@@ -282,6 +284,10 @@ export class StaticContentApi implements ContentApi {
   }
 
   createAnnouncement(_input: CreateAnnouncementInput): Promise<Announcement> {
+    return Promise.reject(offlineError());
+  }
+
+  setAnnouncementPin(_id: string, _input: AnnouncementPinInput): Promise<Announcement> {
     return Promise.reject(offlineError());
   }
 
@@ -649,6 +655,16 @@ export class HttpContentApi implements ContentApi {
       method: 'POST',
       body: JSON.stringify(input),
     });
+    if (!payload?.announcement) throw new ApiError(500, '公告响应异常');
+    return payload.announcement;
+  }
+
+  async setAnnouncementPin(id: string, input: AnnouncementPinInput): Promise<Announcement> {
+    const payload = await requestJson<AnnouncementResponse>(
+      this.baseUrl,
+      `/api/announcements/${encodeURIComponent(id)}/pin`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
     if (!payload?.announcement) throw new ApiError(500, '公告响应异常');
     return payload.announcement;
   }

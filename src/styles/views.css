@@ -92,6 +92,10 @@
   display: none;
 }
 
+.announcement-card.is-pinned {
+  border-color: var(--accent-soft);
+}
+
 .announcement-head {
   display: flex;
   align-items: center;
@@ -125,6 +129,64 @@
   font-size: 14px;
   font-weight: 600;
   line-height: 1.4;
+}
+
+.announcement-title-link {
+  color: inherit;
+  text-decoration: none;
+}
+
+.announcement-title-link:hover {
+  color: var(--accent);
+}
+
+.announcement-pin {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.announcement-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.announcement-more {
+  font-size: 12px;
+}
+
+.announcement-detail .announcement-body {
+  font-size: 14px;
+}
+
+.announcement-detail-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+.announcement-pin-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.announcement-admin-row .admin-item-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
 }
 
 .announcement-body {

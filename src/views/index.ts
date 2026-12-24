@@ -8,7 +8,7 @@ import {
   renderDiscussionDetail,
   renderDiscussionNew,
 } from './discussions';
-import { renderHome } from './home';
+import { renderAnnouncementDetail, renderHome } from './home';
 import { renderAccountProfile, renderMyProfile } from './profile';
 import { renderSettings } from './settings';
 import { renderShop } from './shop';
@@ -36,6 +36,10 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
   switch (route.name) {
     case 'home':
       return renderHome(ctx);
+    case 'announcement': {
+      const announcement = ctx.content.announcements.find((item) => item.id === route.id);
+      return announcement ? renderAnnouncementDetail(announcement, ctx) : renderNotFound(ctx);
+    }
     case 'works':
       return renderWorks(ctx);
     case 'work': {

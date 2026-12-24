@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-announcement-pin-detail-links',
+    kind: 'update',
+    title: { zh: '公告支持置顶、独立详情页与跳转链接', en: 'Announcements now support pinning, detail pages and link buttons' },
+    body: {
+      zh: '公告新增：置顶（最多 3 条自定义公告，管理页可置顶/取消置顶）、独立详情页（#/announcements/<id>）、长公告首页摘要与“查看全文”，以及可选跳转链接按钮。公告正文保持纯文本显示（保留换行，不支持 Markdown/HTML）；跳转链接仅接受 http://、https:// 或站内 #/ 路径，点击外部链接会在新窗口打开。',
+      en: 'Announcements now support pinning (up to 3 custom announcements, with pin/unpin controls in Admin), standalone detail pages (#/announcements/<id>), excerpts with a "Read more" link for long announcements, and an optional link button. Announcement bodies remain plain text with line breaks (no Markdown/HTML); links accept only http://, https:// or in-site #/ paths, and external links open in a new tab.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T14:10:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-work-new-window-play',
     kind: 'update',
     title: { zh: '「新窗口游玩」现已支持作品接口', en: '"Play in new tab" now supports the works API' },

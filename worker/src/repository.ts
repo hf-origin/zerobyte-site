@@ -93,6 +93,10 @@ export interface AnnouncementRow {
   body_en: string;
   author: string;
   created_at: string;
+  pinned?: number;
+  link_url?: string;
+  link_label_zh?: string;
+  link_label_en?: string;
 }
 
 export interface TicketRow {
@@ -329,6 +333,9 @@ function normalizeAnnouncementKind(kind: string): AnnouncementKind {
 }
 
 export function mapAnnouncementRow(row: AnnouncementRow): Announcement {
+  const linkUrl = row.link_url || '';
+  const linkLabelZh = row.link_label_zh || '';
+  const linkLabelEn = row.link_label_en || linkLabelZh;
   return {
     id: row.id,
     kind: normalizeAnnouncementKind(row.kind),
@@ -336,6 +343,17 @@ export function mapAnnouncementRow(row: AnnouncementRow): Announcement {
     body: { zh: row.body_zh, en: row.body_en || row.body_zh },
     author: row.author || 'system',
     createdAt: row.created_at,
+    ...(Number(row.pinned) === 1 ? { pinned: true } : {}),
+    ...(linkUrl
+      ? {
+          link: {
+            url: linkUrl,
+            ...(linkLabelZh
+              ? { label: { zh: linkLabelZh, en: linkLabelEn || linkLabelZh } }
+              : {}),
+          },
+        }
+      : {}),
   };
 }
 
@@ -407,7 +425,11 @@ export async function buildSiteContent(env: Env): Promise<SiteContent> {
   const announcements: Announcement[] = [
     ...(announcementsResult.results ?? []).map(mapAnnouncementRow),
     ...(siteContent.announcements ?? []),
-  ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  ].sort(
+    (a, b) =>
+      Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+      b.createdAt.localeCompare(a.createdAt),
+  );
 
   return {
     site: siteContent.site,

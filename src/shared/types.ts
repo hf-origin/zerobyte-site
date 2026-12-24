@@ -174,6 +174,16 @@ export interface Announcement {
   /** 发布者 handle；`system` 表示站长/助手维护的更新日志 */
   author: string;
   createdAt: string;
+  /** 置顶公告优先显示（最多 3 条自定义公告） */
+  pinned?: boolean;
+  /** 可选跳转链接（http/https 或站内 #/ 路径） */
+  link?: AnnouncementLink;
+}
+
+export interface AnnouncementLink {
+  url: string;
+  /** 链接按钮文字；缺省显示“查看详情” */
+  label?: Localized;
 }
 
 export type WorkReviewStatus = 'approved' | 'pending' | 'rejected';
@@ -450,6 +460,15 @@ export interface CreateAnnouncementInput {
   titleEn?: string;
   body: string;
   bodyEn?: string;
+  pinned?: boolean;
+  /** 可选跳转链接：http(s):// 或 #/ 开头 */
+  linkUrl?: string;
+  linkLabel?: string;
+  linkLabelEn?: string;
+}
+
+export interface AnnouncementPinInput {
+  pinned: boolean;
 }
 
 export interface AccountResponse {

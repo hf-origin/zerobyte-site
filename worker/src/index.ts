@@ -2,6 +2,7 @@ import { unzipSync } from 'fflate';
 import type {
   Account,
   Announcement,
+  AnnouncementLink,
   CheckinState,
   Discussion,
   DiscussionReply,
@@ -50,6 +51,7 @@ import type { Env } from './env';
 import { errorResponse, jsonResponse, preflight, readJson } from './http';
 import {
   buildSiteContent,
+  mapAnnouncementRow,
   mapCustomThemeCatalogItem,
   mapThemeSubmissionRow,
   mapTicketReplyRow,
@@ -58,6 +60,7 @@ import {
   toAccount,
 } from './repository';
 import type {
+  AnnouncementRow,
   CustomThemeRow,
   TicketReplyRow,
   TicketRow,
@@ -1797,7 +1800,12 @@ async function createAnnouncementRow(
   title: { zh: string; en: string },
   body: { zh: string; en: string },
   author: string,
+  options: { pinned?: boolean; link?: AnnouncementLink | null } = {},
 ): Promise<Announcement> {
+  const pinned = Boolean(options.pinned);
+  const link = options.link ?? null;
+  const linkLabelZh = link?.label?.zh ?? '';
+  const linkLabelEn = link?.label?.en ?? '';
   const announcement: Announcement = {
     id: crypto.randomUUID(),
     kind,
@@ -1805,10 +1813,13 @@ async function createAnnouncementRow(
     body,
     author,
     createdAt: new Date().toISOString(),
+    ...(pinned ? { pinned: true } : {}),
+    ...(link ? { link } : {}),
   };
   await env.DB.prepare(
-    `INSERT INTO announcements (id, kind, title_zh, title_en, body_zh, body_en, author, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO announcements
+      (id, kind, title_zh, title_en, body_zh, body_en, author, created_at, pinned, link_url, link_label_zh, link_label_en)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       announcement.id,
@@ -1819,10 +1830,18 @@ async function createAnnouncementRow(
       announcement.body.en,
       announcement.author,
       announcement.createdAt,
+      pinned ? 1 : 0,
+      link?.url ?? '',
+      linkLabelZh,
+      linkLabelEn,
     )
     .run();
   return announcement;
 }
+
+const MAX_PINNED_ANNOUNCEMENTS = 3;
+const MAX_ANNOUNCEMENT_BODY = 5000;
+const ANNOUNCEMENT_LINK_PATTERN = /^(?:https?:\/\/\S+|#\/\S*)$/i;
 
 async function handleCreateAnnouncement(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
@@ -1834,18 +1853,81 @@ async function handleCreateAnnouncement(request: Request, env: Env): Promise<Res
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
   const title = text(body.title, 80);
   const titleEn = text(body.titleEn, 80);
-  const content = text(body.body, 600);
-  const contentEn = text(body.bodyEn, 600);
+  const content = text(body.body, MAX_ANNOUNCEMENT_BODY);
+  const contentEn = text(body.bodyEn, MAX_ANNOUNCEMENT_BODY);
   if (!title) return errorResponse(request, env, 400, '请填写公告标题');
   if (!content) return errorResponse(request, env, 400, '请填写公告内容');
+  const rawLinkUrl = text(body.linkUrl, 1000);
+  if (rawLinkUrl && !ANNOUNCEMENT_LINK_PATTERN.test(rawLinkUrl)) {
+    return errorResponse(request, env, 400, '跳转链接需以 http://、https:// 或 #/ 开头');
+  }
+  const linkLabel = text(body.linkLabel, 60);
+  const linkLabelEn = text(body.linkLabelEn, 60);
+  const link: AnnouncementLink | null = rawLinkUrl
+    ? {
+        url: rawLinkUrl,
+        ...(linkLabel || linkLabelEn
+          ? { label: { zh: linkLabel || linkLabelEn, en: linkLabelEn || linkLabel } }
+          : {}),
+      }
+    : null;
+  const pinned = body.pinned === true;
+  if (pinned) {
+    const pinnedCount = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM announcements WHERE pinned = 1',
+    ).first<{ n: number }>();
+    if (Number(pinnedCount?.n ?? 0) >= MAX_PINNED_ANNOUNCEMENTS) {
+      return errorResponse(request, env, 400, `最多置顶 ${MAX_PINNED_ANNOUNCEMENTS} 条公告`);
+    }
+  }
   const announcement = await createAnnouncementRow(
     env,
     'custom',
     { zh: title, en: titleEn || title },
     { zh: content, en: contentEn || content },
     user.handle,
+    { pinned, link },
   );
   return jsonResponse(request, env, { announcement }, 201);
+}
+
+async function handleSetAnnouncementPin(
+  request: Request,
+  env: Env,
+  announcementId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限置顶公告');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  if (typeof body.pinned !== 'boolean') {
+    return errorResponse(request, env, 400, '请提供 pinned 布尔值');
+  }
+  const row = await env.DB.prepare('SELECT * FROM announcements WHERE id = ?')
+    .bind(announcementId)
+    .first<AnnouncementRow>();
+  if (!row) return errorResponse(request, env, 404, '公告不存在');
+  if (row.kind !== 'custom') {
+    return errorResponse(request, env, 400, '只有自定义公告可以置顶');
+  }
+  if (body.pinned) {
+    const pinnedCount = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM announcements WHERE pinned = 1 AND id != ?',
+    )
+      .bind(announcementId)
+      .first<{ n: number }>();
+    if (Number(pinnedCount?.n ?? 0) >= MAX_PINNED_ANNOUNCEMENTS) {
+      return errorResponse(request, env, 400, `最多置顶 ${MAX_PINNED_ANNOUNCEMENTS} 条公告`);
+    }
+  }
+  await env.DB.prepare('UPDATE announcements SET pinned = ? WHERE id = ?')
+    .bind(body.pinned ? 1 : 0, announcementId)
+    .run();
+  row.pinned = body.pinned ? 1 : 0;
+  return jsonResponse(request, env, { announcement: mapAnnouncementRow(row) });
 }
 
 const CHECKIN_POINTS = 5;
@@ -2497,6 +2579,18 @@ export default {
       if (pathname === '/api/announcements') {
         if (method !== 'POST') return methodNotAllowed(request, env);
         return handleCreateAnnouncement(request, env);
+      }
+
+      const announcementPinMatch = /^\/api\/announcements\/([^/]+)\/pin$/.exec(pathname);
+      if (announcementPinMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let announcementId = announcementPinMatch[1];
+        try {
+          announcementId = decodeURIComponent(announcementId);
+        } catch {
+          // keep raw segment
+        }
+        return handleSetAnnouncementPin(request, env, announcementId);
       }
 
       if (pathname === '/api/checkin') {

@@ -77,7 +77,28 @@ function renderDiscussionsSection(ctx: ViewContext): string {
 }
 
 function renderAnnouncementSection(ctx: ViewContext): string {
-  const { t } = ctx;
+  const { content, t } = ctx;
+  const customAnnouncements = content.announcements
+    .filter((announcement) => announcement.kind === 'custom')
+    .sort(
+      (a, b) =>
+        Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+        b.createdAt.localeCompare(a.createdAt),
+    );
+  const rows = customAnnouncements
+    .map((announcement) => {
+      const pinBadge = announcement.pinned
+        ? `<span class="announcement-pin">${escapeHtml(t('announcements.pinnedBadge'))}</span>`
+        : '';
+      return `<div class="admin-row announcement-admin-row">
+        <div class="admin-item">
+          <span class="admin-item-title">${pinBadge}${escapeHtml(pick(announcement.title, ctx.lang))}</span>
+          <span class="admin-item-meta">@${escapeHtml(announcement.author)} · ${escapeHtml(announcement.createdAt.slice(0, 10))}${announcement.link ? ` · ${escapeHtml(t('announcements.linkLabelShort'))}` : ''}</span>
+        </div>
+        <button type="button" class="primary-button small" data-action="toggle-announcement-pin" data-id="${escapeHtml(announcement.id)}" data-pinned="${announcement.pinned ? 'true' : 'false'}">${escapeHtml(t(announcement.pinned ? 'announcements.unpinAction' : 'announcements.pinAction'))}</button>
+      </div>`;
+    })
+    .join('');
   return `<section class="admin-section" id="admin-announcements" aria-labelledby="admin-announcement-title">
     <h2 class="section-title" id="admin-announcement-title">${escapeHtml(t('announcements.formTitle'))}</h2>
     <p class="section-hint">${escapeHtml(t('announcements.formHint'))}</p>
@@ -92,17 +113,37 @@ function renderAnnouncementSection(ctx: ViewContext): string {
       </div>
       <div class="field">
         <label for="announcement-body">${escapeHtml(t('announcements.bodyLabel'))}</label>
-        <textarea id="announcement-body" name="body" rows="4" maxlength="600" required></textarea>
+        <textarea id="announcement-body" name="body" rows="8" maxlength="5000" required></textarea>
+        <p class="field-hint">${escapeHtml(t('announcements.bodyLongHint'))}</p>
       </div>
       <div class="field">
         <label for="announcement-body-en">${escapeHtml(t('announcements.bodyEnLabel'))}</label>
-        <textarea id="announcement-body-en" name="bodyEn" rows="3" maxlength="600"></textarea>
+        <textarea id="announcement-body-en" name="bodyEn" rows="6" maxlength="5000"></textarea>
+      </div>
+      <div class="field">
+        <label for="announcement-link-url">${escapeHtml(t('announcements.linkUrlLabel'))}</label>
+        <input id="announcement-link-url" name="linkUrl" type="text" maxlength="1000" placeholder="https://example.com/… 或 #/works" />
+        <p class="field-hint">${escapeHtml(t('announcements.linkUrlHint'))}</p>
+      </div>
+      <div class="field">
+        <label for="announcement-link-label">${escapeHtml(t('announcements.linkLabel'))}</label>
+        <input id="announcement-link-label" name="linkLabel" type="text" maxlength="60" placeholder="${escapeHtml(t('announcements.linkLabelPlaceholder'))}" />
+      </div>
+      <div class="field">
+        <label for="announcement-link-label-en">${escapeHtml(t('announcements.linkLabelEn'))}</label>
+        <input id="announcement-link-label-en" name="linkLabelEn" type="text" maxlength="60" placeholder="${escapeHtml(t('announcements.linkLabelPlaceholder'))}" />
+      </div>
+      <div class="field">
+        <label class="announcement-pin-option" for="announcement-pinned"><input id="announcement-pinned" name="pinned" type="checkbox" value="true" /><span>${escapeHtml(t('announcements.pinLabel'))}</span></label>
+        <p class="field-hint">${escapeHtml(t('announcements.pinHint'))}</p>
       </div>
       <p class="form-error" data-form-error role="alert" hidden></p>
       <div class="form-actions">
         <button class="primary-button" type="submit">${escapeHtml(t('announcements.submit'))}</button>
       </div>
     </form>
+    <h3 class="settings-subhead-title">${escapeHtml(t('announcements.manageTitle'))}</h3>
+    <div class="admin-list card">${rows || `<p class="admin-empty">${escapeHtml(t('announcements.noCustom'))}</p>`}</div>
   </section>`;
 }
 

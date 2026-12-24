@@ -1,6 +1,6 @@
 import type { MessageKey } from '../i18n';
 import { escapeHtml, pick } from '../lib/html';
-import type { AnnouncementKind } from '../shared/types';
+import type { Announcement, AnnouncementKind, AnnouncementLink } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
 
 const KIND_LABEL_KEYS: Record<AnnouncementKind, MessageKey> = {
@@ -16,11 +16,25 @@ const FILTERS: { kind: 'all' | AnnouncementKind; labelKey: MessageKey }[] = [
   { kind: 'custom', labelKey: 'announcements.custom' },
 ];
 
+const ANNOUNCEMENT_EXCERPT_LENGTH = 160;
+
+function compareAnnouncements(a: Announcement, b: Announcement): number {
+  return (
+    Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
+    b.createdAt.localeCompare(a.createdAt)
+  );
+}
+
+function announcementLinkHtml(link: AnnouncementLink, ctx: ViewContext): string {
+  const label = link.label ? pick(link.label, ctx.lang) : ctx.t('announcements.viewLink');
+  const external = !link.url.startsWith('#/');
+  const attrs = external ? ' target="_blank" rel="noopener noreferrer"' : '';
+  return `<a class="announcement-link primary-link small" href="${escapeHtml(link.url)}"${attrs}>${escapeHtml(label)}</a>`;
+}
+
 function renderAnnouncements(ctx: ViewContext): string {
   const { content, lang, t } = ctx;
-  const items = [...(content.announcements ?? [])].sort((a, b) =>
-    b.createdAt.localeCompare(a.createdAt),
-  );
+  const items = [...(content.announcements ?? [])].sort(compareAnnouncements);
   const tabs = FILTERS.map(
     ({ kind, labelKey }) =>
       `<button type="button" class="announcement-tab${kind === 'all' ? ' is-active' : ''}" data-action="filter-announcements" data-kind="${kind}" aria-pressed="${kind === 'all' ? 'true' : 'false'}">${escapeHtml(t(labelKey))}</button>`,
@@ -29,12 +43,30 @@ function renderAnnouncements(ctx: ViewContext): string {
     .map((announcement) => {
       const author =
         announcement.author === 'system' ? t('announcements.system') : `@${announcement.author}`;
-      return `<article class="announcement-card card" data-kind="${announcement.kind}">
+      const fullBody = pick(announcement.body, lang);
+      const isLong = fullBody.length > ANNOUNCEMENT_EXCERPT_LENGTH;
+      const excerpt = isLong
+        ? `${fullBody.slice(0, ANNOUNCEMENT_EXCERPT_LENGTH).trimEnd()}…`
+        : fullBody;
+      const pinnedBadge = announcement.pinned
+        ? `<span class="announcement-pin">${escapeHtml(t('announcements.pinnedBadge'))}</span>`
+        : '';
+      const readMore = isLong
+        ? `<a class="text-link announcement-more" href="#/announcements/${encodeURIComponent(announcement.id)}">${escapeHtml(t('announcements.readMore'))}</a>`
+        : '';
+      const linkHtml = announcement.link ? announcementLinkHtml(announcement.link, ctx) : '';
+      const actions =
+        readMore || linkHtml
+          ? `<div class="announcement-actions">${readMore}${linkHtml}</div>`
+          : '';
+      return `<article class="announcement-card card${announcement.pinned ? ' is-pinned' : ''}" data-kind="${announcement.kind}">
         <div class="announcement-head">
+          ${pinnedBadge}
           <span class="announcement-kind kind-${announcement.kind}">${escapeHtml(t(KIND_LABEL_KEYS[announcement.kind]))}</span>
-          <h3 class="announcement-title">${escapeHtml(pick(announcement.title, lang))}</h3>
+          <h3 class="announcement-title"><a class="announcement-title-link" href="#/announcements/${encodeURIComponent(announcement.id)}">${escapeHtml(pick(announcement.title, lang))}</a></h3>
         </div>
-        <p class="announcement-body">${escapeHtml(pick(announcement.body, lang))}</p>
+        <p class="announcement-body">${escapeHtml(excerpt)}</p>
+        ${actions}
         <div class="announcement-meta">
           <span>${escapeHtml(author)}</span>
           <time datetime="${escapeHtml(announcement.createdAt)}">${escapeHtml(announcement.createdAt.slice(0, 10))}</time>
@@ -50,6 +82,33 @@ function renderAnnouncements(ctx: ViewContext): string {
     <div class="announcement-list">${cards}</div>
     <p class="announcement-empty" hidden>${escapeHtml(t('announcements.empty'))}</p>
   </section>`;
+}
+
+export function renderAnnouncementDetail(announcement: Announcement, ctx: ViewContext): ViewResult {
+  const { lang, t } = ctx;
+  const author =
+    announcement.author === 'system' ? t('announcements.system') : `@${announcement.author}`;
+  const pinnedBadge = announcement.pinned
+    ? `<span class="announcement-pin">${escapeHtml(t('announcements.pinnedBadge'))}</span>`
+    : '';
+  const linkHtml = announcement.link ? announcementLinkHtml(announcement.link, ctx) : '';
+  return {
+    title: pick(announcement.title, lang),
+    html: `<a class="back-link" href="#/home">${escapeHtml(t('announcements.back'))}</a>
+      <article class="detail-card card announcement-detail">
+        <div class="announcement-head">
+          ${pinnedBadge}
+          <span class="announcement-kind kind-${announcement.kind}">${escapeHtml(t(KIND_LABEL_KEYS[announcement.kind]))}</span>
+        </div>
+        <h1 class="detail-title">${escapeHtml(pick(announcement.title, lang))}</h1>
+        <div class="announcement-meta">
+          <span>${escapeHtml(author)}</span>
+          <time datetime="${escapeHtml(announcement.createdAt)}">${escapeHtml(announcement.createdAt.slice(0, 10))}</time>
+        </div>
+        <p class="announcement-body">${escapeHtml(pick(announcement.body, lang))}</p>
+        ${linkHtml ? `<div class="announcement-detail-actions">${linkHtml}</div>` : ''}
+      </article>`,
+  };
 }
 
 function renderCheckin(ctx: ViewContext): string {
