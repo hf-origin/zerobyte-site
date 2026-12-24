@@ -114,13 +114,11 @@ export function renderWorkEdit(work: Work, ctx: ViewContext): ViewResult {
       : work.reviewStatus === 'rejected'
         ? `<div class="notice-card card"><p class="field-hint">${escapeHtml(t('works.reviewRejectedHint'))}${work.reviewNote ? ` · ${escapeHtml(t('works.reviewNote'))}: ${escapeHtml(work.reviewNote)}` : ''}</p></div>`
         : '';
-  const bridgePurposeField = work.usesBridge
-    ? `<div class="field">
+  const bridgePurposeField = `<div class="field">
         <label for="work-bridge-purpose">${escapeHtml(t('works.bridgePurpose'))}</label>
         <textarea id="work-bridge-purpose" name="bridgePurpose" rows="3" maxlength="1000">${escapeHtml(work.bridgePurpose ?? '')}</textarea>
-        <p class="field-hint">${escapeHtml(t('works.bridgePurposeEditHint'))}</p>
-      </div>`
-    : '';
+        <p class="field-hint">${escapeHtml(t(work.usesBridge ? 'works.bridgePurposeEditHint' : 'works.bridgePurposeReplaceHint'))}</p>
+      </div>`;
   const previewField = uploaded
     ? `<div class="field">
         <label>${escapeHtml(t('works.previewLabel'))}</label>
