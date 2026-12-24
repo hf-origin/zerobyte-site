@@ -1047,6 +1047,10 @@ a.profile-link:hover {
     overflow: visible;
   }
 
+  .announcement-meta time {
+    display: none;
+  }
+
   .checkin-panel {
     padding: 22px 20px;
   }
