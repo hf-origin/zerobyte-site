@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-register-email-and-invite',
+    kind: 'update',
+    title: { zh: '注册同时支持邮箱与邀请码', en: 'Sign-up supports both email and invite codes' },
+    body: {
+      zh: '注册页现在提供两种方式：① 邮箱注册（邮箱、用户名、显示名称、密码，不需要邀请码）；② 邀请码注册（邀请码、用户名、显示名称、密码，不需要邮箱）。登录框输入邮箱或邀请码均可。已有邮箱账号和已创建的邀请码继续有效。',
+      en: 'The sign-up page now offers two methods: (1) email sign-up (email, handle, display name and password, no invite code needed); (2) invite-code sign-up (invite code, handle, display name and password, no email needed). Log in with either your email or invite code. Existing email accounts and invite codes keep working.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T12:55:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-invite-codes',
     kind: 'update',
     title: { zh: '邀请码注册与登录上线', en: 'Invite-code signup and login are live' },

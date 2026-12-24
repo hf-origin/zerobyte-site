@@ -162,7 +162,7 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | GET | `/api/site` | `{ content: SiteContent }` |
 | GET | `/api/health` | `{ ok: true }` |
 | GET | `/api/me` | `{ account: Account \| null }`（未登录返回 `{ account: null }`） |
-| POST | `/api/auth/register` | 邀请码注册并登录：`{ inviteCode, password, handle, name }` → 设置会话 Cookie，返回 `{ account }`；邀请码必须存在且未使用，每个有效邀请码只能注册一个新账号，无需邮箱 |
+| POST | `/api/auth/register` | 注册并登录（二选一）：邮箱注册 `{ email, password, handle, name }`，或邀请码注册 `{ inviteCode, password, handle, name }`（邀请码注册也可附带 email 作为绑定）→ 设置会话 Cookie，返回 `{ account }`；邀请码必须存在且未使用，每个有效邀请码只能注册一个新账号 |
 | POST | `/api/auth/login` | 登录：`{ identifier, password }` → 设置会话 Cookie，返回 `{ account }`；`identifier` 可以是邮箱或邀请码（也兼容旧的 `{ email, password }` 请求） |
 | GET | `/api/invite-codes` | 仅管理员/站长获取已创建的邀请码（含创建者、备注、使用者）→ `{ inviteCodes }` |
 | POST | `/api/invite-codes` | 仅管理员/站长生成唯一邀请码：`{ note? }` → `{ inviteCode }`；格式 `JL-XXXX-XXXX`，每个码只能注册一个新账号 |
@@ -228,7 +228,7 @@ npm run worker:check    # 干跑打包检查
 
 ## 账号与发布功能（D1）
 
-- **注册 / 登录**：`#/register`、`#/login`。采用邀请码制：站长/管理员在管理页「邀请码」生成唯一邀请码（`JL-XXXX-XXXX`，可选备注），每个邀请码只能注册一个新账号；用户注册时填写邀请码、用户名、显示名称和密码，不需要邮箱，注册后使用「邀请码 + 密码」登录。已有邮箱账号仍可用「邮箱 + 密码」登录；登录框接受邮箱或邀请码（忽略大小写、空格和连字符）。密码使用 PBKDF2-SHA256（10 万次迭代 + 随机盐）存储；会话是 30 天有效的 HttpOnly Cookie（`SameSite=Lax`，HTTPS 下加 `Secure`），Cookie 只保存在 `api.jl0.cc.cd` 上。迁移 `0012_invite_codes.sql` 创建 `invite_codes` 表。
+- **注册 / 登录**：`#/register`、`#/login`，注册支持两种方式：**邮箱注册**（邮箱、用户名、显示名称、密码，不需要邀请码）和**邀请码注册**（邀请码、用户名、显示名称、密码，不需要邮箱）。邀请码由站长/管理员在管理页「邀请码」生成（`JL-XXXX-XXXX`，可选备注），每个邀请码只能注册一个新账号，注册后使用「邀请码 + 密码」登录。登录框接受邮箱或邀请码（忽略大小写、空格和连字符）；已有邮箱账号仍可用「邮箱 + 密码」登录。密码使用 PBKDF2-SHA256（10 万次迭代 + 随机盐）存储；会话是 30 天有效的 HttpOnly Cookie（`SameSite=Lax`，HTTPS 下加 `Secure`），Cookie 只保存在 `api.jl0.cc.cd` 上。迁移 `0012_invite_codes.sql` 创建 `invite_codes` 表。
 - **权限组**：`owner` 站长（全部权限，且**只有站长**可以设置他人权限组）、`admin` 管理员（内容等全部权限，但没有权限组管理权）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）、`banned` 封禁（无法登录，已有会话在封禁时清除；设为封禁时必须填写原因，登录失败会提示原因）。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长可在管理页面的「权限组」区块里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。
 - **公告**：显示在首页下半部分左侧（与右侧签到各占一半），支持按类型筛选（全部 / 更新 / 权限组调整 / 公告）。分三类：`update` 更新（由助手在 `src/data/updates.ts` 维护）、`role` 权限组调整（站长在管理页修改他人权限组时自动生成）、`custom` 自定义（管理员/站长在管理页「发布公告」表单发布，存入 D1 的 `announcements` 表）。迁移 `0003_announcements.sql` 创建该表。
 - **每日签到**：首页下半部分右侧。登录后每天可签到一次，每次 +5 积分（按北京时间自然日计算），显示可用积分和连续签到天数；未登录显示登录入口。积分可在商店兑换主题。迁移 `0004_checkin_and_ban_reason.sql` 创建 `check_ins` 表并给 users 增加 `ban_reason` 字段。

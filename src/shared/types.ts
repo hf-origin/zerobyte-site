@@ -310,7 +310,10 @@ export interface MeResponse {
 }
 
 export interface RegisterInput {
-  inviteCode: string;
+  /** 邮箱注册时使用；邀请码注册可不填 */
+  email?: string;
+  /** 邀请码注册时使用；邮箱注册不填 */
+  inviteCode?: string;
   password: string;
   handle: string;
   name: string;

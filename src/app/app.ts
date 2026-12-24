@@ -45,6 +45,7 @@ import { WorkBridgeHost } from './works-bridge';
 type FormKind =
   | 'login'
   | 'register'
+  | 'register-invite'
   | 'work'
   | 'discussion'
   | 'reply'
@@ -587,6 +588,33 @@ export async function startApp(root: HTMLElement): Promise<void> {
           break;
         }
         case 'register': {
+          const account = await authApi.register({
+            handle: get('handle').toLowerCase(),
+            name: get('name'),
+            email: get('email'),
+            password: raw('password'),
+          });
+          currentAccount = account;
+          tickets = null;
+          ticketsError = false;
+          ticket = null;
+          ticketError = false;
+          themeSubmissions = null;
+          themeSubmissionsError = false;
+          promotions = null;
+          promotionsError = false;
+          myWorks = null;
+          myWorksError = false;
+          workReviews = null;
+          workReviewsError = false;
+          inviteCodes = null;
+          inviteCodesError = false;
+          await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
+          enforceSkinAccess();
+          navigate('#/profile');
+          break;
+        }
+        case 'register-invite': {
           const account = await authApi.register({
             inviteCode: get('inviteCode'),
             handle: get('handle').toLowerCase(),

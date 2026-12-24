@@ -65,6 +65,7 @@ import type {
 
 export type { Env } from './env';
 
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HANDLE_PATTERN = /^[a-z0-9_-]{3,20}$/;
 const PREVIEW_PATTERN = /^previews\/[A-Za-z0-9][A-Za-z0-9_-]*\/$/;
 const TICKET_STATUSES: readonly TicketStatus[] = ['open', 'processing', 'resolved', 'closed'];
@@ -281,13 +282,11 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
 
   const inviteCode = normalizeInviteCode(body.inviteCode ?? body.code);
+  const emailInput = text(body.email, 254).toLowerCase();
   const password = typeof body.password === 'string' ? body.password : '';
   const handle = text(body.handle, 20).toLowerCase();
   const name = text(body.name, 40);
 
-  if (!INVITE_CODE_PATTERN.test(inviteCode)) {
-    return errorResponse(request, env, 400, '邀请码格式不正确');
-  }
   if (password.length < 8) return errorResponse(request, env, 400, '密码至少 8 位');
   if (password.length > 128) return errorResponse(request, env, 400, '密码过长');
   if (!HANDLE_PATTERN.test(handle)) {
@@ -295,30 +294,61 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
   }
   if (!name) return errorResponse(request, env, 400, '请填写显示名称');
 
-  const invite = await env.DB.prepare('SELECT id, code, used_at FROM invite_codes WHERE code = ?')
-    .bind(inviteCode)
-    .first<{ id: string; code: string; used_at: string | null }>();
-  if (!invite) return errorResponse(request, env, 400, '邀请码无效');
-  if (invite.used_at) return errorResponse(request, env, 409, '邀请码已被使用');
-
-  const existing = await env.DB.prepare('SELECT id FROM users WHERE handle = ?')
-    .bind(handle)
-    .first<{ id: string }>();
-  if (existing) return errorResponse(request, env, 409, '用户名已被使用');
-
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   const avatar = firstChar(name);
   const passwordHash = await hashPassword(password);
-  const email = `invite-${id}@invite.invalid`;
-  const claimed = await env.DB.prepare(
-    'UPDATE invite_codes SET used_at = ?, used_by = ? WHERE id = ? AND used_at IS NULL',
-  )
-    .bind(now, id, invite.id)
-    .run();
-  if (Number((claimed as { meta?: { changes?: number } }).meta?.changes ?? 0) !== 1) {
-    return errorResponse(request, env, 409, '邀请码已被使用');
+  let email: string;
+  let inviteId: string | null = null;
+
+  if (inviteCode) {
+    if (!INVITE_CODE_PATTERN.test(inviteCode)) {
+      return errorResponse(request, env, 400, '邀请码格式不正确');
+    }
+    if (emailInput && !EMAIL_PATTERN.test(emailInput)) {
+      return errorResponse(request, env, 400, '邮箱格式不正确');
+    }
+    const invite = await env.DB.prepare(
+      'SELECT id, code, used_at FROM invite_codes WHERE code = ?',
+    )
+      .bind(inviteCode)
+      .first<{ id: string; code: string; used_at: string | null }>();
+    if (!invite) return errorResponse(request, env, 400, '邀请码无效');
+    if (invite.used_at) return errorResponse(request, env, 409, '邀请码已被使用');
+
+    const existing = emailInput
+      ? await env.DB.prepare('SELECT id FROM users WHERE handle = ? OR email = ?')
+          .bind(handle, emailInput)
+          .first<{ id: string }>()
+      : await env.DB.prepare('SELECT id FROM users WHERE handle = ?')
+          .bind(handle)
+          .first<{ id: string }>();
+    if (existing) return errorResponse(request, env, 409, '邮箱或用户名已被使用');
+
+    const claimed = await env.DB.prepare(
+      'UPDATE invite_codes SET used_at = ?, used_by = ? WHERE id = ? AND used_at IS NULL',
+    )
+      .bind(now, id, invite.id)
+      .run();
+    if (Number((claimed as { meta?: { changes?: number } }).meta?.changes ?? 0) !== 1) {
+      return errorResponse(request, env, 409, '邀请码已被使用');
+    }
+    inviteId = invite.id;
+    email = emailInput || `invite-${id}@invite.invalid`;
+  } else {
+    if (!emailInput) return errorResponse(request, env, 400, '请填写邮箱或邀请码');
+    if (!EMAIL_PATTERN.test(emailInput)) {
+      return errorResponse(request, env, 400, '邮箱格式不正确');
+    }
+    const existing = await env.DB.prepare(
+      'SELECT id FROM users WHERE email = ? OR handle = ?',
+    )
+      .bind(emailInput, handle)
+      .first<{ id: string }>();
+    if (existing) return errorResponse(request, env, 409, '邮箱或用户名已被使用');
+    email = emailInput;
   }
+
   try {
     await env.DB.prepare(
       `INSERT INTO users
@@ -329,16 +359,18 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
       .run();
   } catch (error) {
     console.error('register insert failed', error);
-    try {
-      await env.DB.prepare(
-        'UPDATE invite_codes SET used_at = NULL, used_by = NULL WHERE id = ? AND used_by = ?',
-      )
-        .bind(invite.id, id)
-        .run();
-    } catch (releaseError) {
-      console.error('release invite code failed', releaseError);
+    if (inviteId) {
+      try {
+        await env.DB.prepare(
+          'UPDATE invite_codes SET used_at = NULL, used_by = NULL WHERE id = ? AND used_by = ?',
+        )
+          .bind(inviteId, id)
+          .run();
+      } catch (releaseError) {
+        console.error('release invite code failed', releaseError);
+      }
     }
-    return errorResponse(request, env, 409, '用户名已被使用');
+    return errorResponse(request, env, 409, '邮箱或用户名已被使用');
   }
 
   const row: UserRow = {
