@@ -428,11 +428,12 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
   if (!valid) return errorResponse(request, env, 401, '账号或密码错误');
   if (isBanned(normalizeRole(row.access_role))) {
     const reason = row.ban_reason?.trim();
+    const until = row.ban_expires_at ? `，封禁至 ${formatUtcMinute(row.ban_expires_at)}` : '';
     return errorResponse(
       request,
       env,
       403,
-      reason ? `账号已被封禁：${reason}` : '账号已被封禁',
+      `${reason ? `账号已被封禁：${reason}` : '账号已被封禁'}${until}`,
     );
   }
 
@@ -1729,6 +1730,29 @@ async function handleUpdateTicketStatus(
   return jsonResponse(request, env, { ticket });
 }
 
+function formatUtcMinute(iso: string): string {
+  return `${iso.slice(0, 16).replace('T', ' ')} UTC`;
+}
+
+async function expireBans(env: Env): Promise<void> {
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `UPDATE users
+     SET access_role = CASE
+           WHEN ban_previous_role IN ('member', 'developer', 'admin') THEN ban_previous_role
+           ELSE 'member'
+         END,
+         ban_reason = '',
+         ban_expires_at = NULL,
+         ban_previous_role = ''
+     WHERE access_role = 'banned'
+       AND ban_expires_at IS NOT NULL
+       AND ban_expires_at <= ?`,
+  )
+    .bind(now)
+    .run();
+}
+
 async function handleSetRole(
   request: Request,
   env: Env,
@@ -1754,6 +1778,25 @@ async function handleSetRole(
   if (accessRole === 'banned' && !reason) {
     return errorResponse(request, env, 400, '请填写封禁原因');
   }
+  let banExpiresAt: string | null = null;
+  if (
+    accessRole === 'banned' &&
+    body.banExpiresAt !== undefined &&
+    body.banExpiresAt !== null &&
+    body.banExpiresAt !== ''
+  ) {
+    if (typeof body.banExpiresAt !== 'string') {
+      return errorResponse(request, env, 400, '封禁结束时间格式不正确');
+    }
+    const banExpiresMs = Date.parse(body.banExpiresAt);
+    if (!Number.isFinite(banExpiresMs)) {
+      return errorResponse(request, env, 400, '封禁结束时间格式不正确');
+    }
+    if (banExpiresMs <= Date.now()) {
+      return errorResponse(request, env, 400, '封禁结束时间需晚于当前时间');
+    }
+    banExpiresAt = new Date(banExpiresMs).toISOString();
+  }
   if (handle === user.handle) {
     return errorResponse(request, env, 400, '不能在网页上修改自己的权限组');
   }
@@ -1765,16 +1808,37 @@ async function handleSetRole(
     return errorResponse(request, env, 403, '不能修改站长的权限组');
   }
   const oldRole = normalizeRole(target.access_role);
+  const restoreRole =
+    oldRole === 'banned' &&
+    target.ban_previous_role &&
+    ['member', 'developer', 'admin'].includes(target.ban_previous_role)
+      ? target.ban_previous_role
+      : oldRole === 'banned'
+        ? 'member'
+        : oldRole;
+  const banPreviousRole = accessRole === 'banned' ? restoreRole : '';
   const banReason = accessRole === 'banned' ? reason : '';
-  await env.DB.prepare('UPDATE users SET access_role = ?, ban_reason = ? WHERE id = ?')
-    .bind(accessRole, banReason, target.id)
+  await env.DB.prepare(
+    `UPDATE users
+     SET access_role = ?, ban_reason = ?, ban_expires_at = ?, ban_previous_role = ?
+     WHERE id = ?`,
+  )
+    .bind(accessRole, banReason, banExpiresAt, banPreviousRole, target.id)
     .run();
   if (accessRole === 'banned') {
     await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(target.id).run();
   }
   if (oldRole !== accessRole) {
-    const reasonSuffixZh = accessRole === 'banned' ? `（原因：${reason}）` : '';
-    const reasonSuffixEn = accessRole === 'banned' ? ` (reason: ${reason})` : '';
+    const untilSuffixZh =
+      accessRole === 'banned' && banExpiresAt
+        ? `，封禁至 ${formatUtcMinute(banExpiresAt)}`
+        : '';
+    const untilSuffixEn =
+      accessRole === 'banned' && banExpiresAt
+        ? `, banned until ${formatUtcMinute(banExpiresAt)}`
+        : '';
+    const reasonSuffixZh = accessRole === 'banned' ? `（原因：${reason}${untilSuffixZh}）` : '';
+    const reasonSuffixEn = accessRole === 'banned' ? ` (reason: ${reason}${untilSuffixEn})` : '';
     await createAnnouncementRow(
       env,
       'role',
@@ -1790,6 +1854,8 @@ async function handleSetRole(
     ...target,
     access_role: accessRole,
     ban_reason: banReason,
+    ban_expires_at: banExpiresAt,
+    ban_previous_role: banPreviousRole,
   });
   return jsonResponse(request, env, { account });
 }
@@ -2001,6 +2067,7 @@ interface PromotionRow {
   reason: string;
   created_by: string;
   created_at: string;
+  ends_at?: string | null;
 }
 
 function parsePromotionThemeIds(json: string): string[] {
@@ -2023,7 +2090,12 @@ function mapPromotionRow(row: PromotionRow): ShopPromotion {
     reason: row.reason,
     createdBy: row.created_by,
     createdAt: row.created_at,
+    endsAt: row.ends_at || null,
   };
+}
+
+function isPromotionActive(row: PromotionRow, now = new Date().toISOString()): boolean {
+  return !row.ends_at || row.ends_at > now;
 }
 
 async function getPromotionRows(env: Env): Promise<PromotionRow[]> {
@@ -2058,6 +2130,7 @@ function applyPromotion(item: ThemeCatalogItem, promo: PromotionRow | null): The
     discountPercent: discount,
     promotionId: promo.id,
     promotionReason: promo.reason,
+    ...(promo.ends_at ? { promotionEndsAt: promo.ends_at } : {}),
   };
 }
 
@@ -2067,11 +2140,13 @@ async function getThemeCatalog(env: Env): Promise<ThemeCatalogItem[]> {
     getApprovedCustomThemes(env),
     getPromotionRows(env),
   ]);
+  const now = new Date().toISOString();
+  const activePromotions = promotions.filter((row) => isPromotionActive(row, now));
   const custom = rows
     .map(mapCustomThemeCatalogItem)
     .filter((item): item is ThemeCatalogItem => Boolean(item));
   return [...builtinThemeCatalog(), ...custom].map((item) =>
-    applyPromotion(item, bestPromotionForTheme(item.id, promotions)),
+    applyPromotion(item, bestPromotionForTheme(item.id, activePromotions)),
   );
 }
 
@@ -2224,6 +2299,20 @@ async function handleCreatePromotion(request: Request, env: Env): Promise<Respon
   }
   const reason = text(body.reason, 100);
   if (!reason) return errorResponse(request, env, 400, '请填写优惠理由');
+  let endsAt: string | null = null;
+  if (body.endsAt !== undefined && body.endsAt !== null && body.endsAt !== '') {
+    if (typeof body.endsAt !== 'string') {
+      return errorResponse(request, env, 400, '优惠结束时间格式不正确');
+    }
+    const endsAtMs = Date.parse(body.endsAt);
+    if (!Number.isFinite(endsAtMs)) {
+      return errorResponse(request, env, 400, '优惠结束时间格式不正确');
+    }
+    if (endsAtMs <= Date.now()) {
+      return errorResponse(request, env, 400, '优惠结束时间需晚于当前时间');
+    }
+    endsAt = new Date(endsAtMs).toISOString();
+  }
 
   let themeIds: string[] = [];
   if (scope === 'selected') {
@@ -2246,10 +2335,10 @@ async function handleCreatePromotion(request: Request, env: Env): Promise<Respon
   const now = new Date().toISOString();
   await env.DB.prepare(
     `INSERT INTO shop_promotions
-      (id, scope, theme_ids_json, discount_percent, reason, created_by, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      (id, scope, theme_ids_json, discount_percent, reason, created_by, created_at, ends_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
   )
-    .bind(id, scope, JSON.stringify(themeIds), discountPercent, reason, user.handle, now)
+    .bind(id, scope, JSON.stringify(themeIds), discountPercent, reason, user.handle, now, endsAt)
     .run();
   const promotion: ShopPromotion = {
     id,
@@ -2259,6 +2348,7 @@ async function handleCreatePromotion(request: Request, env: Env): Promise<Respon
     reason,
     createdBy: user.handle,
     createdAt: now,
+    endsAt,
   };
   return jsonResponse(request, env, { promotion }, 201);
 }
@@ -2513,6 +2603,8 @@ export default {
     if (method === 'OPTIONS') return preflight(request, env);
 
     try {
+      await expireBans(env);
+
       if (pathname === '/api/health') {
         if (method !== 'GET') return methodNotAllowed(request, env);
         return jsonResponse(request, env, { ok: true });

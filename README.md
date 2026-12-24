@@ -183,7 +183,7 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | POST | `/api/works/:id/bridge/leaderboard` | 登录用户提交分数：`{ score }` → `{ leaderboard }`；每个账号只保留最高分；仅限作者为站长且已通过审核并使用接口的作品 |
 | POST | `/api/discussions` | 登录后发起讨论：`{ title, titleEn?, summary, summaryEn?, tags }` → `{ discussion }` |
 | POST | `/api/discussions/:id/replies` | 登录后回复：`{ body }` → `{ reply }` |
-| POST | `/api/users/:handle/role` | 仅站长可修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' \| 'banned', reason? }` → `{ account }`；设为 `banned` 时 `reason` 必填，并自动生成权限组调整公告 |
+| POST | `/api/users/:handle/role` | 仅站长可修改他人权限组：`{ accessRole: 'member' \| 'developer' \| 'admin' \| 'banned', reason?, banExpiresAt? }` → `{ account }`；设为 `banned` 时 `reason` 必填，可填 `banExpiresAt`（ISO，需晚于当前时间）到期自动恢复封禁前权限组；不填则永久封禁直到手动解除；并自动生成权限组调整公告 |
 | POST | `/api/announcements` | 管理员/站长发布自定义公告：`{ title, titleEn?, body, bodyEn?, pinned?, linkUrl?, linkLabel?, linkLabelEn? }` → `{ announcement }`；正文为纯文本（上限 5000 字符），链接支持 `http(s)://` 或 `#/`，最多置顶 3 条自定义公告 |
 | POST | `/api/announcements/:id/pin` | 管理员/站长置顶/取消置顶自定义公告：`{ pinned: boolean }` → `{ announcement }`；仅 `custom` 公告可置顶 |
 | GET | `/api/checkin` | 登录后获取签到状态：`{ checkin: { today, checkedInToday, points, streak, checkInPoints } }` |
@@ -196,7 +196,7 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | POST | `/api/theme-submissions/:id/review` | 仅管理员/站长审核：`{ status: approved \| rejected, note? }` → `{ submission }` |
 | POST | `/api/theme-submissions/:id/delist` | 下架已上架主题：管理员/站长可下架任意用户投稿主题，主题所有者可下架自己的主题；仅 `approved` 状态可下架 → `{ submission }` |
 | GET | `/api/promotions` | 仅管理员/站长获取商店优惠列表 → `{ promotions }` |
-| POST | `/api/promotions` | 仅管理员/站长推出优惠：`{ scope: 'all' \| 'selected', themeIds?, discountPercent, reason }` → `{ promotion }`；折扣为 1–100 的整数 |
+| POST | `/api/promotions` | 仅管理员/站长推出优惠：`{ scope: 'all' \| 'selected', themeIds?, discountPercent, reason, endsAt? }` → `{ promotion }`；折扣为 1–100 的整数；`endsAt` 为可选 ISO 结束时间（需晚于当前时间），到点自动结束（不再生效），不填则需手动取消 |
 | DELETE | `/api/promotions/:id` | 仅管理员/站长取消优惠 → `{ ok: true }` |
 | GET | `/api/tickets` | 登录后获取工单列表：站长/管理员返回全部工单，其他用户仅返回自己的工单 → `{ tickets }` |
 | POST | `/api/tickets` | 登录后提交工单：`{ title, category, body }`（category: issue/feature/account/other）→ `{ ticket }` |
@@ -235,7 +235,7 @@ npm run worker:check    # 干跑打包检查
 ## 账号与发布功能（D1）
 
 - **注册 / 登录**：`#/register`、`#/login`，注册支持两种方式：**邮箱注册**（邮箱、用户名、显示名称、密码，不需要邀请码）和**邀请码注册**（邀请码、用户名、显示名称、密码，不需要邮箱）。邀请码由站长/管理员在管理页「邀请码」生成（`JL-XXXX-XXXX`，可选备注），每个邀请码只能注册一个新账号，注册后使用「邀请码 + 密码」登录。登录框接受邮箱或邀请码（忽略大小写、空格和连字符）；已有邮箱账号仍可用「邮箱 + 密码」登录。密码使用 PBKDF2-SHA256（10 万次迭代 + 随机盐）存储；会话是 30 天有效的 HttpOnly Cookie（`SameSite=Lax`，HTTPS 下加 `Secure`），Cookie 只保存在 `api.jl0.cc.cd` 上。迁移 `0012_invite_codes.sql` 创建 `invite_codes` 表。
-- **权限组**：`owner` 站长（全部权限，且**只有站长**可以设置他人权限组）、`admin` 管理员（内容等全部权限，但没有权限组管理权）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）、`banned` 封禁（无法登录，已有会话在封禁时清除；设为封禁时必须填写原因，登录失败会提示原因）。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长可在管理页面的「权限组」区块里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。
+- **权限组**：`owner` 站长（全部权限，且**只有站长**可以设置他人权限组）、`admin` 管理员（内容等全部权限，但没有权限组管理权）、`developer` 开发者（可发布作品）、`member` 成员（默认角色，可发起讨论与回复）、`banned` 封禁（无法登录，已有会话在封禁时清除；设为封禁时必须填写原因，登录失败会提示原因）。封禁支持可选结束时间：管理页可设置 `banExpiresAt`，到期后由服务端在请求时自动恢复为封禁前的权限组并清除封禁原因/时间；留空为永久封禁，需手动解除。站点所有者 `zerobyte` 由迁移 `0002_roles.sql` 设为站长；站长可在管理页面的「权限组」区块里给其他账号调整角色。站长身份和自己在网页上的权限组不可修改。迁移 `0015_promotion_ban_expiry.sql` 增加封禁到期字段。
 - **公告**：显示在首页下半部分左侧（与右侧签到各占一半），支持按类型筛选（全部 / 更新 / 权限组调整 / 公告）。分三类：`update` 更新（由助手在 `src/data/updates.ts` 维护）、`role` 权限组调整（站长在管理页修改他人权限组时自动生成）、`custom` 自定义（管理员/站长在管理页「发布公告」表单发布，存入 D1 的 `announcements` 表）。公告支持置顶（`pinned`，最多 3 条自定义公告，管理页可置顶/取消置顶，置顶排在列表最前）、独立详情页（`#/announcements/<id>`）、长公告首页摘要（约 160 字）与「查看全文」、可选跳转链接（`linkUrl` / `linkLabel`，仅 `http(s)://` 或 `#/`，外部链接新窗口打开并带 `noopener noreferrer`）。正文始终按纯文本渲染、保留换行，不支持 Markdown/HTML；自定义公告正文上限 5000 字符。迁移 `0003_announcements.sql` 创建表，`0014_announcement_pin_links.sql` 增加置顶与链接字段。
 - **每日签到**：首页下半部分右侧。登录后每天可签到一次，每次 +5 积分（按北京时间自然日计算），显示可用积分和连续签到天数；未登录显示登录入口。积分可在商店兑换主题。迁移 `0004_checkin_and_ban_reason.sql` 创建 `check_ins` 表并给 users 增加 `ban_reason` 字段。
 - **设置与外观**：设置页「外观」分区整合深浅模式、强调色和主题选择；其他开关（语言、通知、隐私）在「通用」分区。
@@ -243,7 +243,7 @@ npm run worker:check    # 干跑打包检查
 - **主题投稿与分成**：商店「投稿主题」（`#/themes`）允许登录用户按 JSON 主题包格式提交主题（name、description、price、light/dark 配色等，详见页面内说明）；管理员/站长在管理页「主题投稿审核」中通过或驳回，通过后主题自动进入商店目录。主题包除配色外还支持：`background`（内置纹理 plain / dots / grid / aurora，或 `{ "type":"url"|"svg", "value","size","repeat" }` 背景图/SVG，仅 http/https URL，SVG 上限 120000 字符）、`logo`（`{ "type":"url"|"svg", "value" }` 主题标志，显示在主题卡片和预览页，不替换网站导航品牌 logo）、`headingFont` / `bodyFont`（sans / serif / mono）、`cardStyle`（default / flat / outline / glass）、`iconSet`（line / pixel / christmas）、`radius`。其他用户购买用户投稿主题时，售价的 70% 作为积分分成计入投稿者可用积分（向下取整），站长免兑换；投稿者自己的已通过主题无需购买即可使用。已上架的用户投稿主题可由主题所有者在投稿页下架，管理员/站长可下架任意用户投稿主题；下架后从商店目录移除，审核通过可重新上架。迁移 `0008_theme_market.sql` 创建 `custom_themes` 与 `theme_earnings` 表。主题编写技术文档见 `#/docs/theme-authoring` 与 `public/docs/theme-authoring.md`（含 JSON Schema）。
 - **技术文档（AI Agent 可直读）**：所有技术文档同时提供纯 Markdown / JSON 原文，无需 JavaScript 或登录：主题编写 `https://jl0.cc.cd/docs/theme-authoring.md`（Schema `https://jl0.cc.cd/docs/theme-authoring.schema.json`）、作品接口 `https://jl0.cc.cd/docs/works-bridge-api.md`、文档清单 `https://jl0.cc.cd/docs/index.json`、站点索引 `https://jl0.cc.cd/llms.txt`、Markdown 索引 `https://jl0.cc.cd/docs/index.md`。站点内阅读页：`#/docs`、`#/docs/theme-authoring`、`#/docs/works-bridge`。构建时 Vite 会把 `public/docs/` 与 `public/llms.txt` 原样复制到 `dist/`。
 - **积分商店**：侧边栏「商店」（`#/shop`）。除站长外，登录账号可用签到积分兑换主题（内置：像素街机 20、纸感手账 30、玻璃极光 50 积分；用户投稿主题价格 1–500 积分，由投稿者设定）；站长显示全部主题已解锁且兑换不扣积分；未登录可查看商店但需登录后兑换。可用积分 = 签到累计积分 + 主题分成收入 - 已消费积分，签到面板和商店显示同一余额。兑换后可在商店或设置中切换使用。
-- **商店优惠**：管理页「商店优惠」区块允许站长/管理员推出折扣：范围可选全部主题或指定主题，填写 1–100 的整数折扣比例和理由；可随时取消。多个优惠同时生效时，每个主题取折扣力度最大的一个；商店显示优惠价、原价和理由，购买按优惠价扣积分，投稿者分成按实际支付价格计算（向下取整）。迁移 `0009_shop_promotions.sql` 创建 `shop_promotions` 表。
+- **商店优惠**：管理页「商店优惠」区块允许站长/管理员推出折扣：范围可选全部主题或指定主题，填写 1–100 的整数折扣比例和理由，并可选择填写结束时间（`endsAt`，本地时间选择、保存为 UTC）；到点后优惠自动结束、不再生效（请求时按当前时间判断，无需定时任务），管理页显示结束时间/已结束并仍可手动取消。多个优惠同时生效时，每个主题取折扣力度最大的一个；商店显示优惠价、原价、理由与优惠截止时间，购买按优惠价扣积分，投稿者分成按实际支付价格计算（向下取整）。迁移 `0009_shop_promotions.sql` 创建 `shop_promotions` 表，`0015_promotion_ban_expiry.sql` 增加 `ends_at` 字段。
 - **工单**：侧边栏「工单」（`#/tickets`）。登录用户可提交工单（标题、分类、详细描述），在列表中查看自己的工单，在详情页回复；站长和管理员在工单列表中看到全部用户的工单，可在详情页回复并更新状态（待处理 / 处理中 / 已解决 / 已关闭）。未登录显示登录提示；其他用户的工单对普通账号不可见。迁移 `0007_tickets.sql` 创建 `tickets` 和 `ticket_replies` 表。
 - **管理页面**：`#/admin`，只有站长和管理员在侧边栏能看到「管理」入口；页面顶部有快速索引（作品、作品接口审核、讨论、主题投稿审核、商店优惠、邀请码、发布公告、权限组）并显示数量；列出全部作品和讨论，可两段式确认删除；管理员/站长可审核使用作品接口的作品（查看用途、自动扫描结果并选择通过/驳回）、预览/审核/下架用户投稿主题、管理商店优惠、创建邀请码并发布自定义公告；站长还会看到「权限组」区块（可设为成员/开发者/管理员/封禁）；管理员看不到权限组区块。作品删除入口在「我的作品」页与管理员/站长的管理页。
 - **我的主页**：登录后 `#/profile` 显示当前账号主页；公开主页是 `#/u/:handle`。

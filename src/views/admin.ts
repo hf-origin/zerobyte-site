@@ -19,12 +19,26 @@ function renderRoleSection(ctx: ViewContext): string {
           `<option value="${role}"${account.accessRole === role ? ' selected' : ''}>${escapeHtml(t(roleLabelKey(role)))}</option>`,
       ).join('');
       const banReason =
-        account.accessRole === 'banned' && account.banReason
-          ? `<span class="role-ban-reason">${escapeHtml(t('roles.banReason', { reason: account.banReason }))}</span>`
+        account.accessRole === 'banned' && (account.banReason || account.banExpiresAt)
+          ? `<span class="role-ban-reason">${escapeHtml(
+              [
+                account.banReason
+                  ? t('roles.banReason', { reason: account.banReason })
+                  : t('roles.banned'),
+                account.banExpiresAt
+                  ? t('roles.banUntil', {
+                      time: `${account.banExpiresAt.slice(0, 16).replace('T', ' ')} UTC`,
+                    })
+                  : '',
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            )}</span>`
           : '';
       return `<form class="row role-row" data-form="role" data-handle="${escapeHtml(account.handle)}">
         <span class="row-label">${escapeHtml(account.name)}<span class="role-handle">@${escapeHtml(account.handle)}</span>${banReason}</span>
         <input class="role-reason" name="reason" type="text" maxlength="120" placeholder="${escapeHtml(t('roles.reasonPlaceholder'))}" aria-label="${escapeHtml(t('roles.reasonLabel'))}" />
+        <input class="role-ban-until" name="banExpiresAt" type="datetime-local" aria-label="${escapeHtml(t('roles.banUntilLabel'))}" title="${escapeHtml(t('roles.banUntilLabel'))}" />
         <select name="accessRole" class="role-select" aria-label="${escapeHtml(t('roles.title'))}">${options}</select>
         <button type="submit" class="primary-button small">${escapeHtml(t('roles.save'))}</button>
         <p class="form-error role-form-error" data-form-error role="alert" hidden></p>
@@ -195,14 +209,19 @@ function renderPromotionSection(ctx: ViewContext): string {
                   return theme ? pick(theme.name, lang) : id;
                 })
                 .join('、');
+        const ended = Boolean(
+          promotion.endsAt && Date.parse(promotion.endsAt) <= Date.now(),
+        );
         return `<article class="promotion-card card">
           <div class="promotion-head">
             <span class="promotion-discount">-${promotion.discountPercent}%</span>
             <span class="promotion-scope">${escapeHtml(themeNames)}</span>
+            ${ended ? `<span class="promotion-ended">${escapeHtml(t('promotions.ended'))}</span>` : ''}
             <button type="button" class="danger-button small" data-promotion-delete="${escapeHtml(promotion.id)}">${escapeHtml(t('promotions.cancel'))}</button>
           </div>
           <p class="promotion-reason">${escapeHtml(t('promotions.reasonLabel'))}: ${escapeHtml(promotion.reason)}</p>
           <p class="promotion-meta">${escapeHtml(t('promotions.createdBy'))}: @${escapeHtml(promotion.createdBy)} · ${escapeHtml(promotion.createdAt.slice(0, 16).replace('T', ' '))}</p>
+          ${promotion.endsAt ? `<p class="promotion-meta">${escapeHtml(t('promotions.endsAtDisplay'))}: ${escapeHtml(`${promotion.endsAt.slice(0, 16).replace('T', ' ')} UTC`)}</p>` : ''}
         </article>`;
       })
       .join('')}</div>`;
@@ -230,6 +249,11 @@ function renderPromotionSection(ctx: ViewContext): string {
       <div class="field">
         <label for="promotion-reason">${escapeHtml(t('promotions.reasonLabel'))}</label>
         <input id="promotion-reason" name="reason" type="text" maxlength="100" placeholder="${escapeHtml(t('promotions.reasonPlaceholder'))}" required />
+      </div>
+      <div class="field">
+        <label for="promotion-ends-at">${escapeHtml(t('promotions.endsAtLabel'))}</label>
+        <input id="promotion-ends-at" name="endsAt" type="datetime-local" />
+        <p class="field-hint">${escapeHtml(t('promotions.endsAtHint'))}</p>
       </div>
       <p class="form-error" data-form-error role="alert" hidden></p>
       <div class="form-actions">

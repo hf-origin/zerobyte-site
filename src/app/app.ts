@@ -814,9 +814,21 @@ export async function startApp(root: HTMLElement): Promise<void> {
             restoreButton();
             break;
           }
+          const banUntilInput =
+            form.querySelector<HTMLInputElement>('input[name="banExpiresAt"]')?.value ?? '';
+          const banUntilMs = banUntilInput ? Date.parse(banUntilInput) : NaN;
+          if (accessRole === 'banned' && banUntilInput && !Number.isFinite(banUntilMs)) {
+            showError(t('roles.banUntilInvalid'));
+            restoreButton();
+            break;
+          }
           await contentApi.setRole(handle, {
             accessRole,
             reason: accessRole === 'banned' ? reason : undefined,
+            banExpiresAt:
+              accessRole === 'banned' && Number.isFinite(banUntilMs)
+                ? new Date(banUntilMs).toISOString()
+                : undefined,
           });
           await refreshContent();
           render({ entering: false });
@@ -874,6 +886,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
         }
         case 'promotion': {
           const scope: 'all' | 'selected' = get('scope') === 'selected' ? 'selected' : 'all';
+          const endsInput =
+            form.querySelector<HTMLInputElement>('input[name="endsAt"]')?.value ?? '';
+          const endsMs = endsInput ? Date.parse(endsInput) : NaN;
+          if (endsInput && !Number.isFinite(endsMs)) {
+            showError(t('promotions.endsAtInvalid'));
+            restoreButton();
+            break;
+          }
           await contentApi.createPromotion({
             scope,
             themeIds:
@@ -882,6 +902,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
                 : [],
             discountPercent: Number(get('discountPercent')),
             reason: raw('reason').trim(),
+            endsAt: Number.isFinite(endsMs) ? new Date(endsMs).toISOString() : undefined,
           });
           await refreshThemes();
           promotions = await contentApi.getPromotions();

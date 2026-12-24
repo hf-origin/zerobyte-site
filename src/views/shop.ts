@@ -28,6 +28,9 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
   const promotionReason = theme.promotionReason
     ? `<p class="shop-promotion-reason">${escapeHtml(t('shop.promotionReason', { reason: theme.promotionReason }))}</p>`
     : '';
+  const promotionEnds = theme.promotionEndsAt
+    ? `<p class="shop-promotion-reason">${escapeHtml(t('shop.promotionEndsAt', { time: `${theme.promotionEndsAt.slice(0, 16).replace('T', ' ')} UTC` }))}</p>`
+    : '';
   const previewLink = `<a class="text-link theme-preview-link" href="#/themes/preview/${encodeURIComponent(theme.id)}">${escapeHtml(t('themes.preview'))}</a>`;
   const mine = Boolean(theme.custom && currentAccount && theme.author === currentAccount.handle);
   const authorLine =
@@ -59,7 +62,7 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
     <p class="theme-desc">${escapeHtml(description)}</p>
     ${authorLine}
     <div class="theme-preview-links">${previewLink}</div>
-    ${promotionReason}
+    ${promotionReason}${promotionEnds}
     <div class="shop-card-footer">
       ${priceHtml}
       ${action}

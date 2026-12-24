@@ -352,6 +352,16 @@
   font-weight: 600;
 }
 
+.promotion-ended {
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2, var(--bg));
+  color: var(--text-muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
 .promotion-reason {
   color: var(--text-sub);
   font-size: 13px;

@@ -33,6 +33,8 @@ export interface UserRow {
   avatar: string;
   access_role: string;
   ban_reason: string;
+  ban_expires_at?: string | null;
+  ban_previous_role?: string | null;
   role_zh: string;
   role_en: string;
   bio_zh: string;
@@ -189,6 +191,7 @@ export function toAccount(row: UserRow): Account {
     links: parseLinks(row.links_json),
   };
   if (accessRole === 'banned' && row.ban_reason) account.banReason = row.ban_reason;
+  if (accessRole === 'banned' && row.ban_expires_at) account.banExpiresAt = row.ban_expires_at;
   return account;
 }
 

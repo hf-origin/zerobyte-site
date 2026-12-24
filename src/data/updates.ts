@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-24-promotion-ban-expiry',
+    kind: 'update',
+    title: { zh: '主题优惠与封禁支持定时结束', en: 'Promotions and bans can now expire automatically' },
+    body: {
+      zh: '管理页「商店优惠」现在可以设置结束时间（可选）：到设定时间后优惠自动结束、不再生效，管理页会显示结束时间或“已结束”，商店显示优惠截止时间；留空则保持手动取消。站长设置封禁时可以填写封禁结束时间（可选）：到期后自动恢复为封禁前的权限组并清除封禁原因/时间；不填则为永久封禁。时间由服务端按当前时间判断，无需额外定时任务。',
+      en: 'Shop promotions can now have an optional end time: when it arrives, the promotion stops applying automatically, the admin page shows the end time or "Ended", and the shop shows the offer deadline; leave it empty to keep manual cancellation. When banning an account, the owner can set an optional ban end time: on expiry the account is restored to its previous role and ban reason/time are cleared; leave it empty for a permanent ban. Times are evaluated server-side on each request, so no extra cron job is needed.',
+    },
+    author: 'system',
+    createdAt: '2026-12-24T14:30:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-announcement-pin-detail-links',
     kind: 'update',
     title: { zh: '公告支持置顶、独立详情页与跳转链接', en: 'Announcements now support pinning, detail pages and link buttons' },

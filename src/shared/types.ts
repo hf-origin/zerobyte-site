@@ -97,6 +97,8 @@ export interface ThemeCatalogItem {
   promotionId?: string;
   /** 生效的优惠理由 */
   promotionReason?: string;
+  /** 生效的优惠截止时间（ISO）；无截止时间时不返回 */
+  promotionEndsAt?: string;
 }
 
 export type PromotionScope = 'all' | 'selected';
@@ -109,6 +111,8 @@ export interface ShopPromotion {
   reason: string;
   createdBy: string;
   createdAt: string;
+  /** 优惠自动结束时间（ISO）；null 表示不自动结束，需手动取消 */
+  endsAt: string | null;
 }
 
 export interface CreatePromotionInput {
@@ -116,6 +120,8 @@ export interface CreatePromotionInput {
   themeIds: string[];
   discountPercent: number;
   reason: string;
+  /** 可选：优惠结束时间（ISO）；不填表示长期有效直至手动取消 */
+  endsAt?: string;
 }
 
 export interface PromotionListResponse {
@@ -320,6 +326,8 @@ export interface Account {
   accessRole: UserRole;
   /** 封禁原因（仅封禁状态返回） */
   banReason?: string;
+  /** 封禁自动结束时间（ISO，仅封禁状态返回） */
+  banExpiresAt?: string;
   role: Localized;
   bio: Localized;
   links: AccountLink[];
@@ -429,6 +437,8 @@ export interface SetRoleInput {
   accessRole: Exclude<UserRole, 'owner'>;
   /** 设为封禁时必填 */
   reason?: string;
+  /** 可选：封禁结束时间（ISO）；不填表示永久封禁直到手动解除 */
+  banExpiresAt?: string;
 }
 
 export interface CheckinState {

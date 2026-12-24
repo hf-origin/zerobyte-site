@@ -358,6 +358,18 @@
   font-size: 12px;
 }
 
+.role-ban-until {
+  flex: 1 1 170px;
+  min-width: 150px;
+  padding: 6px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
 .role-ban-reason {
   display: block;
   margin-top: 2px;
