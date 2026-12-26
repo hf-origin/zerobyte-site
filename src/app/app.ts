@@ -28,6 +28,7 @@ import type {
 import { resolveView } from '../views';
 import { submissionAsTheme } from '../views/themes';
 import { canAccessAdmin } from '../shared/roles';
+import { withAnnouncementNumbers } from '../shared/announcements';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
 import {
@@ -111,11 +112,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let currentAccount: Account | null;
   let initialThemes: ThemeCatalogItem[];
   try {
-    [content, currentAccount, initialThemes] = await Promise.all([
+    let loadedContent: SiteContent;
+    [loadedContent, currentAccount, initialThemes] = await Promise.all([
       siteApi.getSiteContent(),
       sessionApi.getCurrentAccount(),
       siteApi.getThemes(),
     ]);
+    content = normalizeContent(loadedContent);
   } catch (error) {
     console.error('Failed to load site content', error);
     renderBootError(root, translate(getSettings().language, 'error.load'));
@@ -145,6 +148,35 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let inviteCodes: InviteCode[] | null = null;
   let inviteCodesError = false;
   let workBridgeHost: WorkBridgeHost | null = null;
+  let announcementReads = loadGuestAnnouncementReads();
+
+  async function refreshAnnouncementReads(): Promise<void> {
+    if (!currentAccount) {
+      announcementReads = loadGuestAnnouncementReads();
+      return;
+    }
+    try {
+      const readIds = await contentApi.getAnnouncementReads();
+      announcementReads = new Set(readIds);
+    } catch (error) {
+      console.warn('Failed to load announcement reads', error);
+    }
+  }
+
+  async function markAnnouncementRead(id: string): Promise<void> {
+    if (!id || announcementReads.has(id)) return;
+    announcementReads.add(id);
+    if (currentAccount) {
+      try {
+        await contentApi.markAnnouncementRead(id);
+      } catch (error) {
+        console.warn('Failed to mark announcement read', error);
+      }
+    } else {
+      saveGuestAnnouncementReads(announcementReads);
+    }
+  }
+
   async function refreshCheckin(): Promise<void> {
     if (!currentAccount) {
       checkinState = null;
@@ -258,7 +290,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
     workBridgeHost.start();
   }
 
-  if (currentAccount) await Promise.all([refreshCheckin(), refreshShop()]);
+  if (currentAccount) {
+    await Promise.all([refreshCheckin(), refreshShop(), refreshAnnouncementReads()]);
+  } else {
+    announcementReads = loadGuestAnnouncementReads();
+  }
   enforceSkinAccess();
 
   let route: Route = parseRoute(window.location.hash);
@@ -296,6 +332,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       workReviewsError,
       inviteCodes,
       inviteCodesError,
+      announcementReads,
       settings,
       lang,
       t,
@@ -303,6 +340,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const key = routeKey(route);
     const entering = options.entering ?? key !== lastRouteKey;
     lastRouteKey = key;
+
+    if (route.name === 'announcement') {
+      const announcementId = route.id;
+      if (content.announcements.some((item) => item.id === announcementId)) {
+        void markAnnouncementRead(announcementId);
+      }
+    }
 
     if (route.name === 'workPlay') {
       root.innerHTML = view.html;
@@ -331,7 +375,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   async function refreshContent(): Promise<void> {
-    content = await siteApi.getSiteContent();
+    content = normalizeContent(await siteApi.getSiteContent());
   }
 
   function navigate(hash: string): void {
@@ -632,7 +676,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
           workReviewsError = false;
           inviteCodes = null;
           inviteCodesError = false;
-          await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
+          await Promise.all([
+            refreshContent(),
+            refreshCheckin(),
+            refreshShop(),
+            refreshAnnouncementReads(),
+          ]);
           enforceSkinAccess();
           navigate(consumeLoginReturn() ?? '#/profile');
           break;
@@ -659,7 +708,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
           workReviewsError = false;
           inviteCodes = null;
           inviteCodesError = false;
-          await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
+          await Promise.all([
+            refreshContent(),
+            refreshCheckin(),
+            refreshShop(),
+            refreshAnnouncementReads(),
+          ]);
           enforceSkinAccess();
           navigate(consumeLoginReturn() ?? '#/profile');
           break;
@@ -686,7 +740,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
           workReviewsError = false;
           inviteCodes = null;
           inviteCodesError = false;
-          await Promise.all([refreshContent(), refreshCheckin(), refreshShop()]);
+          await Promise.all([
+            refreshContent(),
+            refreshCheckin(),
+            refreshShop(),
+            refreshAnnouncementReads(),
+          ]);
           enforceSkinAccess();
           navigate(consumeLoginReturn() ?? '#/profile');
           break;
@@ -940,6 +999,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       console.warn('Logout failed', error);
     }
     currentAccount = null;
+    announcementReads = loadGuestAnnouncementReads();
     checkinState = null;
     shopState = null;
     tickets = null;
@@ -1380,4 +1440,35 @@ export async function startApp(root: HTMLElement): Promise<void> {
   void loadMyWorksRouteData();
   void loadWorkReviewsRouteData();
   void loadInviteCodesRouteData();
+}
+const ANNOUNCEMENT_READS_GUEST_KEY = 'zerobyte.announcement.reads.guest';
+
+function loadGuestAnnouncementReads(): Set<string> {
+  try {
+    const raw = window.localStorage.getItem(ANNOUNCEMENT_READS_GUEST_KEY);
+    if (!raw) return new Set();
+    const parsed: unknown = JSON.parse(raw);
+    return new Set(
+      Array.isArray(parsed)
+        ? parsed.filter((id): id is string => typeof id === 'string')
+        : [],
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+function saveGuestAnnouncementReads(ids: Set<string>): void {
+  try {
+    window.localStorage.setItem(ANNOUNCEMENT_READS_GUEST_KEY, JSON.stringify([...ids]));
+  } catch {
+    // localStorage 不可用时忽略
+  }
+}
+
+function normalizeContent(next: SiteContent): SiteContent {
+  return {
+    ...next,
+    announcements: withAnnouncementNumbers(next.announcements ?? []),
+  };
 }

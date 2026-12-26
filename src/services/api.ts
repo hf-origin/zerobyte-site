@@ -10,6 +10,7 @@ import type {
   ChangeWorkPointsResponse,
   CreateAnnouncementInput,
   AnnouncementPinInput,
+  AnnouncementReadsResponse,
   CreateDiscussionInput,
   CreateInviteCodeInput,
   CreatePromotionInput,
@@ -156,6 +157,8 @@ export interface ContentApi {
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
   createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
   setAnnouncementPin(id: string, input: AnnouncementPinInput): Promise<Announcement>;
+  getAnnouncementReads(): Promise<string[]>;
+  markAnnouncementRead(id: string): Promise<void>;
   getCheckin(): Promise<CheckinState>;
   checkIn(): Promise<CheckinResponse>;
   getShop(): Promise<ShopState>;
@@ -288,6 +291,14 @@ export class StaticContentApi implements ContentApi {
   }
 
   setAnnouncementPin(_id: string, _input: AnnouncementPinInput): Promise<Announcement> {
+    return Promise.reject(offlineError());
+  }
+
+  getAnnouncementReads(): Promise<string[]> {
+    return Promise.reject(offlineError());
+  }
+
+  markAnnouncementRead(_id: string): Promise<void> {
     return Promise.reject(offlineError());
   }
 
@@ -667,6 +678,23 @@ export class HttpContentApi implements ContentApi {
     );
     if (!payload?.announcement) throw new ApiError(500, '公告响应异常');
     return payload.announcement;
+  }
+
+  async getAnnouncementReads(): Promise<string[]> {
+    const payload = await requestJson<AnnouncementReadsResponse>(
+      this.baseUrl,
+      '/api/announcements/reads',
+    );
+    if (!Array.isArray(payload?.readIds)) throw new ApiError(500, '公告已读状态响应异常');
+    return payload.readIds;
+  }
+
+  async markAnnouncementRead(id: string): Promise<void> {
+    await requestJson<{ ok: boolean }>(
+      this.baseUrl,
+      `/api/announcements/${encodeURIComponent(id)}/read`,
+      { method: 'POST' },
+    );
   }
 
   async getCheckin(): Promise<CheckinState> {

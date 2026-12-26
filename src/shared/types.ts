@@ -180,6 +180,8 @@ export interface Announcement {
   /** 发布者 handle；`system` 表示站长/助手维护的更新日志 */
   author: string;
   createdAt: string;
+  /** 公告编号（按发布时间升序，从 1 开始） */
+  number?: number;
   /** 置顶公告优先显示（最多 3 条自定义公告） */
   pinned?: boolean;
   /** 可选跳转链接（http/https 或站内 #/ 路径） */
@@ -479,6 +481,10 @@ export interface CreateAnnouncementInput {
 
 export interface AnnouncementPinInput {
   pinned: boolean;
+}
+
+export interface AnnouncementReadsResponse {
+  readIds: string[];
 }
 
 export interface AccountResponse {

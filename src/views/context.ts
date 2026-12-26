@@ -50,6 +50,8 @@ export interface ViewContext {
   /** 管理页邀请码列表；未加载或不可用时为 null。 */
   inviteCodes: InviteCode[] | null;
   inviteCodesError: boolean;
+  /** 当前用户已读公告 id 集合（登录账号来自服务端，访客来自本地） */
+  announcementReads: Set<string>;
   settings: Settings;
   lang: Lang;
   t: Translate;

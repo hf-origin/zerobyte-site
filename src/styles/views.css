@@ -42,6 +42,25 @@
   font-weight: 600;
 }
 
+.announcements-title-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.announcement-all-link {
+  font-size: 12px;
+}
+
+.announcements-board .announcement-list {
+  overflow: visible;
+}
+
+.announcements-board {
+  max-width: 920px;
+}
+
 .announcement-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -151,6 +170,46 @@
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.announcement-number {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface-2, var(--bg));
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.announcement-read-state {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.announcement-read-state.is-unread {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.announcement-read-state.is-read {
+  border: 1px solid var(--border);
+  background: var(--surface-2, var(--bg));
+  color: var(--text-muted);
+}
+
+.announcement-inline-link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 .announcement-actions {

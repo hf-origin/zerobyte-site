@@ -21,6 +21,10 @@ import type {
   WorkBridgeUsage,
 } from '../../src/shared/types';
 import { normalizeRole } from '../../src/shared/roles';
+import {
+  compareAnnouncementsForDisplay,
+  withAnnouncementNumbers,
+} from '../../src/shared/announcements';
 import { normalizeThemeSpec } from '../../src/shared/themes';
 import type { Env } from './env';
 
@@ -426,13 +430,11 @@ export async function buildSiteContent(env: Env): Promise<SiteContent> {
   });
 
   const announcements: Announcement[] = [
-    ...(announcementsResult.results ?? []).map(mapAnnouncementRow),
-    ...(siteContent.announcements ?? []),
-  ].sort(
-    (a, b) =>
-      Number(Boolean(b.pinned)) - Number(Boolean(a.pinned)) ||
-      b.createdAt.localeCompare(a.createdAt),
-  );
+    ...withAnnouncementNumbers([
+      ...(announcementsResult.results ?? []).map(mapAnnouncementRow),
+      ...(siteContent.announcements ?? []),
+    ]),
+  ].sort(compareAnnouncementsForDisplay);
 
   return {
     site: siteContent.site,

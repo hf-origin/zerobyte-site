@@ -16,6 +16,12 @@ interface NavItem {
 
 export const NAV_ITEMS: readonly NavItem[] = [
   { key: 'home', href: '#/home', iconName: 'home', labelKey: 'nav.home' },
+  {
+    key: 'announcements',
+    href: '#/announcements',
+    iconName: 'bell',
+    labelKey: 'nav.announcements',
+  },
   { key: 'works', href: '#/works', iconName: 'folder', labelKey: 'nav.works' },
   { key: 'discussions', href: '#/discussions', iconName: 'comments', labelKey: 'nav.discussions' },
   { key: 'tickets', href: '#/tickets', iconName: 'ticket', labelKey: 'nav.tickets' },

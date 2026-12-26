@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-26-announcement-board-read-links',
+    kind: 'update',
+    title: { zh: '新增公告板块：编号、已读状态与正文站内链接', en: 'Announcement board: numbers, read state and inline site links' },
+    body: {
+      zh: '侧边栏新增「公告」板块（#/announcements），集中展示全部公告；首页公告区只显示未读公告，可点击「查看全部公告」进入板块。公告按发布时间编号（公告 #N），打开详情即标记已读：登录账号的已读状态跨设备保存，访客保存在本地。公告正文可用 [显示文字](#/站内路径) 在任意位置插入站内链接，例如 [查看全部公告](#/announcements) 或 [查看作品](#/works)；仍然不支持 Markdown/HTML。',
+      en: 'A new Announcement board is available in the sidebar (#/announcements) with all announcements in one place. The home page now shows only unread announcements, with a link to view all. Announcements are numbered (#N); opening the detail page marks it as read — read state is stored server-side for signed-in accounts and locally for guests. In-site links can now be inserted anywhere in the body with [label](#/path), e.g. [View all announcements](#/announcements) or [Works](#/works); Markdown/HTML is still not supported.',
+    },
+    author: 'system',
+    createdAt: '2026-12-26T04:50:00.000Z',
+  },
+  {
     id: 'update-2026-12-24-promotion-ban-expiry',
     kind: 'update',
     title: { zh: '主题优惠与封禁支持定时结束', en: 'Promotions and bans can now expire automatically' },

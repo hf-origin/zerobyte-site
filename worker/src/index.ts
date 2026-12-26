@@ -1996,6 +1996,37 @@ async function handleSetAnnouncementPin(
   return jsonResponse(request, env, { announcement: mapAnnouncementRow(row) });
 }
 
+async function handleGetAnnouncementReads(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const result = await env.DB.prepare(
+    'SELECT announcement_id FROM announcement_reads WHERE user_id = ?',
+  )
+    .bind(user.id)
+    .all<{ announcement_id: string }>();
+  const readIds = (result.results ?? []).map((row) => row.announcement_id);
+  return jsonResponse(request, env, { readIds });
+}
+
+async function handleMarkAnnouncementRead(
+  request: Request,
+  env: Env,
+  announcementId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!announcementId || announcementId.length > 200) {
+    return errorResponse(request, env, 400, '无效的公告');
+  }
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO announcement_reads (user_id, announcement_id, read_at)
+     VALUES (?, ?, ?)`,
+  )
+    .bind(user.id, announcementId, new Date().toISOString())
+    .run();
+  return jsonResponse(request, env, { ok: true, announcementId });
+}
+
 const CHECKIN_POINTS = 5;
 const CHECKIN_TZ_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -2671,6 +2702,23 @@ export default {
       if (pathname === '/api/announcements') {
         if (method !== 'POST') return methodNotAllowed(request, env);
         return handleCreateAnnouncement(request, env);
+      }
+
+      if (pathname === '/api/announcements/reads') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleGetAnnouncementReads(request, env);
+      }
+
+      const announcementReadMatch = /^\/api\/announcements\/([^/]+)\/read$/.exec(pathname);
+      if (announcementReadMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let announcementId = announcementReadMatch[1];
+        try {
+          announcementId = decodeURIComponent(announcementId);
+        } catch {
+          // keep raw segment
+        }
+        return handleMarkAnnouncementRead(request, env, announcementId);
       }
 
       const announcementPinMatch = /^\/api\/announcements\/([^/]+)\/pin$/.exec(pathname);
