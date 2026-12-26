@@ -3,14 +3,17 @@ import type { SiteContent, ThemeCatalogItem } from './types';
 /** 指定页面：直接填写以 `#/` 开头的站内链接；随机页面填写 `random`。 */
 export const HUNT_RANDOM_PLACEMENT = 'random';
 
+/** 修改此值会让所有已存在的随机目标重新分配页面（包括页面内随机位置）。 */
+export const HUNT_RANDOM_SALT = 'hunt-v2';
 
 export function normalizeHuntPlacement(value: string): string | null {
   const raw = value.trim();
   if (raw === HUNT_RANDOM_PLACEMENT) return HUNT_RANDOM_PLACEMENT;
   if (!/^#\/\S*$/.test(raw)) return null;
   if (raw.length > 300) return null;
-  if (raw.length > 2 && raw.endsWith('/')) return raw.replace(/\/+$/, '');
-  return raw;
+  const normalized = raw.length > 2 && raw.endsWith('/') ? raw.replace(/\/+$/, '') : raw;
+  if (isSpecificWorkPage(normalized)) return null;
+  return normalized;
 }
 
 export function isValidHuntPlacement(value: string): boolean {
@@ -27,6 +30,13 @@ export function normalizeHuntPath(value: string): string {
   return path;
 }
 
+/** 是否指向某个具体作品（作品详情、游玩、编辑页）；找一找目标不允许放在这些页面。 */
+export function isSpecificWorkPage(value: string): boolean {
+  const path = normalizeHuntPath(value);
+  const match = /^#\/works\/([^/?#]+)(?:\/.*)?$/.exec(path);
+  return Boolean(match && match[1] !== 'mine' && match[1] !== 'new');
+}
+
 export function huntPlacementDisplay(placement: string, lang: 'zh' | 'en'): string {
   const normalized = normalizeHuntPlacement(placement);
   if (normalized === HUNT_RANDOM_PLACEMENT) {
@@ -37,7 +47,7 @@ export function huntPlacementDisplay(placement: string, lang: 'zh' | 'en'): stri
 
 /**
  * 构建随机页面池：当前站点所有登录用户可访问的页面，包括主页面、
- * 公告/作品/讨论详情、文档、用户主页和主题预览页。
+ * 公告/讨论详情、文档、用户主页和主题预览页；不包含具体作品详情/游玩页。
  */
 export function buildHuntRandomPool(
   content: SiteContent,
@@ -61,10 +71,6 @@ export function buildHuntRandomPool(
   ];
   for (const announcement of content.announcements) {
     pool.push(`#/announcements/${encodeURIComponent(announcement.id)}`);
-  }
-  for (const work of content.works) {
-    pool.push(`#/works/${encodeURIComponent(work.id)}`);
-    pool.push(`#/works/${encodeURIComponent(work.id)}/play`);
   }
   for (const discussion of content.discussions) {
     pool.push(`#/discussions/${encodeURIComponent(discussion.id)}`);
@@ -117,6 +123,7 @@ export function resolveHuntTargetPage(
     return normalizeHuntPlacement(target.placement);
   }
   if (randomPages.length === 0) return null;
-  const index = huntHash(`${userId}:${activityId}:${target.id}`) % randomPages.length;
+  const index =
+    huntHash(`${HUNT_RANDOM_SALT}:${userId}:${activityId}:${target.id}`) % randomPages.length;
   return normalizeHuntPath(randomPages[index]);
 }

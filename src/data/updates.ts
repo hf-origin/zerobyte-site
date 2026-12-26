@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-26-hunts-exclude-work-pages',
+    kind: 'update',
+    title: { zh: '找一找不再出现在具体作品页面', en: 'Scavenger hunt targets no longer appear on specific work pages' },
+    body: {
+      zh: '找一找随机页面池已移除具体作品的详情页和游玩页，指定页面也不再允许填写具体作品链接（如 #/works/<id>）；作品列表页 #/works 仍可出现。同时随机版本已升级，已存在的随机目标会全部重新随机到新的页面和页面内位置。',
+      en: 'The random page pool for scavenger hunts no longer includes specific work detail or play pages, and specified pages can no longer use specific work links (e.g. #/works/<id>); the works list page #/works is still allowed. The random version has also been bumped, so all existing random targets are re-randomized to new pages and in-page positions.',
+    },
+    author: 'system',
+    createdAt: '2026-12-26T09:10:00.000Z',
+  },
+  {
     id: 'update-2026-12-26-owner-hunt-positions',
     kind: 'update',
     title: { zh: '站长可查看找一找目标的当前位置', en: 'Owner can view current scavenger hunt target positions' },

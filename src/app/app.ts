@@ -41,8 +41,10 @@ import { submissionAsTheme } from '../views/themes';
 import { canAccessAdmin } from '../shared/roles';
 import { withAnnouncementNumbers } from '../shared/announcements';
 import {
+  HUNT_RANDOM_SALT,
   buildHuntRandomPool,
   huntHash,
+  isSpecificWorkPage,
   isValidHuntPlacement,
   normalizeHuntPath,
   resolveHuntTargetPage,
@@ -585,7 +587,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       insertHuntMarker(
         page,
         button,
-        `${userId}:${hunt.id}:${target.id}`,
+        `${HUNT_RANDOM_SALT}:${userId}:${hunt.id}:${target.id}`,
         usedHosts,
       );
     }
@@ -1275,7 +1277,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
               break;
             }
             if (!isValidHuntPlacement(placement)) {
-              showError(t('hunts.invalidPlacement'));
+              showError(
+                t(
+                  isSpecificWorkPage(placement)
+                    ? 'hunts.targetWorkNotAllowed'
+                    : 'hunts.invalidPlacement',
+                ),
+              );
               restoreButton();
               invalidTarget = true;
               break;

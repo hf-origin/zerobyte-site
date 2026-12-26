@@ -32,6 +32,7 @@ import type {
 } from '../../src/shared/types';
 import {
   isValidHuntPlacement,
+  isSpecificWorkPage,
   normalizeHuntPlacement,
   sanitizeHuntSvg,
 } from '../../src/shared/hunts';
@@ -2400,7 +2401,9 @@ async function handleCreateHunt(request: Request, env: Env): Promise<Response> {
         request,
         env,
         400,
-        `第 ${index + 1} 个目标的显示页面无效：请选择随机页面或填写 #/ 开头的站内链接`,
+        isSpecificWorkPage(placement)
+          ? `第 ${index + 1} 个目标不能放在具体作品页面中，请更换页面或改用随机页面`
+          : `第 ${index + 1} 个目标的显示页面无效：请选择随机页面或填写 #/ 站内链接`,
       );
     }
     targets.push({ contentType: item.contentType, content, placement: normalizedPlacement });
