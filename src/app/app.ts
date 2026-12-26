@@ -41,6 +41,7 @@ import { submissionAsTheme } from '../views/themes';
 import { canAccessAdmin } from '../shared/roles';
 import { withAnnouncementNumbers } from '../shared/announcements';
 import {
+  buildHuntRandomPool,
   huntHash,
   isValidHuntPlacement,
   normalizeHuntPath,
@@ -476,42 +477,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
     });
   }
 
-  function buildHuntRandomPool(): string[] {
-    const pool = [
-      '#/home',
-      '#/announcements',
-      '#/hunts',
-      '#/works',
-      '#/discussions',
-      '#/tickets',
-      '#/shop',
-      '#/themes',
-      '#/points',
-      '#/profile',
-      '#/settings',
-      '#/docs',
-      '#/docs/works-bridge',
-      '#/docs/theme-authoring',
-    ];
-    for (const announcement of content.announcements) {
-      pool.push(`#/announcements/${encodeURIComponent(announcement.id)}`);
-    }
-    for (const work of content.works) {
-      pool.push(`#/works/${encodeURIComponent(work.id)}`);
-      pool.push(`#/works/${encodeURIComponent(work.id)}/play`);
-    }
-    for (const discussion of content.discussions) {
-      pool.push(`#/discussions/${encodeURIComponent(discussion.id)}`);
-    }
-    for (const account of content.accounts) {
-      pool.push(`#/u/${encodeURIComponent(account.handle)}`);
-    }
-    for (const theme of themes) {
-      pool.push(`#/themes/preview/${encodeURIComponent(theme.id)}`);
-    }
-    return [...new Set(pool)];
-  }
-
   function insertHuntMarker(
     page: HTMLElement,
     button: HTMLButtonElement,
@@ -583,7 +548,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (!currentAccount || !hunts || huntsError) return;
     const currentPath = normalizeHuntPath(window.location.hash || '#/home');
     const userId = currentAccount.id ?? currentAccount.handle;
-    const randomPool = buildHuntRandomPool();
+    const randomPool = buildHuntRandomPool(content, themes);
     const marks: Array<{ hunt: Hunt; target: Hunt['targets'][number] }> = [];
     for (const hunt of hunts) {
       if (!hunt.active || hunt.completed) continue;
@@ -908,10 +873,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
     pointAdjustments = null;
     pointAdjustmentsError = false;
-    hunts = null;
-    huntsError = false;
-    adminHunts = null;
-    adminHuntsError = false;
     render({ entering: false });
     try {
       const data = await contentApi.getPointAdjustments();
@@ -1533,6 +1494,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
     pointLedgerError = false;
     pointAdjustments = null;
     pointAdjustmentsError = false;
+    hunts = null;
+    huntsError = false;
+    adminHunts = null;
+    adminHuntsError = false;
     if (getSettings().skin !== 'default') setSkin('default');
     navigate('#/home');
   }

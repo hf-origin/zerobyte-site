@@ -637,3 +637,12 @@
   color: var(--text-muted);
   font-size: 11px;
 }
+
+.hunt-owner-position-link {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+
+.hunt-owner-hint {
+  margin-bottom: 12px;
+}

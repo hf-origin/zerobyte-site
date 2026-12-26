@@ -6,7 +6,11 @@ import { renderLoginRequired, renderPermissionDenied } from './guards';
 import { renderSubmissionCard } from './themes';
 import { huntTargetHtml } from './hunts';
 import { previewUrl } from './works';
-import { huntPlacementDisplay } from '../shared/hunts';
+import {
+  buildHuntRandomPool,
+  huntPlacementDisplay,
+  resolveHuntTargetPage,
+} from '../shared/hunts';
 import type { Hunt } from '../shared/types';
 
 function adminSearchToolbar(name: string, placeholder: string): string {
@@ -560,7 +564,10 @@ function renderHuntTargetRow(ctx: ViewContext): string {
 }
 
 function renderHuntsAdminSection(ctx: ViewContext): string {
-  const { adminHunts, adminHuntsError, themes, t } = ctx;
+  const { adminHunts, adminHuntsError, content, currentAccount, themes, t } = ctx;
+  const isOwner = currentAccount?.accessRole === 'owner';
+  const ownerId = currentAccount?.id ?? currentAccount?.handle ?? '';
+  const randomPool = isOwner ? buildHuntRandomPool(content, themes) : [];
   const rewardTypeDefault = 'points';
   const themeOptions = themes
     .filter((theme) => theme.id !== 'default')
@@ -582,10 +589,16 @@ function renderHuntsAdminSection(ctx: ViewContext): string {
         const ended = Boolean(hunt.endsAt && Date.parse(hunt.endsAt) <= Date.now());
         const targetHtml = hunt.targets
           .map(
-            (target) => `<div class="hunt-admin-target">
-              ${huntTargetHtml(target)}
-              <span class="hunt-admin-target-meta">${escapeHtml(huntPlacementDisplay(target.placement, ctx.lang))}</span>
-            </div>`,
+            (target) => {
+              const resolvedPage = isOwner
+                ? resolveHuntTargetPage(target, hunt.id, ownerId, randomPool)
+                : null;
+              return `<div class="hunt-admin-target">
+                ${huntTargetHtml(target)}
+                <span class="hunt-admin-target-meta">${escapeHtml(huntPlacementDisplay(target.placement, ctx.lang))}</span>
+                ${isOwner && resolvedPage ? `<a class="text-link hunt-owner-position-link" href="${escapeHtml(resolvedPage)}">${escapeHtml(t('hunts.ownerPositionLink', { path: resolvedPage }))}</a>` : ''}
+              </div>`;
+            },
           )
           .join('');
         return `<article class="hunt-admin-card card">
@@ -607,8 +620,8 @@ function renderHuntsAdminSection(ctx: ViewContext): string {
             </div>
           </div>
           ${hunt.description ? `<p class="hunt-desc">${escapeHtml(hunt.description)}</p>` : ''}
-          <details class="hunt-admin-targets">
-            <summary>${escapeHtml(t('hunts.targetsTitle'))}</summary>
+          <details class="hunt-admin-targets"${isOwner ? ' open' : ''}>
+            <summary>${escapeHtml(t('hunts.targetsTitle'))}${isOwner ? ` · ${escapeHtml(t('hunts.ownerPositionTitle'))}` : ''}</summary>
             <div class="hunt-targets hunt-admin-target-list">${targetHtml}</div>
           </details>
         </article>`;
@@ -619,6 +632,7 @@ function renderHuntsAdminSection(ctx: ViewContext): string {
   return `<section class="admin-section" id="admin-hunts" aria-labelledby="admin-hunts-title">
     <h2 class="section-title" id="admin-hunts-title">${escapeHtml(t('hunts.adminTitle'))}</h2>
     <p class="section-hint">${escapeHtml(t('hunts.adminHint'))}</p>
+    ${isOwner ? `<p class="section-hint hunt-owner-hint">${escapeHtml(t('hunts.ownerPositionHint'))}</p>` : ''}
     <form class="form-card card" data-form="hunt">
       <div class="field">
         <label for="hunt-title">${escapeHtml(t('hunts.titleLabel'))}</label>

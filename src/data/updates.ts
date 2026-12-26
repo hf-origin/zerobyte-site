@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-26-owner-hunt-positions',
+    kind: 'update',
+    title: { zh: '站长可查看找一找目标的当前位置', en: 'Owner can view current scavenger hunt target positions' },
+    body: {
+      zh: '管理页「找一找」标签中，站长现在可以看到每个目标当前所在的页面位置：指定页面目标直接显示 #/ 站内链接；随机页面目标按站长账号计算所在页面（标注为站长视角，其他用户的随机页面可能不同）。点击位置链接可直接打开对应页面，查看目标在该页面中的随机位置。',
+      en: 'In the admin Scavenger Hunt tab, the owner can now see the current page position of every target: specified-page targets show their #/ internal link; random-page targets are resolved for the owner account (marked as owner view — other users may get different random pages). Click a position link to open that page and see the target at its random position.',
+    },
+    author: 'system',
+    createdAt: '2026-12-26T08:59:00.000Z',
+  },
+  {
     id: 'update-2026-12-26-theme-custom-icons',
     kind: 'update',
     title: { zh: '主题包支持自定义图标（icons）', en: 'Theme packages can now define custom icons (icons)' },

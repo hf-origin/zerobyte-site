@@ -1,5 +1,8 @@
+import type { SiteContent, ThemeCatalogItem } from './types';
+
 /** 指定页面：直接填写以 `#/` 开头的站内链接；随机页面填写 `random`。 */
 export const HUNT_RANDOM_PLACEMENT = 'random';
+
 
 export function normalizeHuntPlacement(value: string): string | null {
   const raw = value.trim();
@@ -30,6 +33,49 @@ export function huntPlacementDisplay(placement: string, lang: 'zh' | 'en'): stri
     return lang === 'zh' ? '随机页面' : 'Random page';
   }
   return normalized ?? placement;
+}
+
+/**
+ * 构建随机页面池：当前站点所有登录用户可访问的页面，包括主页面、
+ * 公告/作品/讨论详情、文档、用户主页和主题预览页。
+ */
+export function buildHuntRandomPool(
+  content: SiteContent,
+  themes: readonly ThemeCatalogItem[],
+): string[] {
+  const pool = [
+    '#/home',
+    '#/announcements',
+    '#/hunts',
+    '#/works',
+    '#/discussions',
+    '#/tickets',
+    '#/shop',
+    '#/themes',
+    '#/points',
+    '#/profile',
+    '#/settings',
+    '#/docs',
+    '#/docs/works-bridge',
+    '#/docs/theme-authoring',
+  ];
+  for (const announcement of content.announcements) {
+    pool.push(`#/announcements/${encodeURIComponent(announcement.id)}`);
+  }
+  for (const work of content.works) {
+    pool.push(`#/works/${encodeURIComponent(work.id)}`);
+    pool.push(`#/works/${encodeURIComponent(work.id)}/play`);
+  }
+  for (const discussion of content.discussions) {
+    pool.push(`#/discussions/${encodeURIComponent(discussion.id)}`);
+  }
+  for (const account of content.accounts) {
+    pool.push(`#/u/${encodeURIComponent(account.handle)}`);
+  }
+  for (const theme of themes) {
+    pool.push(`#/themes/preview/${encodeURIComponent(theme.id)}`);
+  }
+  return [...new Set(pool)];
 }
 
 /** 校验管理员填写的内联 SVG：只允许普通 `<svg>...</svg>`，拒绝脚本与事件属性。 */
