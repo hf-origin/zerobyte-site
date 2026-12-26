@@ -23,6 +23,7 @@ export type Route =
   | { name: 'tickets' }
   | { name: 'ticket'; id: string }
   | { name: 'ticketNew' }
+  | { name: 'points' }
   | { name: 'profile' }
   | { name: 'account'; handle: string }
   | { name: 'settings' }
@@ -93,6 +94,8 @@ export function parseRoute(hash: string): Route {
       return id ? { name: 'announcement', id } : { name: 'announcements' };
     case 'profile':
       return id ? { name: 'notFound' } : { name: 'profile' };
+    case 'points':
+      return id ? { name: 'notFound' } : { name: 'points' };
     case 'u':
       return id ? { name: 'account', handle: id } : { name: 'notFound' };
     case 'settings':
@@ -182,6 +185,7 @@ export function navKeyOf(route: Route): NavKey | null {
     case 'ticketNew':
       return 'tickets';
     case 'profile':
+    case 'points':
     case 'account':
       return 'profile';
     case 'settings':

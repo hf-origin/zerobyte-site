@@ -10,7 +10,15 @@ import {
   createSessionApi,
   createSiteApi,
 } from '../services/api';
-import type { Account, CheckinState, IconName, SetRoleInput, SiteContent } from '../shared/types';
+import type {
+  Account,
+  CheckinState,
+  IconName,
+  PointAdjustment,
+  PointLedgerResponse,
+  SetRoleInput,
+  SiteContent,
+} from '../shared/types';
 import { builtinThemeCatalog } from '../shared/themes';
 import type {
   ShopState,
@@ -52,7 +60,10 @@ type FormKind =
   | 'discussion'
   | 'reply'
   | 'announcement'
+  | 'announcement-edit'
   | 'checkin'
+  | 'password'
+  | 'points-adjust'
   | 'role'
   | 'ticket'
   | 'ticket-reply'
@@ -151,6 +162,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let workBridgeHost: WorkBridgeHost | null = null;
   let announcementReads = loadGuestAnnouncementReads();
   let adminTab: AdminTab = 'content';
+  let pointLedger: PointLedgerResponse | null = null;
+  let pointLedgerError = false;
+  let pointAdjustments: PointAdjustment[] | null = null;
+  let pointAdjustmentsError = false;
+  const adminListState: Record<string, { query: string; page: number }> = {};
 
   async function refreshAnnouncementReads(): Promise<void> {
     if (!currentAccount) {
@@ -336,6 +352,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
       inviteCodesError,
       announcementReads,
       adminTab,
+      pointLedger,
+      pointLedgerError,
+      pointAdjustments,
+      pointAdjustmentsError,
       settings,
       lang,
       t,
@@ -369,12 +389,67 @@ export async function startApp(root: HTMLElement): Promise<void> {
       entering,
     });
     setupWorkBridge();
+    applyAdminListControls();
     const siteName = content.site.name;
     document.title = view.title && view.title !== siteName ? `${view.title} · ${siteName}` : siteName;
 
     if (options.focusSetting) {
       root.querySelector<HTMLElement>(`[data-setting="${options.focusSetting}"]`)?.focus();
     }
+  }
+
+  function applyAdminListControls(): void {
+    const t = translate.bind(null, getSettings().language);
+    root.querySelectorAll<HTMLElement>('[data-admin-list]').forEach((list) => {
+      const name = list.dataset.adminList ?? '';
+      if (!name) return;
+      const state = adminListState[name] ?? { query: '', page: 1 };
+      const input = root.querySelector<HTMLInputElement>(`[data-admin-search="${name}"]`);
+      if (input && input.value !== state.query) input.value = state.query;
+      const items = [...list.querySelectorAll<HTMLElement>('[data-admin-item]')];
+      const query = state.query.trim().toLowerCase();
+      const filtered = query
+        ? items.filter((item) => (item.dataset.search ?? '').toLowerCase().includes(query))
+        : items;
+      const pageSize = Number(list.dataset.pageSize ?? 10) || 10;
+      const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+      state.page = Math.min(Math.max(1, state.page), totalPages);
+      adminListState[name] = state;
+      items.forEach((item) => {
+        item.hidden = true;
+      });
+      filtered
+        .slice((state.page - 1) * pageSize, state.page * pageSize)
+        .forEach((item) => {
+          item.hidden = false;
+        });
+      const count = root.querySelector<HTMLElement>(`[data-admin-list-count="${name}"]`);
+      if (count) count.textContent = `${filtered.length} / ${items.length}`;
+      const empty = list.querySelector<HTMLElement>(`[data-admin-list-empty="${name}"]`);
+      if (empty) empty.hidden = filtered.length > 0;
+      const pager = list.querySelector<HTMLElement>(`[data-admin-pagination="${name}"]`);
+      if (!pager) return;
+      pager.replaceChildren();
+      if (totalPages <= 1) return;
+      const makeButton = (label: string, page: number, disabled: boolean): HTMLButtonElement => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'admin-page-button';
+        button.dataset.adminPageTarget = name;
+        button.dataset.adminPage = String(page);
+        button.disabled = disabled;
+        button.textContent = label;
+        return button;
+      };
+      pager.append(makeButton(t('admin.pagePrev'), state.page - 1, state.page <= 1));
+      const info = document.createElement('span');
+      info.className = 'admin-page-info';
+      info.textContent = t('admin.pageInfo', { page: state.page, pages: totalPages });
+      pager.append(info);
+      pager.append(
+        makeButton(t('admin.pageNext'), state.page + 1, state.page >= totalPages),
+      );
+    });
   }
 
   async function refreshContent(): Promise<void> {
@@ -392,6 +467,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void loadMyWorksRouteData();
       void loadWorkReviewsRouteData();
       void loadInviteCodesRouteData();
+      void loadPointLedgerRouteData();
+      void loadPointAdjustmentsRouteData();
     } else {
       window.location.hash = hash;
     }
@@ -619,6 +696,60 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function loadPointLedgerRouteData(): Promise<void> {
+    if (route.name !== 'points') return;
+    if (!currentAccount) {
+      pointLedger = null;
+      pointLedgerError = false;
+      return;
+    }
+    pointLedger = null;
+    pointLedgerError = false;
+    render({ entering: false });
+    try {
+      const data = await contentApi.getPointLedger();
+      if (route.name === 'points') {
+        pointLedger = data;
+        pointLedgerError = false;
+        render({ entering: false });
+      }
+    } catch (error) {
+      console.warn('Point ledger unavailable', error);
+      if (route.name === 'points') {
+        pointLedger = null;
+        pointLedgerError = true;
+        render({ entering: false });
+      }
+    }
+  }
+
+  async function loadPointAdjustmentsRouteData(): Promise<void> {
+    if (route.name !== 'admin') return;
+    if (!currentAccount || !canAccessAdmin(currentAccount.accessRole)) {
+      pointAdjustments = null;
+      pointAdjustmentsError = false;
+      return;
+    }
+    pointAdjustments = null;
+    pointAdjustmentsError = false;
+    render({ entering: false });
+    try {
+      const data = await contentApi.getPointAdjustments();
+      if (route.name === 'admin') {
+        pointAdjustments = data.adjustments;
+        pointAdjustmentsError = false;
+        render({ entering: false });
+      }
+    } catch (error) {
+      console.warn('Point adjustments unavailable', error);
+      if (route.name === 'admin') {
+        pointAdjustments = null;
+        pointAdjustmentsError = true;
+        render({ entering: false });
+      }
+    }
+  }
+
   function errorMessage(error: unknown, t: Translate): string {
     if (error instanceof ApiError) {
       if (error.code === 'offline') return t('offline.unavailable');
@@ -659,6 +790,24 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
     try {
       switch (kind) {
+        case 'password': {
+          const newPassword = raw('newPassword');
+          if (newPassword !== raw('confirmPassword')) {
+            showError(t('settings.passwordMismatch'));
+            restoreButton();
+            break;
+          }
+          await authApi.changePassword({
+            currentPassword: raw('currentPassword'),
+            newPassword,
+          });
+          form.reset();
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'settings.passwordChanged'));
+          }
+          break;
+        }
         case 'login': {
           const account = await authApi.login({
             identifier: get('identifier'),
@@ -854,6 +1003,58 @@ export async function startApp(root: HTMLElement): Promise<void> {
           }
           break;
         }
+        case 'announcement-edit': {
+          const id = form.dataset.id ?? '';
+          if (!id) break;
+          const pinnedInput = form.querySelector<HTMLInputElement>('input[name="pinned"]');
+          await contentApi.updateAnnouncement(id, {
+            title: get('title'),
+            titleEn: get('titleEn'),
+            body: raw('body').trim(),
+            bodyEn: raw('bodyEn').trim(),
+            linkUrl: get('linkUrl'),
+            linkLabel: get('linkLabel'),
+            linkLabelEn: get('linkLabelEn'),
+            pinned: pinnedInput?.checked === true,
+          });
+          await refreshContent();
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(translate(getSettings().language, 'announcements.updated'));
+          }
+          break;
+        }
+        case 'points-adjust': {
+          const delta = Number(get('delta'));
+          if (!Number.isInteger(delta) || delta === 0) {
+            showError(t('points.invalidDelta'));
+            restoreButton();
+            break;
+          }
+          const result = await contentApi.adjustPoints({
+            handle: get('handle').toLowerCase(),
+            delta,
+            reason: get('reason'),
+          });
+          const [adjustments] = await Promise.all([
+            contentApi.getPointAdjustments(),
+            refreshContent(),
+            refreshCheckin(),
+            refreshShop(),
+          ]);
+          pointAdjustments = adjustments.adjustments;
+          pointAdjustmentsError = false;
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(
+              translate(getSettings().language, 'points.adjusted', {
+                handle: result.adjustment.handle,
+                delta: `${result.adjustment.delta > 0 ? '+' : ''}${result.adjustment.delta}`,
+              }),
+            );
+          }
+          break;
+        }
         case 'checkin': {
           const result = await contentApi.checkIn();
           checkinState = result.checkin;
@@ -1020,6 +1221,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
     workReviewsError = false;
     inviteCodes = null;
     inviteCodesError = false;
+    pointLedger = null;
+    pointLedgerError = false;
+    pointAdjustments = null;
+    pointAdjustmentsError = false;
     if (getSettings().skin !== 'default') setSkin('default');
     navigate('#/home');
   }
@@ -1177,8 +1382,12 @@ export async function startApp(root: HTMLElement): Promise<void> {
     try {
       if (action === 'delete-work') {
         await contentApi.deleteWork(id);
-      } else {
+      } else if (action === 'delete-announcement') {
+        await contentApi.deleteAnnouncement(id);
+      } else if (action === 'delete-discussion') {
         await contentApi.deleteDiscussion(id);
+      } else {
+        return;
       }
       await refreshContent();
       if (action === 'delete-work') {
@@ -1237,6 +1446,39 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void handleLogout();
       return;
     }
+    const announcementEditToggle = target?.closest<HTMLElement>(
+      '[data-action="toggle-announcement-edit"]',
+    );
+    if (announcementEditToggle) {
+      event.preventDefault();
+      const row = announcementEditToggle.closest<HTMLElement>('.announcement-admin-row');
+      const editForm = row?.querySelector<HTMLFormElement>('form[data-form="announcement-edit"]');
+      if (editForm) {
+        editForm.hidden = !editForm.hidden;
+        announcementEditToggle.setAttribute('aria-expanded', String(!editForm.hidden));
+        if (!editForm.hidden) {
+          editForm.querySelector<HTMLInputElement>('input[name="title"]')?.focus();
+        }
+      }
+      return;
+    }
+    const adminPageButton = target?.closest<HTMLElement>('[data-admin-page]');
+    if (adminPageButton && !(adminPageButton as HTMLButtonElement).disabled) {
+      event.preventDefault();
+      const name = adminPageButton.dataset.adminPageTarget ?? '';
+      const page = Number(adminPageButton.dataset.adminPage ?? '1');
+      if (name && Number.isInteger(page) && page >= 1) {
+        adminListState[name] = {
+          query: adminListState[name]?.query ?? '',
+          page,
+        };
+        applyAdminListControls();
+        root.querySelector<HTMLElement>(`[data-admin-list="${name}"]`)?.scrollIntoView({
+          block: 'nearest',
+        });
+      }
+      return;
+    }
     const pinButton = target?.closest<HTMLElement>('[data-action="toggle-announcement-pin"]');
     if (pinButton) {
       event.preventDefault();
@@ -1244,7 +1486,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       return;
     }
     const deleteButton = target?.closest<HTMLElement>(
-      '[data-action="delete-work"], [data-action="delete-discussion"]',
+      '[data-action="delete-work"], [data-action="delete-discussion"], [data-action="delete-announcement"]',
     );
     if (deleteButton) {
       event.preventDefault();
@@ -1378,6 +1620,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       if (
         tab === 'content' ||
         tab === 'review' ||
+        tab === 'points' ||
         tab === 'operations' ||
         tab === 'permissions'
       ) {
@@ -1432,6 +1675,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
     render({ entering: false });
   });
 
+  root.addEventListener('input', (event) => {
+    const input = event.target as HTMLInputElement | null;
+    if (!input?.matches('input[data-admin-search]')) return;
+    const name = input.dataset.adminSearch ?? '';
+    if (!name) return;
+    adminListState[name] = { query: input.value, page: 1 };
+    applyAdminListControls();
+  });
+
   window.addEventListener('hashchange', () => {
     route = parseRoute(window.location.hash);
     render({ entering: true });
@@ -1443,6 +1695,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     void loadMyWorksRouteData();
     void loadWorkReviewsRouteData();
     void loadInviteCodesRouteData();
+    void loadPointLedgerRouteData();
+    void loadPointAdjustmentsRouteData();
   });
 
   render({ entering: true });
@@ -1453,6 +1707,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
   void loadMyWorksRouteData();
   void loadWorkReviewsRouteData();
   void loadInviteCodesRouteData();
+  void loadPointLedgerRouteData();
+  void loadPointAdjustmentsRouteData();
 }
 const ANNOUNCEMENT_READS_GUEST_KEY = 'zerobyte.announcement.reads.guest';
 

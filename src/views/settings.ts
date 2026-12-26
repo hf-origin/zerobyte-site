@@ -138,6 +138,45 @@ function renderThemes(ctx: ViewContext): string {
   </div>`;
 }
 
+function renderPasswordSection(ctx: ViewContext): string {
+  const { currentAccount, t } = ctx;
+  if (!currentAccount) {
+    return `<section class="settings-section card" aria-labelledby="settings-password-title">
+      <div class="settings-section-head">
+        <h2 class="section-title" id="settings-password-title">${escapeHtml(t('settings.passwordTitle'))}</h2>
+        <p class="section-hint">${escapeHtml(t('settings.passwordLoginHint'))}</p>
+      </div>
+      <div class="settings-password-login">
+        <a class="text-link" href="#/login">${escapeHtml(t('nav.login'))}</a>
+      </div>
+    </section>`;
+  }
+  return `<section class="settings-section card" aria-labelledby="settings-password-title">
+    <div class="settings-section-head">
+      <h2 class="section-title" id="settings-password-title">${escapeHtml(t('settings.passwordTitle'))}</h2>
+      <p class="section-hint">${escapeHtml(t('settings.passwordHint'))}</p>
+    </div>
+    <form class="form-card password-form" data-form="password">
+      <div class="field">
+        <label for="password-current">${escapeHtml(t('settings.passwordCurrent'))}</label>
+        <input id="password-current" name="currentPassword" type="password" autocomplete="current-password" required />
+      </div>
+      <div class="field">
+        <label for="password-new">${escapeHtml(t('settings.passwordNew'))}</label>
+        <input id="password-new" name="newPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required />
+      </div>
+      <div class="field">
+        <label for="password-confirm">${escapeHtml(t('settings.passwordConfirm'))}</label>
+        <input id="password-confirm" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" maxlength="128" required />
+      </div>
+      <p class="form-error" data-form-error role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">${escapeHtml(t('settings.passwordSubmit'))}</button>
+      </div>
+    </form>
+  </section>`;
+}
+
 export function renderSettings(ctx: ViewContext): ViewResult {
   const { settings, t } = ctx;
   const generalRows = GENERAL_ROWS.map((row) => renderRow(row, settings, t)).join('');
@@ -158,6 +197,7 @@ export function renderSettings(ctx: ViewContext): ViewResult {
           <h2 class="section-title" id="settings-general-title">${escapeHtml(t('settings.general'))}</h2>
         </div>
         ${generalRows}
-      </section>`,
+      </section>
+      ${renderPasswordSection(ctx)}`,
   };
 }

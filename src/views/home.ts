@@ -51,7 +51,7 @@ function renderCheckin(ctx: ViewContext): string {
   return `<section class="checkin-panel card" aria-labelledby="checkin-title">
     <div class="checkin-head">
       <h2 class="section-title" id="checkin-title">${escapeHtml(t('checkin.title'))}</h2>
-      <span class="checkin-points">${escapeHtml(t('checkin.pointsLabel'))} <strong>${checkin.points}</strong></span>
+      <span class="checkin-points">${escapeHtml(t('checkin.pointsLabel'))} <strong>${checkin.points}</strong> · <a class="text-link" href="#/points">${escapeHtml(t('points.homeLink'))}</a></span>
     </div>
     <p class="checkin-hint">${escapeHtml(t('checkin.hint', { points: checkin.checkInPoints }))}</p>
     <div class="checkin-body">

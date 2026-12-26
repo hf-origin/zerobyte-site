@@ -2,12 +2,15 @@ import { siteContent } from '../data/content';
 import type {
   Account,
   AccountResponse,
+  AdjustPointsInput,
+  AdjustPointsResponse,
   Announcement,
   AnnouncementResponse,
   CheckinResponse,
   CheckinState,
   ChangeWorkPointsInput,
   ChangeWorkPointsResponse,
+  ChangePasswordInput,
   CreateAnnouncementInput,
   AnnouncementPinInput,
   AnnouncementReadsResponse,
@@ -27,6 +30,8 @@ import type {
   InviteCodeResponse,
   LoginInput,
   MeResponse,
+  PointAdjustmentListResponse,
+  PointLedgerResponse,
   RegisterInput,
   ReplyResponse,
   ReviewThemeSubmissionInput,
@@ -135,6 +140,7 @@ export interface AuthApi {
   register(input: RegisterInput): Promise<Account>;
   login(input: LoginInput): Promise<Account>;
   logout(): Promise<void>;
+  changePassword(input: ChangePasswordInput): Promise<void>;
 }
 
 export interface ContentApi {
@@ -156,11 +162,16 @@ export interface ContentApi {
   createDiscussion(input: CreateDiscussionInput): Promise<Discussion>;
   createReply(discussionId: string, input: CreateReplyInput): Promise<DiscussionReply>;
   createAnnouncement(input: CreateAnnouncementInput): Promise<Announcement>;
+  updateAnnouncement(id: string, input: CreateAnnouncementInput): Promise<Announcement>;
+  deleteAnnouncement(id: string): Promise<void>;
   setAnnouncementPin(id: string, input: AnnouncementPinInput): Promise<Announcement>;
   getAnnouncementReads(): Promise<string[]>;
   markAnnouncementRead(id: string): Promise<void>;
   getCheckin(): Promise<CheckinState>;
   checkIn(): Promise<CheckinResponse>;
+  getPointLedger(): Promise<PointLedgerResponse>;
+  getPointAdjustments(): Promise<PointAdjustmentListResponse>;
+  adjustPoints(input: AdjustPointsInput): Promise<AdjustPointsResponse>;
   getShop(): Promise<ShopState>;
   redeemTheme(themeId: ThemeId): Promise<ShopState>;
   getThemeSubmissions(scope: 'mine' | 'all'): Promise<ThemeSubmission[]>;
@@ -210,6 +221,10 @@ export class StaticAuthApi implements AuthApi {
   }
 
   logout(): Promise<void> {
+    return Promise.reject(offlineError());
+  }
+
+  changePassword(_input: ChangePasswordInput): Promise<void> {
     return Promise.reject(offlineError());
   }
 }
@@ -294,6 +309,14 @@ export class StaticContentApi implements ContentApi {
     return Promise.reject(offlineError());
   }
 
+  updateAnnouncement(_id: string, _input: CreateAnnouncementInput): Promise<Announcement> {
+    return Promise.reject(offlineError());
+  }
+
+  deleteAnnouncement(_id: string): Promise<void> {
+    return Promise.reject(offlineError());
+  }
+
   getAnnouncementReads(): Promise<string[]> {
     return Promise.reject(offlineError());
   }
@@ -307,6 +330,18 @@ export class StaticContentApi implements ContentApi {
   }
 
   checkIn(): Promise<CheckinResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  getPointLedger(): Promise<PointLedgerResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  getPointAdjustments(): Promise<PointAdjustmentListResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  adjustPoints(_input: AdjustPointsInput): Promise<AdjustPointsResponse> {
     return Promise.reject(offlineError());
   }
 
@@ -501,6 +536,13 @@ export class HttpAuthApi implements AuthApi {
   async logout(): Promise<void> {
     await requestJson<{ ok: boolean }>(this.baseUrl, '/api/auth/logout', { method: 'POST' });
   }
+
+  async changePassword(input: ChangePasswordInput): Promise<void> {
+    await requestJson<{ ok: boolean }>(this.baseUrl, '/api/auth/password', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+  }
 }
 
 export class HttpContentApi implements ContentApi {
@@ -680,6 +722,27 @@ export class HttpContentApi implements ContentApi {
     return payload.announcement;
   }
 
+  async updateAnnouncement(
+    id: string,
+    input: CreateAnnouncementInput,
+  ): Promise<Announcement> {
+    const payload = await requestJson<AnnouncementResponse>(
+      this.baseUrl,
+      `/api/announcements/${encodeURIComponent(id)}`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.announcement) throw new ApiError(500, '公告响应异常');
+    return payload.announcement;
+  }
+
+  async deleteAnnouncement(id: string): Promise<void> {
+    await requestJson<{ ok: boolean }>(
+      this.baseUrl,
+      `/api/announcements/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  }
+
   async getAnnouncementReads(): Promise<string[]> {
     const payload = await requestJson<AnnouncementReadsResponse>(
       this.baseUrl,
@@ -709,6 +772,31 @@ export class HttpContentApi implements ContentApi {
     });
     if (!payload?.checkin) throw new ApiError(500, '签到响应异常');
     return payload;
+  }
+
+  async getPointLedger(): Promise<PointLedgerResponse> {
+    const payload = await requestJson<PointLedgerResponse>(
+      this.baseUrl,
+      '/api/points/ledger',
+    );
+    if (!Array.isArray(payload?.entries)) throw new ApiError(500, '积分流水响应异常');
+    return payload;
+  }
+
+  async getPointAdjustments(): Promise<PointAdjustmentListResponse> {
+    const payload = await requestJson<PointAdjustmentListResponse>(
+      this.baseUrl,
+      '/api/points/adjustments',
+    );
+    if (!Array.isArray(payload?.adjustments)) throw new ApiError(500, '积分调整响应异常');
+    return payload;
+  }
+
+  async adjustPoints(input: AdjustPointsInput): Promise<AdjustPointsResponse> {
+    return requestJson<AdjustPointsResponse>(this.baseUrl, '/api/points/adjust', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
   }
 
   async getShop(): Promise<ShopState> {

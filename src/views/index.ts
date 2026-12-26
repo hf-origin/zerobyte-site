@@ -11,6 +11,7 @@ import {
 import { renderAnnouncementsBoard, renderAnnouncementDetail } from './announcements';
 import { renderHome } from './home';
 import { renderAccountProfile, renderMyProfile } from './profile';
+import { renderPoints } from './points';
 import { renderSettings } from './settings';
 import { renderShop } from './shop';
 import { renderThemePreview, renderThemeSubmissions } from './themes';
@@ -75,6 +76,8 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       return renderTicketNew(ctx);
     case 'profile':
       return renderMyProfile(ctx);
+    case 'points':
+      return renderPoints(ctx);
     case 'account': {
       const account = ctx.content.accounts.find((item) => item.handle === route.handle);
       return account ? renderAccountProfile(account, ctx) : renderNotFound(ctx);

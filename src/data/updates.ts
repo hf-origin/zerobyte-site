@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-26-password-points-admin-tools',
+    kind: 'update',
+    title: { zh: '账号安全、积分流水与后台工具更新', en: 'Account security, points history and admin tools' },
+    body: {
+      zh: '本次更新：1、设置页可修改密码，修改后其他设备会被退出；登录失败增加限流（账号多次失败会临时锁定）。2、新增积分流水页（#/points），可查看签到、主题分成、主题兑换、作品接口变更和管理员调整记录；首页签到面板可进入。3、管理页新增「积分管理」标签，可按用户名增加或扣减积分，所有调整都会留痕；同时公告支持编辑和删除，各管理列表增加搜索与分页。4、公告正文可用 [显示文字](#/站内路径) 插入站内链接，例如 [积分流水](#/points)。',
+      en: 'This update: 1. Password change is available in Settings; other devices are signed out after changing it. Login failures are now rate-limited. 2. A new points history page (#/points) shows check-ins, theme earnings, theme purchases, works API changes and admin adjustments; it is linked from the home check-in panel. 3. The admin page has a new Points tab for adding or deducting points by handle, with every adjustment logged; announcements can now be edited and deleted, and admin lists have search and pagination. 4. In-site links can be inserted in announcement bodies with [label](#/path), e.g. [Points history](#/points).',
+    },
+    author: 'system',
+    createdAt: '2026-12-26T05:15:00.000Z',
+  },
+  {
     id: 'update-2026-12-26-admin-tabs',
     kind: 'update',
     title: { zh: '管理页改为分类标签页', en: 'Admin page is now organized into tabs' },

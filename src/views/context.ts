@@ -5,6 +5,8 @@ import type {
   CheckinState,
   InviteCode,
   Lang,
+  PointAdjustment,
+  PointLedgerResponse,
   ShopState,
   ShopPromotion,
   SiteContent,
@@ -15,7 +17,7 @@ import type {
   Work,
 } from '../shared/types';
 
-export type AdminTab = 'content' | 'review' | 'operations' | 'permissions';
+export type AdminTab = 'content' | 'review' | 'points' | 'operations' | 'permissions';
 
 export interface ViewContext {
   content: SiteContent;
@@ -56,6 +58,12 @@ export interface ViewContext {
   announcementReads: Set<string>;
   /** 管理页当前分类标签 */
   adminTab: AdminTab;
+  /** 当前账号积分流水；未加载或不可用时为 null。 */
+  pointLedger: PointLedgerResponse | null;
+  pointLedgerError: boolean;
+  /** 管理页最近积分调整记录；未加载或不可用时为 null。 */
+  pointAdjustments: PointAdjustment[] | null;
+  pointAdjustmentsError: boolean;
   settings: Settings;
   lang: Lang;
   t: Translate;

@@ -8,6 +8,8 @@ import type {
   DiscussionReply,
   IconName,
   InviteCode,
+  PointAdjustment,
+  PointLedgerEntry,
   PromotionScope,
   ShopPromotion,
   ShopState,
@@ -24,6 +26,14 @@ import type {
   WorkLeaderboard,
   WorkLeaderboardEntry,
 } from '../../src/shared/types';
+import {
+  clearLoginFailures,
+  getLoginLock,
+  loginRateKeys,
+  LOGIN_ACCOUNT_POLICY,
+  LOGIN_IP_POLICY,
+  recordLoginFailure,
+} from './rate-limit';
 import {
   canAccessAdmin,
   canManageRoles,
@@ -401,6 +411,37 @@ async function handleRegister(request: Request, env: Env): Promise<Response> {
   });
 }
 
+function rateLimitResponse(
+  request: Request,
+  env: Env,
+  retryAfterMs: number,
+): Response {
+  const minutes = Math.max(1, Math.ceil(retryAfterMs / 60_000));
+  return jsonResponse(
+    request,
+    env,
+    { error: `尝试次数过多，请在约 ${minutes} 分钟后重试` },
+    429,
+    { 'Retry-After': String(Math.ceil(retryAfterMs / 1000)) },
+  );
+}
+
+async function failedLoginResponse(
+  request: Request,
+  env: Env,
+  keys: ReturnType<typeof loginRateKeys>,
+): Promise<Response> {
+  const [ipLock, accountLock] = await Promise.all([
+    recordLoginFailure(env, keys.ipKey, LOGIN_IP_POLICY),
+    recordLoginFailure(env, keys.accountKey, LOGIN_ACCOUNT_POLICY),
+  ]);
+  const lock = [ipLock, accountLock]
+    .filter((item): item is { retryAfterMs: number; lockedUntil: string } => item !== null)
+    .sort((a, b) => b.retryAfterMs - a.retryAfterMs)[0];
+  if (lock) return rateLimitResponse(request, env, lock.retryAfterMs);
+  return errorResponse(request, env, 401, '账号或密码错误');
+}
+
 async function handleLogin(request: Request, env: Env): Promise<Response> {
   const body = await readJson(request);
   if (!body) return errorResponse(request, env, 400, '请求格式错误');
@@ -408,6 +449,9 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
     text(body.identifier, 254) || text(body.email, 254) || text(body.inviteCode, 64);
   const password = typeof body.password === 'string' ? body.password : '';
   if (!identifier || !password) return errorResponse(request, env, 400, '请填写账号和密码');
+  const keys = loginRateKeys(request, identifier);
+  const lock = await getLoginLock(env, keys);
+  if (lock) return rateLimitResponse(request, env, lock.retryAfterMs);
 
   let row: UserRow | null = null;
   const inviteCode = normalizeInviteCode(identifier);
@@ -423,9 +467,14 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
       .bind(identifier.toLowerCase())
       .first<UserRow>();
   }
-  if (!row) return errorResponse(request, env, 401, '账号或密码错误');
+  if (!row) return failedLoginResponse(request, env, keys);
   const valid = await verifyPassword(password, row.password_hash);
-  if (!valid) return errorResponse(request, env, 401, '账号或密码错误');
+  if (!valid) return failedLoginResponse(request, env, keys);
+  try {
+    await clearLoginFailures(env, keys);
+  } catch (error) {
+    console.warn('clear login rate limits failed', error);
+  }
   if (isBanned(normalizeRole(row.access_role))) {
     const reason = row.ban_reason?.trim();
     const until = row.ban_expires_at ? `，封禁至 ${formatUtcMinute(row.ban_expires_at)}` : '';
@@ -442,6 +491,38 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
     request,
     env,
     { account: toAccount(row) },
+    200,
+    { 'Set-Cookie': sessionCookie(request, token) },
+  );
+}
+
+async function handleChangePassword(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const currentPassword = typeof body.currentPassword === 'string' ? body.currentPassword : '';
+  const newPassword = typeof body.newPassword === 'string' ? body.newPassword : '';
+  if (!currentPassword || !newPassword) {
+    return errorResponse(request, env, 400, '请填写当前密码和新密码');
+  }
+  if (newPassword.length < 8) return errorResponse(request, env, 400, '新密码至少 8 位');
+  if (newPassword.length > 128) return errorResponse(request, env, 400, '新密码过长');
+  if (currentPassword === newPassword) {
+    return errorResponse(request, env, 400, '新密码不能与当前密码相同');
+  }
+  const valid = await verifyPassword(currentPassword, user.password_hash);
+  if (!valid) return errorResponse(request, env, 400, '当前密码不正确');
+  const passwordHash = await hashPassword(newPassword);
+  await env.DB.prepare('UPDATE users SET password_hash = ? WHERE id = ?')
+    .bind(passwordHash, user.id)
+    .run();
+  await env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(user.id).run();
+  const token = await createSession(env, user.id);
+  return jsonResponse(
+    request,
+    env,
+    { ok: true },
     200,
     { 'Set-Cookie': sessionCookie(request, token) },
   );
@@ -1996,6 +2077,103 @@ async function handleSetAnnouncementPin(
   return jsonResponse(request, env, { announcement: mapAnnouncementRow(row) });
 }
 
+async function handleUpdateAnnouncement(
+  request: Request,
+  env: Env,
+  announcementId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限编辑公告');
+  }
+  const row = await env.DB.prepare('SELECT * FROM announcements WHERE id = ?')
+    .bind(announcementId)
+    .first<AnnouncementRow>();
+  if (!row) return errorResponse(request, env, 404, '公告不存在');
+  if (row.kind !== 'custom') {
+    return errorResponse(request, env, 400, '只有自定义公告可以编辑');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const title = text(body.title, 80);
+  const titleEn = text(body.titleEn, 80);
+  const content = text(body.body, MAX_ANNOUNCEMENT_BODY);
+  const contentEn = text(body.bodyEn, MAX_ANNOUNCEMENT_BODY);
+  if (!title) return errorResponse(request, env, 400, '请填写公告标题');
+  if (!content) return errorResponse(request, env, 400, '请填写公告内容');
+  const rawLinkUrl = text(body.linkUrl, 1000);
+  if (rawLinkUrl && !ANNOUNCEMENT_LINK_PATTERN.test(rawLinkUrl)) {
+    return errorResponse(request, env, 400, '跳转链接需以 http://、https:// 或 #/ 开头');
+  }
+  const linkLabel = text(body.linkLabel, 60);
+  const linkLabelEn = text(body.linkLabelEn, 60);
+  const pinned = body.pinned === true;
+  if (pinned) {
+    const pinnedCount = await env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM announcements WHERE pinned = 1 AND id != ?',
+    )
+      .bind(announcementId)
+      .first<{ n: number }>();
+    if (Number(pinnedCount?.n ?? 0) >= MAX_PINNED_ANNOUNCEMENTS) {
+      return errorResponse(request, env, 400, `最多置顶 ${MAX_PINNED_ANNOUNCEMENTS} 条公告`);
+    }
+  }
+  await env.DB.prepare(
+    `UPDATE announcements
+     SET title_zh = ?, title_en = ?, body_zh = ?, body_en = ?,
+         pinned = ?, link_url = ?, link_label_zh = ?, link_label_en = ?
+     WHERE id = ?`,
+  )
+    .bind(
+      title,
+      titleEn || title,
+      content,
+      contentEn || content,
+      pinned ? 1 : 0,
+      rawLinkUrl,
+      linkLabel,
+      linkLabelEn,
+      announcementId,
+    )
+    .run();
+  row.title_zh = title;
+  row.title_en = titleEn || title;
+  row.body_zh = content;
+  row.body_en = contentEn || content;
+  row.pinned = pinned ? 1 : 0;
+  row.link_url = rawLinkUrl;
+  row.link_label_zh = linkLabel;
+  row.link_label_en = linkLabelEn;
+  return jsonResponse(request, env, { announcement: mapAnnouncementRow(row) });
+}
+
+async function handleDeleteAnnouncement(
+  request: Request,
+  env: Env,
+  announcementId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限删除公告');
+  }
+  const row = await env.DB.prepare('SELECT id, kind FROM announcements WHERE id = ?')
+    .bind(announcementId)
+    .first<{ id: string; kind: string }>();
+  if (!row) return errorResponse(request, env, 404, '公告不存在');
+  if (row.kind !== 'custom') {
+    return errorResponse(request, env, 400, '只有自定义公告可以删除');
+  }
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM announcement_reads WHERE announcement_id = ?').bind(
+      announcementId,
+    ),
+    env.DB.prepare('DELETE FROM announcements WHERE id = ?').bind(announcementId),
+  ]);
+  return jsonResponse(request, env, { ok: true });
+}
+
 async function handleGetAnnouncementReads(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
@@ -2066,18 +2244,189 @@ async function getCheckinState(env: Env, userId: string): Promise<CheckinState> 
   };
 }
 
-/** 可用积分 = 签到累计积分 + 主题投稿分成收入 - 已消费积分。 */
+/** 可用积分 = 签到累计积分 + 主题投稿分成收入 - 已消费积分 + 作品接口积分变更 + 管理员调整。 */
 async function getAvailablePoints(env: Env, userId: string): Promise<number> {
   const row = await env.DB.prepare(
     `SELECT
        (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) +
        (SELECT COALESCE(SUM(amount), 0) FROM theme_earnings WHERE user_id = ?) -
        (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) +
-       (SELECT COALESCE(SUM(delta), 0) FROM work_point_logs WHERE user_id = ?) AS available`,
+       (SELECT COALESCE(SUM(delta), 0) FROM work_point_logs WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(delta), 0) FROM point_adjustments WHERE user_id = ?) AS available`,
   )
-    .bind(userId, userId, userId, userId)
+    .bind(userId, userId, userId, userId, userId)
     .first<{ available: number }>();
   return Math.max(0, Number(row?.available ?? 0));
+}
+
+async function handleGetPointLedger(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const [checkins, earnings, purchases, workLogs, adjustments, customThemes] =
+    await Promise.all([
+      env.DB.prepare(
+        'SELECT id, points, created_at FROM check_ins WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
+      )
+        .bind(user.id)
+        .all<{ id: string; points: number; created_at: string }>(),
+      env.DB.prepare(
+        'SELECT id, theme_id, amount, created_at FROM theme_earnings WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
+      )
+        .bind(user.id)
+        .all<{ id: string; theme_id: string; amount: number; created_at: string }>(),
+      env.DB.prepare(
+        'SELECT theme_id, price_paid, unlocked_at FROM user_themes WHERE user_id = ? ORDER BY unlocked_at DESC LIMIT 200',
+      )
+        .bind(user.id)
+        .all<{ theme_id: string; price_paid: number; unlocked_at: string }>(),
+      env.DB.prepare(
+        'SELECT id, delta, reason, created_at FROM work_point_logs WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
+      )
+        .bind(user.id)
+        .all<{ id: string; delta: number; reason: string; created_at: string }>(),
+      env.DB.prepare(
+        'SELECT id, delta, reason, created_by, created_at FROM point_adjustments WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
+      )
+        .bind(user.id)
+        .all<{
+          id: string;
+          delta: number;
+          reason: string;
+          created_by: string;
+          created_at: string;
+        }>(),
+      env.DB.prepare('SELECT id, name, name_en FROM custom_themes').all<{
+        id: string;
+        name: string;
+        name_en: string;
+      }>(),
+    ]);
+  const themeNames = new Map<string, string>();
+  for (const theme of builtinThemeCatalog()) {
+    themeNames.set(theme.id, theme.name.zh || theme.name.en);
+  }
+  for (const theme of customThemes.results ?? []) {
+    themeNames.set(theme.id, theme.name || theme.name_en || theme.id);
+  }
+  const entries: PointLedgerEntry[] = [
+    ...(checkins.results ?? []).map((row) => ({
+      id: `checkin:${row.id}`,
+      type: 'checkin' as const,
+      delta: Number(row.points),
+      reason: '每日签到',
+      createdAt: row.created_at,
+    })),
+    ...(earnings.results ?? []).map((row) => ({
+      id: `earning:${row.id}`,
+      type: 'theme_earning' as const,
+      delta: Number(row.amount),
+      reason: `主题分成：${themeNames.get(row.theme_id) ?? row.theme_id}`,
+      createdAt: row.created_at,
+    })),
+    ...(purchases.results ?? []).map((row) => ({
+      id: `purchase:${row.theme_id}:${row.unlocked_at}`,
+      type: 'theme_purchase' as const,
+      delta: -Number(row.price_paid),
+      reason: `兑换主题：${themeNames.get(row.theme_id) ?? row.theme_id}`,
+      createdAt: row.unlocked_at,
+    })),
+    ...(workLogs.results ?? []).map((row) => ({
+      id: `work:${row.id}`,
+      type: 'work_points' as const,
+      delta: Number(row.delta),
+      reason: row.reason,
+      createdAt: row.created_at,
+    })),
+    ...(adjustments.results ?? []).map((row) => ({
+      id: `adjust:${row.id}`,
+      type: 'admin_adjustment' as const,
+      delta: Number(row.delta),
+      reason: `管理员调整：${row.reason}（@${row.created_by}）`,
+      createdAt: row.created_at,
+    })),
+  ].sort(
+    (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
+  );
+  const available = await getAvailablePoints(env, user.id);
+  return jsonResponse(request, env, { available, entries: entries.slice(0, 300) });
+}
+
+async function handleGetPointAdjustments(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限查看积分调整');
+  }
+  const result = await env.DB.prepare(
+    `SELECT a.id, a.delta, a.reason, a.created_by, a.created_at, u.handle
+     FROM point_adjustments a JOIN users u ON u.id = a.user_id
+     ORDER BY a.created_at DESC LIMIT 100`,
+  ).all<{
+    id: string;
+    delta: number;
+    reason: string;
+    created_by: string;
+    created_at: string;
+    handle: string;
+  }>();
+  const adjustments: PointAdjustment[] = (result.results ?? []).map((row) => ({
+    id: row.id,
+    handle: row.handle,
+    delta: Number(row.delta),
+    reason: row.reason,
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+  }));
+  return jsonResponse(request, env, { adjustments });
+}
+
+async function handleAdjustPoints(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限调整积分');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const handle = text(body.handle, 40).toLowerCase();
+  const reason = text(body.reason, 200);
+  const delta = body.delta;
+  if (!handle) return errorResponse(request, env, 400, '请填写账号用户名');
+  if (!reason) return errorResponse(request, env, 400, '请填写调整原因');
+  if (
+    typeof delta !== 'number' ||
+    !Number.isInteger(delta) ||
+    delta === 0 ||
+    Math.abs(delta) > 1_000_000
+  ) {
+    return errorResponse(request, env, 400, '积分调整量需为非零整数，且绝对值不超过 1000000');
+  }
+  const target = await env.DB.prepare('SELECT id, handle FROM users WHERE handle = ?')
+    .bind(handle)
+    .first<{ id: string; handle: string }>();
+  if (!target) return errorResponse(request, env, 404, '账号不存在');
+  const current = await getAvailablePoints(env, target.id);
+  if (current + delta < 0) {
+    return errorResponse(request, env, 400, '调整后积分不能为负');
+  }
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    `INSERT INTO point_adjustments (id, user_id, delta, reason, created_by, created_at)
+     VALUES (?, ?, ?, ?, ?, ?)`,
+  )
+    .bind(id, target.id, delta, reason, user.handle, now)
+    .run();
+  const available = await getAvailablePoints(env, target.id);
+  const adjustment: PointAdjustment = {
+    id,
+    handle: target.handle,
+    delta,
+    reason,
+    createdBy: user.handle,
+    createdAt: now,
+  };
+  return jsonResponse(request, env, { adjustment, available }, 201);
 }
 
 const CUSTOM_THEME_SELECT = `SELECT t.*, u.handle AS author_handle
@@ -2668,6 +3017,11 @@ export default {
         return handleLogout(request, env);
       }
 
+      if (pathname === '/api/auth/password') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleChangePassword(request, env);
+      }
+
       if (pathname === '/api/invite-codes') {
         if (method === 'GET') return handleListInviteCodes(request, env);
         if (method === 'POST') return handleCreateInviteCode(request, env);
@@ -2733,10 +3087,42 @@ export default {
         return handleSetAnnouncementPin(request, env, announcementId);
       }
 
+      const announcementMatch = /^\/api\/announcements\/([^/]+)$/.exec(pathname);
+      if (announcementMatch) {
+        let announcementId = announcementMatch[1];
+        try {
+          announcementId = decodeURIComponent(announcementId);
+        } catch {
+          // keep raw segment
+        }
+        if (method === 'POST') {
+          return handleUpdateAnnouncement(request, env, announcementId);
+        }
+        if (method === 'DELETE') {
+          return handleDeleteAnnouncement(request, env, announcementId);
+        }
+        return methodNotAllowed(request, env);
+      }
+
       if (pathname === '/api/checkin') {
         if (method === 'GET') return handleGetCheckin(request, env);
         if (method === 'POST') return handleCheckIn(request, env);
         return methodNotAllowed(request, env);
+      }
+
+      if (pathname === '/api/points/ledger') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleGetPointLedger(request, env);
+      }
+
+      if (pathname === '/api/points/adjustments') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleGetPointAdjustments(request, env);
+      }
+
+      if (pathname === '/api/points/adjust') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleAdjustPoints(request, env);
       }
 
       if (pathname === '/api/shop') {

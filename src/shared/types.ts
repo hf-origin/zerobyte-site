@@ -378,6 +378,11 @@ export interface LoginInput {
   password: string;
 }
 
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}
+
 export interface InviteCode {
   id: string;
   code: string;
@@ -454,6 +459,50 @@ export interface CheckinState {
 export interface CheckinResponse {
   checkin: CheckinState;
   earned?: number;
+}
+
+export type PointLedgerType =
+  | 'checkin'
+  | 'theme_earning'
+  | 'theme_purchase'
+  | 'work_points'
+  | 'admin_adjustment';
+
+export interface PointLedgerEntry {
+  id: string;
+  type: PointLedgerType;
+  delta: number;
+  reason: string;
+  createdAt: string;
+}
+
+export interface PointLedgerResponse {
+  available: number;
+  entries: PointLedgerEntry[];
+}
+
+export interface PointAdjustment {
+  id: string;
+  handle: string;
+  delta: number;
+  reason: string;
+  createdBy: string;
+  createdAt: string;
+}
+
+export interface AdjustPointsInput {
+  handle: string;
+  delta: number;
+  reason: string;
+}
+
+export interface AdjustPointsResponse {
+  adjustment: PointAdjustment;
+  available: number;
+}
+
+export interface PointAdjustmentListResponse {
+  adjustments: PointAdjustment[];
 }
 
 /** 积分商店状态：points 为可用积分（已获得减去已消费）。 */
