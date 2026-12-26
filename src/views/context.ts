@@ -3,6 +3,7 @@ import type { Translate } from '../i18n';
 import type {
   Account,
   CheckinState,
+  HomeNotification,
   Hunt,
   InviteCode,
   Lang,
@@ -63,6 +64,8 @@ export interface ViewContext {
   inviteCodesError: boolean;
   /** 当前用户已读公告 id 集合（登录账号来自服务端，访客来自本地） */
   announcementReads: Set<string>;
+  /** 首页通知（仅未读项；由应用层按阅读状态计算） */
+  notifications: HomeNotification[];
   /** 管理页当前分类标签 */
   adminTab: AdminTab;
   /** 当前账号积分流水；未加载或不可用时为 null。 */
@@ -71,10 +74,10 @@ export interface ViewContext {
   /** 管理页最近积分调整记录；未加载或不可用时为 null。 */
   pointAdjustments: PointAdjustment[] | null;
   pointAdjustmentsError: boolean;
-  /** 当前可见的找一找活动（含当前用户进度） */
+  /** 当前可见的活动（含当前用户进度） */
   hunts: Hunt[] | null;
   huntsError: boolean;
-  /** 管理端全部找一找活动 */
+  /** 管理端全部活动 */
   adminHunts: Hunt[] | null;
   adminHuntsError: boolean;
   settings: Settings;

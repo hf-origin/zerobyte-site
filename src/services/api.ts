@@ -835,13 +835,13 @@ export class HttpContentApi implements ContentApi {
 
   async getHunts(): Promise<Hunt[]> {
     const payload = await requestJson<HuntListResponse>(this.baseUrl, '/api/hunts');
-    if (!Array.isArray(payload?.hunts)) throw new ApiError(500, '找一找活动响应异常');
+    if (!Array.isArray(payload?.hunts)) throw new ApiError(500, '活动响应异常');
     return payload.hunts;
   }
 
   async getAdminHunts(): Promise<Hunt[]> {
     const payload = await requestJson<HuntListResponse>(this.baseUrl, '/api/hunts/admin');
-    if (!Array.isArray(payload?.hunts)) throw new ApiError(500, '找一找活动响应异常');
+    if (!Array.isArray(payload?.hunts)) throw new ApiError(500, '活动响应异常');
     return payload.hunts;
   }
 
@@ -850,7 +850,7 @@ export class HttpContentApi implements ContentApi {
       method: 'POST',
       body: JSON.stringify(input),
     });
-    if (!payload?.hunt) throw new ApiError(500, '找一找活动响应异常');
+    if (!payload?.hunt) throw new ApiError(500, '活动响应异常');
     return payload.hunt;
   }
 
@@ -876,7 +876,7 @@ export class HttpContentApi implements ContentApi {
       `/api/hunts/${encodeURIComponent(huntId)}/targets/${encodeURIComponent(targetId)}/find`,
       { method: 'POST' },
     );
-    if (!payload?.hunt) throw new ApiError(500, '找一找活动响应异常');
+    if (!payload?.hunt) throw new ApiError(500, '活动响应异常');
     return payload;
   }
 

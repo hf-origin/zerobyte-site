@@ -311,6 +311,7 @@ export function mapCustomThemeCatalogItem(row: CustomThemeRow): ThemeCatalogItem
     custom: true,
     author: row.author_handle,
     spec,
+    publishedAt: row.reviewed_at || row.created_at,
   };
 }
 

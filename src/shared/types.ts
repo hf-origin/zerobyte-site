@@ -103,6 +103,8 @@ export interface ThemeCatalogItem {
   promotionEndsAt?: string;
   /** 仅能通过活动奖励获得，不能免费使用或积分兑换 */
   rewardOnly?: boolean;
+  /** 用户投稿主题通过审核上线的时间（ISO） */
+  publishedAt?: string;
 }
 
 export type PromotionScope = 'all' | 'selected';
@@ -196,6 +198,25 @@ export interface AnnouncementLink {
   url: string;
   /** 链接按钮文字；缺省显示“查看详情” */
   label?: Localized;
+}
+
+export type HomeNotificationKind =
+  | 'announcement'
+  | 'checkin'
+  | 'theme'
+  | 'ticket'
+  | 'points'
+  | 'discussion';
+
+export interface HomeNotification {
+  id: string;
+  kind: HomeNotificationKind;
+  title: string;
+  body: string;
+  href: string;
+  createdAt: string;
+  /** 关联对象 id（公告/主题/工单/积分流水/讨论） */
+  ref?: string;
 }
 
 export type WorkReviewStatus = 'approved' | 'pending' | 'rejected';

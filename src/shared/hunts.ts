@@ -11,7 +11,8 @@ export function normalizeHuntPlacement(value: string): string | null {
   if (raw === HUNT_RANDOM_PLACEMENT) return HUNT_RANDOM_PLACEMENT;
   if (!/^#\/\S*$/.test(raw)) return null;
   if (raw.length > 300) return null;
-  const normalized = raw.length > 2 && raw.endsWith('/') ? raw.replace(/\/+$/, '') : raw;
+  let normalized = raw.length > 2 && raw.endsWith('/') ? raw.replace(/\/+$/, '') : raw;
+  if (normalized === '#/hunts') normalized = '#/activities';
   if (isSpecificWorkPage(normalized)) return null;
   return normalized;
 }
@@ -27,10 +28,11 @@ export function normalizeHuntPath(value: string): string {
   if (!path.startsWith('#')) path = `#${path}`;
   if (path.length > 2 && path.endsWith('/')) path = path.replace(/\/+$/, '');
   if (path === '#/') path = '#/home';
+  if (path === '#/hunts') path = '#/activities';
   return path;
 }
 
-/** 是否指向某个具体作品（作品详情、游玩、编辑页）；找一找目标不允许放在这些页面。 */
+/** 是否指向某个具体作品（作品详情、游玩、编辑页）；活动目标不允许放在这些页面。 */
 export function isSpecificWorkPage(value: string): boolean {
   const path = normalizeHuntPath(value);
   const match = /^#\/works\/([^/?#]+)(?:\/.*)?$/.exec(path);
@@ -56,7 +58,7 @@ export function buildHuntRandomPool(
   const pool = [
     '#/home',
     '#/announcements',
-    '#/hunts',
+    '#/activities',
     '#/works',
     '#/discussions',
     '#/tickets',

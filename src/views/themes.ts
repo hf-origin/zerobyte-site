@@ -76,7 +76,7 @@ export function renderThemePreview(ctx: ViewContext): ViewResult {
       : `<button type="button" class="primary-button" data-theme-apply="${escapeHtml(theme.id)}" data-preview-apply="true">${escapeHtml(t('shop.use'))}</button>`
     : theme.rewardOnly
       ? currentAccount
-        ? `<a class="primary-button" href="#/hunts">${escapeHtml(t('shop.goHunts'))}</a>`
+        ? `<a class="primary-button" href="#/activities">${escapeHtml(t('shop.goHunts'))}</a>`
         : `<a class="primary-button" href="#/login">${escapeHtml(t('shop.loginToRedeem'))}</a>`
       : '';
   const adminLink =

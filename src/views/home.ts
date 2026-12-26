@@ -1,26 +1,56 @@
 import { escapeHtml } from '../lib/html';
-import { compareAnnouncementsForDisplay, withAnnouncementNumbers } from '../shared/announcements';
+import type { MessageKey } from '../i18n';
+import { icon } from '../components/icons';
+import type { HomeNotificationKind, IconName } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
-import { renderAnnouncementCard, renderAnnouncementTabs } from './announcements';
 
-function renderAnnouncements(ctx: ViewContext): string {
-  const { content, t, announcementReads } = ctx;
-  const unreadItems = withAnnouncementNumbers(content.announcements ?? [])
-    .filter((announcement) => !announcementReads.has(announcement.id))
-    .sort(compareAnnouncementsForDisplay);
-  const cards = unreadItems
-    .map((announcement) => renderAnnouncementCard(announcement, ctx, { read: false }))
+const NOTIFICATION_ICONS: Record<HomeNotificationKind, IconName> = {
+  announcement: 'bell',
+  checkin: 'star',
+  theme: 'palette',
+  ticket: 'ticket',
+  points: 'card',
+  discussion: 'comments',
+};
+
+const NOTIFICATION_KIND_KEYS: Record<HomeNotificationKind, MessageKey> = {
+  announcement: 'notifications.kind.announcement',
+  checkin: 'notifications.kind.checkin',
+  theme: 'notifications.kind.theme',
+  ticket: 'notifications.kind.ticket',
+  points: 'notifications.kind.points',
+  discussion: 'notifications.kind.discussion',
+};
+
+function renderNotifications(ctx: ViewContext): string {
+  const { notifications, t } = ctx;
+  const items = notifications
+    .map((notification) => {
+      const content = `<span class="notification-icon">${icon(NOTIFICATION_ICONS[notification.kind])}</span>
+        <span class="notification-content">
+          <span class="notification-head">
+            <span class="notification-title">${escapeHtml(notification.title)}</span>
+            <span class="notification-kind">${escapeHtml(t(NOTIFICATION_KIND_KEYS[notification.kind]))}</span>
+          </span>
+          <span class="notification-body">${escapeHtml(notification.body)}</span>
+          ${notification.createdAt ? `<time class="notification-time" datetime="${escapeHtml(notification.createdAt)}">${escapeHtml(notification.createdAt.slice(0, 16).replace('T', ' '))}</time>` : ''}
+        </span>
+        <span class="notification-unread" aria-hidden="true"></span>`;
+      if (notification.kind === 'checkin') {
+        return `<button type="button" class="notification-item notification-item-checkin" data-notification-action="checkin" data-notification-kind="checkin">${content}</button>`;
+      }
+      return `<a class="notification-item" href="${escapeHtml(notification.href)}" data-notification-kind="${escapeHtml(notification.kind)}"${notification.ref ? ` data-notification-ref="${escapeHtml(notification.ref)}"` : ''}>${content}</a>`;
+    })
     .join('');
-  return `<section class="announcements" aria-labelledby="announcements-title">
+  return `<section class="announcements notifications" aria-labelledby="notifications-title">
     <div class="announcements-head">
       <div class="announcements-title-row">
-        <h2 class="announcements-heading" id="announcements-title">${escapeHtml(t('announcements.title'))}</h2>
-        <a class="text-link announcement-all-link" href="#/announcements">${escapeHtml(t('announcements.viewAll'))}</a>
+        <h2 class="announcements-heading" id="notifications-title">${escapeHtml(t('notifications.title'))}</h2>
+        <span class="notifications-count">${escapeHtml(t('notifications.unreadCount', { count: notifications.length }))}</span>
       </div>
-      <div class="announcement-tabs" role="group" aria-label="${escapeHtml(t('announcements.filterLabel'))}">${renderAnnouncementTabs(ctx)}</div>
+      <a class="text-link announcement-all-link" href="#/announcements">${escapeHtml(t('notifications.viewAnnouncements'))}</a>
     </div>
-    <div class="announcement-list">${cards}</div>
-    <p class="announcement-empty" hidden>${escapeHtml(t('announcements.emptyUnread'))} <a class="text-link" href="#/announcements">${escapeHtml(t('announcements.viewAll'))}</a></p>
+    ${items ? `<div class="announcement-list notification-list">${items}</div>` : `<p class="announcement-empty">${escapeHtml(t('notifications.empty'))} <a class="text-link" href="#/announcements">${escapeHtml(t('announcements.viewAll'))}</a></p>`}
   </section>`;
 }
 
@@ -80,7 +110,7 @@ export function renderHome(ctx: ViewContext): ViewResult {
         </div>
       </div>
       <div class="home-bottom">
-        ${renderAnnouncements(ctx)}
+        ${renderNotifications(ctx)}
         ${renderCheckin(ctx)}
       </div>
     </div>`,

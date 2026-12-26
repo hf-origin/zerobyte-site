@@ -7,6 +7,20 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-26-activities-notifications',
+    kind: 'update',
+    title: {
+      zh: '「找一找」改为「活动」，商店优惠并入活动，首页新增通知',
+      en: 'Scavenger hunt becomes Activities, shop promotions merge into Activities, and home gets notifications',
+    },
+    body: {
+      zh: '侧边栏和页面中的「找一找」已统一改名为「活动」（#/activities，旧地址 #/hunts 会自动跳转）。商店优惠公告已并入活动页，管理页「活动」标签中可同时管理活动与商店优惠。首页原「公告」面板改为「通知」，只显示未读项：未读公告、签到提醒、新主题上线、工单推进、积分变更，以及自己发起的讨论收到的新回复；点击通知或阅读对应页面会清除已读。',
+      en: 'The Scavenger Hunt entry and page are now called Activities (#/activities; the old #/hunts address redirects automatically). Shop promotion announcements are merged into the Activities page, and the admin Activities tab manages both activities and shop promotions. The home announcement panel is now Notifications and shows only unread items: unread announcements, check-in reminders, new themes, ticket updates, points changes and new replies to discussions you started. Clicking a notification or visiting the relevant page clears the unread state.',
+    },
+    author: 'system',
+    createdAt: '2026-12-26T09:36:00.000Z',
+  },
+  {
     id: 'update-2026-12-26-hunts-exclude-work-pages',
     kind: 'update',
     title: { zh: '找一找不再出现在具体作品页面', en: 'Scavenger hunt targets no longer appear on specific work pages' },

@@ -768,8 +768,8 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
     content: `${renderWorksSection(ctx)}${renderDiscussionsSection(ctx)}`,
     review: `${renderWorkReviewSection(ctx)}${renderThemeReviewSection(ctx)}`,
     points: renderPointsAdminSection(ctx),
-    hunts: renderHuntsAdminSection(ctx),
-    operations: `${renderPromotionSection(ctx)}${renderInviteSection(ctx)}${renderAnnouncementSection(ctx)}`,
+    hunts: `${renderHuntsAdminSection(ctx)}${renderPromotionSection(ctx)}`,
+    operations: `${renderInviteSection(ctx)}${renderAnnouncementSection(ctx)}`,
     permissions: includeRoles ? renderRoleSection(ctx) : '',
   };
   return {

@@ -55,7 +55,7 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
   } else if (!currentAccount) {
     action = `<a class="primary-button small" href="#/login">${escapeHtml(t('shop.loginToRedeem'))}</a>`;
   } else if (theme.rewardOnly) {
-    action = `<a class="primary-button small" href="#/hunts">${escapeHtml(t('shop.goHunts'))}</a>`;
+    action = `<a class="primary-button small" href="#/activities">${escapeHtml(t('shop.goHunts'))}</a>`;
   } else if (shop && theme.price > 0 && shop.points >= theme.price) {
     action = `<button type="button" class="primary-button small" data-redeem-theme="${theme.id}">${escapeHtml(t('shop.redeem'))} · ${escapeHtml(price)}</button>`;
   } else if (shop) {

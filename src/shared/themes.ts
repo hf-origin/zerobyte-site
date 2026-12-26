@@ -241,8 +241,8 @@ export const THEME_ITEMS: readonly ThemeItem[] = [
     id: 'newyear2027',
     name: { zh: '喜迎2027', en: 'Hello 2027' },
     description: {
-      zh: '红金新年配色、烟花与星火背景、2027 主题徽标和新年图标集；完成「找一找」活动后解锁使用。',
-      en: 'A red-and-gold New Year palette, fireworks and starlight, a 2027 emblem and a New Year icon set — unlocked by completing a Scavenger Hunt.',
+      zh: '红金新年配色、烟花与星火背景、2027 主题徽标和新年图标集；完成「活动」中的任务后解锁使用。',
+      en: 'A red-and-gold New Year palette, fireworks and starlight, a 2027 emblem and a New Year icon set — unlocked by completing an activity.',
     },
     price: 0,
     iconSet: 'newyear',

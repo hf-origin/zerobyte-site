@@ -22,7 +22,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     iconName: 'bell',
     labelKey: 'nav.announcements',
   },
-  { key: 'hunts', href: '#/hunts', iconName: 'star', labelKey: 'nav.hunts' },
+  { key: 'hunts', href: '#/activities', iconName: 'star', labelKey: 'nav.hunts' },
   { key: 'works', href: '#/works', iconName: 'folder', labelKey: 'nav.works' },
   { key: 'discussions', href: '#/discussions', iconName: 'comments', labelKey: 'nav.discussions' },
   { key: 'tickets', href: '#/tickets', iconName: 'ticket', labelKey: 'nav.tickets' },

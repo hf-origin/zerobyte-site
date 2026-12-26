@@ -96,6 +96,8 @@ export function parseRoute(hash: string): Route {
       return id ? { name: 'announcement', id } : { name: 'announcements' };
     case 'hunts':
       return id ? { name: 'notFound' } : { name: 'hunts' };
+    case 'activities':
+      return id ? { name: 'notFound' } : { name: 'hunts' };
     case 'profile':
       return id ? { name: 'notFound' } : { name: 'profile' };
     case 'points':

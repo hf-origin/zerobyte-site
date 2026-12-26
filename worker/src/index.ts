@@ -3100,12 +3100,14 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
 
 async function handleListPromotions(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
-  if (!user) return errorResponse(request, env, 401, '请先登录');
-  if (!canAccessAdmin(normalizeRole(user.access_role))) {
-    return errorResponse(request, env, 403, '没有权限管理商店优惠');
-  }
   const rows = await getPromotionRows(env);
-  return jsonResponse(request, env, { promotions: rows.map(mapPromotionRow) });
+  const isAdmin = Boolean(
+    user && canAccessAdmin(normalizeRole(user.access_role)),
+  );
+  const visible = isAdmin
+    ? rows
+    : rows.filter((row) => isPromotionActive(row, new Date().toISOString()));
+  return jsonResponse(request, env, { promotions: visible.map(mapPromotionRow) });
 }
 
 async function handleCreatePromotion(request: Request, env: Env): Promise<Response> {

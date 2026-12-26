@@ -13,15 +13,19 @@ import {
 import type {
   Account,
   CheckinState,
+  HomeNotification,
+  HomeNotificationKind,
   Hunt,
   HuntTargetType,
   IconName,
   PointAdjustment,
+  PointLedgerType,
   PointLedgerResponse,
   SetRoleInput,
   SiteContent,
 } from '../shared/types';
 import { builtinThemeCatalog } from '../shared/themes';
+import { compareAnnouncementsForDisplay, withAnnouncementNumbers } from '../shared/announcements';
 import type {
   ShopState,
   ShopPromotion,
@@ -39,7 +43,6 @@ import { resolveView } from '../views';
 import type { AdminTab } from '../views/context';
 import { submissionAsTheme } from '../views/themes';
 import { canAccessAdmin } from '../shared/roles';
-import { withAnnouncementNumbers } from '../shared/announcements';
 import {
   HUNT_RANDOM_SALT,
   buildHuntRandomPool,
@@ -182,6 +185,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let huntsError = false;
   let adminHunts: Hunt[] | null = null;
   let adminHuntsError = false;
+  let notifications: HomeNotification[] = [];
+  let notificationSeen: NotificationSeenState = createNotificationSeenState();
+  let notificationSeenKey = '';
   const adminListState: Record<string, { query: string; page: number }> = {};
 
   async function refreshAnnouncementReads(): Promise<void> {
@@ -209,6 +215,302 @@ export async function startApp(root: HTMLElement): Promise<void> {
     } else {
       saveGuestAnnouncementReads(announcementReads);
     }
+  }
+
+  function loadNotificationSeenState(): void {
+    if (!currentAccount) {
+      notificationSeen = createNotificationSeenState();
+      notificationSeenKey = '';
+      return;
+    }
+    notificationSeenKey = `${NOTIFICATION_STATE_PREFIX}${currentAccount.id ?? currentAccount.handle}`;
+    let raw: string | null = null;
+    try {
+      raw = window.localStorage.getItem(notificationSeenKey);
+    } catch {
+      raw = null;
+    }
+    notificationSeen = parseNotificationSeenState(raw);
+  }
+
+  function saveNotificationSeenState(): void {
+    if (!notificationSeenKey) return;
+    try {
+      window.localStorage.setItem(notificationSeenKey, JSON.stringify(notificationSeen));
+    } catch {
+      // localStorage 不可用时忽略
+    }
+  }
+
+  function addSeenId(list: string[], value: string): boolean {
+    if (!value || list.includes(value)) return false;
+    list.push(value);
+    return true;
+  }
+
+  function ensureNotificationBaselines(): void {
+    if (!currentAccount) return;
+    let changed = false;
+    const addBaseline = (name: string): void => {
+      if (!notificationSeen.baselined.includes(name)) {
+        notificationSeen.baselined.push(name);
+        changed = true;
+      }
+    };
+    if (!notificationSeen.baselined.includes('themes')) {
+      for (const theme of themes) {
+        if (addSeenId(notificationSeen.seenThemeIds, theme.id)) changed = true;
+      }
+      addBaseline('themes');
+    }
+    if (!notificationSeen.baselined.includes('discussions')) {
+      for (const discussion of content.discussions) {
+        if (discussion.author !== currentAccount.handle) continue;
+        for (const reply of discussion.repliesList) {
+          if (addSeenId(notificationSeen.seenReplyIds, reply.id)) changed = true;
+        }
+      }
+      addBaseline('discussions');
+    }
+    if (!notificationSeen.baselined.includes('tickets') && tickets !== null) {
+      for (const ticket of tickets) {
+        if (ticket.author !== currentAccount.handle) continue;
+        if (notificationSeen.seenTicketUpdates[ticket.id] !== ticket.updatedAt) {
+          notificationSeen.seenTicketUpdates[ticket.id] = ticket.updatedAt;
+          changed = true;
+        }
+      }
+      addBaseline('tickets');
+    }
+    if (!notificationSeen.baselined.includes('points') && pointLedger !== null) {
+      for (const entry of pointLedger.entries) {
+        if (addSeenId(notificationSeen.seenPointIds, entry.id)) changed = true;
+      }
+      addBaseline('points');
+    }
+    if (changed) saveNotificationSeenState();
+  }
+
+  function markNotificationRouteReads(): void {
+    if (!currentAccount) return;
+    const handle = currentAccount.handle;
+    let changed = false;
+    const addTheme = (id: string): void => {
+      if (addSeenId(notificationSeen.seenThemeIds, id)) changed = true;
+    };
+    const markTicket = (ticket: { id: string; updatedAt: string }): void => {
+      if (notificationSeen.seenTicketUpdates[ticket.id] !== ticket.updatedAt) {
+        notificationSeen.seenTicketUpdates[ticket.id] = ticket.updatedAt;
+        changed = true;
+      }
+    };
+    if (route.name === 'shop') {
+      for (const theme of themes) addTheme(theme.id);
+    } else if (route.name === 'themePreview' && previewTheme) {
+      addTheme(previewTheme.id);
+    }
+    if (route.name === 'tickets' && tickets) {
+      for (const ticket of tickets) {
+        if (ticket.author === handle) markTicket(ticket);
+      }
+    } else if (route.name === 'ticket' && ticket && ticket.author === handle) {
+      markTicket(ticket);
+    }
+    if (route.name === 'points' && pointLedger) {
+      for (const entry of pointLedger.entries) {
+        if (addSeenId(notificationSeen.seenPointIds, entry.id)) changed = true;
+      }
+    }
+    if (route.name === 'discussion') {
+      const discussionId = route.id;
+      const discussion = content.discussions.find((item) => item.id === discussionId);
+      if (discussion && discussion.author === handle) {
+        for (const reply of discussion.repliesList) {
+          if (addSeenId(notificationSeen.seenReplyIds, reply.id)) changed = true;
+        }
+      }
+    }
+    if (changed) saveNotificationSeenState();
+  }
+
+  function markNotificationSeen(element: HTMLElement): void {
+    if (!currentAccount) return;
+    const handle = currentAccount.handle;
+    const kind = element.dataset.notificationKind as HomeNotificationKind | undefined;
+    const ref = element.dataset.notificationRef ?? '';
+    if (!kind) return;
+    let changed = false;
+    if (kind === 'announcement' && ref) {
+      void markAnnouncementRead(ref);
+    } else if (kind === 'theme' && ref) {
+      if (addSeenId(notificationSeen.seenThemeIds, ref)) changed = true;
+    } else if (kind === 'points' && ref) {
+      if (addSeenId(notificationSeen.seenPointIds, ref)) changed = true;
+    } else if (kind === 'ticket' && ref) {
+      const ticket = tickets?.find((item) => item.id === ref);
+      if (ticket && notificationSeen.seenTicketUpdates[ticket.id] !== ticket.updatedAt) {
+        notificationSeen.seenTicketUpdates[ticket.id] = ticket.updatedAt;
+        changed = true;
+      }
+    } else if (kind === 'discussion' && ref) {
+      const discussion = content.discussions.find(
+        (item) => item.id === ref && item.author === handle,
+      );
+      if (discussion) {
+        for (const reply of discussion.repliesList) {
+          if (addSeenId(notificationSeen.seenReplyIds, reply.id)) changed = true;
+        }
+      }
+    }
+    if (changed) saveNotificationSeenState();
+  }
+
+  function notificationExcerpt(text: string): string {
+    const plain = text
+      .replace(/\[([^\]]+)\]\((?:#\/|https?:\/\/)[^)]*\)/g, '$1')
+      .replace(/\s+/g, ' ')
+      .trim();
+    return plain.length > 160 ? `${plain.slice(0, 160)}…` : plain;
+  }
+
+  function buildHomeNotifications(t: Translate, lang: 'zh' | 'en'): HomeNotification[] {
+    const list: HomeNotification[] = [];
+    const handle = currentAccount?.handle ?? null;
+    const localized = (value: { zh: string; en: string }): string =>
+      value[lang] || value.zh || value.en;
+    const unreadAnnouncements = withAnnouncementNumbers(content.announcements ?? [])
+      .filter((announcement) => !announcementReads.has(announcement.id))
+      .sort(compareAnnouncementsForDisplay);
+    for (const announcement of unreadAnnouncements) {
+      list.push({
+        id: `announcement:${announcement.id}`,
+        kind: 'announcement',
+        title: localized(announcement.title),
+        body: notificationExcerpt(localized(announcement.body)),
+        href: `#/announcements/${encodeURIComponent(announcement.id)}`,
+        createdAt: announcement.createdAt,
+        ref: announcement.id,
+      });
+    }
+    let checkinNotification: HomeNotification | null = null;
+    if (currentAccount && checkinState && !checkinState.checkedInToday) {
+      checkinNotification = {
+        id: 'checkin:today',
+        kind: 'checkin',
+        title: t('notifications.checkinTitle'),
+        body: t('notifications.checkinBody', { points: checkinState.checkInPoints }),
+        href: '#/home',
+        createdAt: '',
+      };
+    }
+    if (currentAccount) {
+      for (const theme of themes) {
+        if (notificationSeen.seenThemeIds.includes(theme.id)) continue;
+        list.push({
+          id: `theme:${theme.id}`,
+          kind: 'theme',
+          title: t('notifications.themeTitle', { name: localized(theme.name) }),
+          body: localized(theme.description) || t('notifications.themeBody'),
+          href: `#/themes/preview/${encodeURIComponent(theme.id)}`,
+          createdAt: theme.publishedAt ?? '',
+          ref: theme.id,
+        });
+      }
+    }
+    if (handle && tickets) {
+      for (const ticket of tickets) {
+        if (ticket.author !== handle) continue;
+        if (notificationSeen.seenTicketUpdates[ticket.id] === ticket.updatedAt) continue;
+        list.push({
+          id: `ticket:${ticket.id}:${ticket.updatedAt}`,
+          kind: 'ticket',
+          title: t('notifications.ticketTitle', { title: ticket.title }),
+          body: t('notifications.ticketBody', {
+            status: t(TICKET_STATUS_MESSAGE_KEYS[ticket.status]),
+            replies: ticket.replies,
+          }),
+          href: `#/tickets/${encodeURIComponent(ticket.id)}`,
+          createdAt: ticket.updatedAt,
+          ref: ticket.id,
+        });
+      }
+    }
+    if (currentAccount && pointLedger) {
+      for (const entry of pointLedger.entries) {
+        if (notificationSeen.seenPointIds.includes(entry.id)) continue;
+        const delta = entry.delta > 0 ? `+${entry.delta}` : `${entry.delta}`;
+        list.push({
+          id: `points:${entry.id}`,
+          kind: 'points',
+          title: t('notifications.pointsTitle', {
+            type: t(POINT_TYPE_MESSAGE_KEYS[entry.type]),
+          }),
+          body: t('notifications.pointsBody', { reason: entry.reason, delta }),
+          href: '#/points',
+          createdAt: entry.createdAt,
+          ref: entry.id,
+        });
+      }
+    }
+    if (handle) {
+      for (const discussion of content.discussions) {
+        if (discussion.author !== handle) continue;
+        const unseen = discussion.repliesList.filter(
+          (reply) =>
+            reply.author !== handle &&
+            !notificationSeen.seenReplyIds.includes(reply.id),
+        );
+        if (unseen.length === 0) continue;
+        const latest = unseen.reduce((a, b) => (a.createdAt >= b.createdAt ? a : b));
+        list.push({
+          id: `discussion:${discussion.id}`,
+          kind: 'discussion',
+          title: localized(discussion.title),
+          body: t('notifications.discussionBody', { count: unseen.length }),
+          href: `#/discussions/${encodeURIComponent(discussion.id)}`,
+          createdAt: latest.createdAt,
+          ref: discussion.id,
+        });
+      }
+    }
+    list.sort(
+      (a, b) => b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id),
+    );
+    if (checkinNotification) list.unshift(checkinNotification);
+    return list;
+  }
+
+  async function loadHomeNotificationData(): Promise<void> {
+    if (route.name !== 'home' || !currentAccount) return;
+    const accountKey = currentAccount.id ?? currentAccount.handle;
+    const [ticketResult, ledgerResult] = await Promise.allSettled([
+      contentApi.getTickets(),
+      contentApi.getPointLedger(),
+    ]);
+    if (ticketResult.status === 'fulfilled') {
+      tickets = ticketResult.value;
+      ticketsError = false;
+    } else {
+      console.warn('Home notifications: tickets unavailable', ticketResult.reason);
+    }
+    if (ledgerResult.status === 'fulfilled') {
+      pointLedger = ledgerResult.value;
+      pointLedgerError = false;
+    } else {
+      console.warn('Home notifications: point ledger unavailable', ledgerResult.reason);
+    }
+    try {
+      await Promise.all([refreshThemes(), refreshContent()]);
+    } catch (error) {
+      console.warn('Home notifications: content or themes unavailable', error);
+    }
+    if (
+      route.name !== 'home' ||
+      (currentAccount?.id ?? currentAccount?.handle) !== accountKey
+    ) {
+      return;
+    }
+    render({ entering: false });
   }
 
   async function refreshCheckin(): Promise<void> {
@@ -337,8 +639,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
   enforceSkinAccess();
 
-  let route: Route = parseRoute(window.location.hash);
+  const initialHash = canonicalRouteHash(window.location.hash);
+  if (initialHash !== window.location.hash) {
+    window.history.replaceState(
+      null,
+      '',
+      `${window.location.pathname}${window.location.search}${initialHash}`,
+    );
+  }
+  let route: Route = parseRoute(initialHash);
   let lastRouteKey = '';
+  loadNotificationSeenState();
 
   function render(options: { entering?: boolean; focusSetting?: string } = {}): void {
     if (route.name === 'themePreview' && previewTheme) {
@@ -349,6 +660,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const settings = getSettings();
     const lang = settings.language;
     const t: Translate = (key: MessageKey, params) => translate(lang, key, params);
+    ensureNotificationBaselines();
+    markNotificationRouteReads();
+    notifications = buildHomeNotifications(t, lang);
     const view = resolveView(route, {
       content,
       currentAccount,
@@ -373,6 +687,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       inviteCodes,
       inviteCodesError,
       announcementReads,
+      notifications,
       adminTab,
       pointLedger,
       pointLedgerError,
@@ -602,6 +917,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       route = parseRoute(hash);
       render({ entering: false });
       void loadTicketRouteData();
+      void loadHomeNotificationData();
       void loadThemeSubmissionsRouteData();
       void loadPromotionsRouteData();
       void loadThemePreviewRouteData();
@@ -698,8 +1014,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   async function loadPromotionsRouteData(): Promise<void> {
-    if (route.name !== 'admin') return;
-    if (!currentAccount) {
+    const currentRoute = route;
+    const needsAdmin = currentRoute.name === 'admin';
+    const needsActivities = currentRoute.name === 'hunts';
+    if (!needsAdmin && !needsActivities) return;
+    if (needsAdmin && (!currentAccount || !canAccessAdmin(currentAccount.accessRole))) {
       promotions = null;
       promotionsError = false;
       return;
@@ -709,14 +1028,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
     render({ entering: false });
     try {
       const list = await contentApi.getPromotions();
-      if (route.name === 'admin') {
+      if (route.name === currentRoute.name) {
         promotions = list;
         promotionsError = false;
         render({ entering: false });
       }
     } catch (error) {
       console.warn('Promotions unavailable', error);
-      if (route.name === 'admin') {
+      if (route.name === currentRoute.name) {
         promotions = null;
         promotionsError = true;
         render({ entering: false });
@@ -994,6 +1313,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
             password: raw('password'),
           });
           currentAccount = account;
+          loadNotificationSeenState();
+          notifications = [];
           tickets = null;
           ticketsError = false;
           ticket = null;
@@ -1027,6 +1348,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
             password: raw('password'),
           });
           currentAccount = account;
+          loadNotificationSeenState();
+          notifications = [];
           tickets = null;
           ticketsError = false;
           ticket = null;
@@ -1060,6 +1383,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
             password: raw('password'),
           });
           currentAccount = account;
+          loadNotificationSeenState();
+          notifications = [];
           tickets = null;
           ticketsError = false;
           ticket = null;
@@ -1336,6 +1661,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
           const result = await contentApi.checkIn();
           checkinState = result.checkin;
           render({ entering: false });
+          void loadHomeNotificationData();
           if (getSettings().notifications) {
             showToast(
               translate(getSettings().language, 'checkin.success', {
@@ -1480,6 +1806,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       console.warn('Logout failed', error);
     }
     currentAccount = null;
+    loadNotificationSeenState();
+    notifications = [];
     announcementReads = loadGuestAnnouncementReads();
     adminTab = 'content';
     checkinState = null;
@@ -1814,6 +2142,18 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   root.addEventListener('click', (event) => {
     const target = event.target as Element | null;
+    const checkinNotification = target?.closest<HTMLElement>(
+      '[data-notification-action="checkin"]',
+    );
+    if (checkinNotification) {
+      event.preventDefault();
+      const checkinForm = root.querySelector<HTMLFormElement>('form[data-form="checkin"]');
+      if (checkinForm) checkinForm.requestSubmit();
+      else navigate('#/home');
+      return;
+    }
+    const notificationItem = target?.closest<HTMLElement>('[data-notification-kind]');
+    if (notificationItem) markNotificationSeen(notificationItem);
     const logout = target?.closest<HTMLElement>('[data-action="logout"]');
     if (logout) {
       event.preventDefault();
@@ -2110,10 +2450,19 @@ export async function startApp(root: HTMLElement): Promise<void> {
   });
 
   window.addEventListener('hashchange', () => {
-    route = parseRoute(window.location.hash);
+    const nextHash = canonicalRouteHash(window.location.hash);
+    if (nextHash !== window.location.hash) {
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${window.location.search}${nextHash}`,
+      );
+    }
+    route = parseRoute(nextHash);
     render({ entering: true });
     window.scrollTo({ top: 0 });
     void loadTicketRouteData();
+    void loadHomeNotificationData();
     void loadThemeSubmissionsRouteData();
     void loadPromotionsRouteData();
     void loadThemePreviewRouteData();
@@ -2128,6 +2477,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   render({ entering: true });
   void loadTicketRouteData();
+  void loadHomeNotificationData();
   void loadThemeSubmissionsRouteData();
   void loadPromotionsRouteData();
   void loadThemePreviewRouteData();
@@ -2140,6 +2490,75 @@ export async function startApp(root: HTMLElement): Promise<void> {
   void loadAdminHuntsRouteData();
 }
 const ANNOUNCEMENT_READS_GUEST_KEY = 'zerobyte.announcement.reads.guest';
+
+/** 旧「找一找」页面地址是 #/hunts；现在统一为 #/activities。 */
+function canonicalRouteHash(hash: string): string {
+  return /^#\/hunts(?:\/)?$/.test(hash) ? '#/activities' : hash;
+}
+
+const NOTIFICATION_STATE_PREFIX = 'zerobyte.notifications.v1.';
+
+interface NotificationSeenState {
+  /** 已完成初始化的通知类别（themes / discussions / tickets / points） */
+  baselined: string[];
+  seenThemeIds: string[];
+  seenPointIds: string[];
+  seenTicketUpdates: Record<string, string>;
+  seenReplyIds: string[];
+}
+
+function createNotificationSeenState(): NotificationSeenState {
+  return {
+    baselined: [],
+    seenThemeIds: [],
+    seenPointIds: [],
+    seenTicketUpdates: {},
+    seenReplyIds: [],
+  };
+}
+
+function parseNotificationSeenState(raw: string | null): NotificationSeenState {
+  const state = createNotificationSeenState();
+  if (!raw) return state;
+  try {
+    const data = JSON.parse(raw) as Partial<NotificationSeenState> | null;
+    if (!data || typeof data !== 'object') return state;
+    const strings = (value: unknown): string[] =>
+      Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : [];
+    state.baselined = strings(data.baselined);
+    state.seenThemeIds = strings(data.seenThemeIds);
+    state.seenPointIds = strings(data.seenPointIds);
+    state.seenReplyIds = strings(data.seenReplyIds);
+    if (
+      data.seenTicketUpdates &&
+      typeof data.seenTicketUpdates === 'object' &&
+      !Array.isArray(data.seenTicketUpdates)
+    ) {
+      for (const [key, value] of Object.entries(data.seenTicketUpdates)) {
+        if (typeof value === 'string') state.seenTicketUpdates[key] = value;
+      }
+    }
+  } catch {
+    return createNotificationSeenState();
+  }
+  return state;
+}
+
+const POINT_TYPE_MESSAGE_KEYS: Record<PointLedgerType, MessageKey> = {
+  checkin: 'points.types.checkin',
+  theme_earning: 'points.types.theme_earning',
+  theme_purchase: 'points.types.theme_purchase',
+  work_points: 'points.types.work_points',
+  admin_adjustment: 'points.types.admin_adjustment',
+  activity_reward: 'points.types.activity_reward',
+};
+
+const TICKET_STATUS_MESSAGE_KEYS: Record<TicketStatus, MessageKey> = {
+  open: 'tickets.status.open',
+  processing: 'tickets.status.processing',
+  resolved: 'tickets.status.resolved',
+  closed: 'tickets.status.closed',
+};
 
 function loadGuestAnnouncementReads(): Set<string> {
   try {

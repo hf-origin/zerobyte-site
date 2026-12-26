@@ -19,6 +19,54 @@ function renderReward(hunt: Hunt, ctx: ViewContext): string {
   return t('hunts.rewardPoints', { points: hunt.rewardPoints });
 }
 
+function renderActivityPromotions(ctx: ViewContext): string {
+  const { promotions, promotionsError, themes, lang, t } = ctx;
+  const active = (promotions ?? []).filter(
+    (promotion) => !promotion.endsAt || Date.parse(promotion.endsAt) > Date.now(),
+  );
+  let body: string;
+  if (promotionsError && !promotions) {
+    body = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('promotions.unavailable'))}</p></div>`;
+  } else if (promotions === null) {
+    body = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('promotions.loading'))}</p></div>`;
+  } else if (active.length === 0) {
+    body = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.promotionsEmpty'))}</p></div>`;
+  } else {
+    body = `<div class="promotion-list">${active
+      .map((promotion) => {
+        const themeNames =
+          promotion.scope === 'all'
+            ? t('promotions.scope.all')
+            : promotion.themeIds
+                .map((id) => {
+                  const theme = themes.find((item) => item.id === id);
+                  return theme ? pick(theme.name, lang) : id;
+                })
+                .join('、');
+        return `<article class="promotion-card card">
+          <div class="promotion-head">
+            <span class="promotion-discount">-${promotion.discountPercent}%</span>
+            <span class="promotion-scope">${escapeHtml(themeNames || t('promotions.scope.all'))}</span>
+          </div>
+          <p class="promotion-reason">${escapeHtml(t('promotions.reasonLabel'))}: ${escapeHtml(promotion.reason)}</p>
+          <p class="promotion-meta">${escapeHtml(t('promotions.createdBy'))}: @${escapeHtml(promotion.createdBy)} · ${escapeHtml(promotion.createdAt.slice(0, 16).replace('T', ' '))}</p>
+          ${promotion.endsAt ? `<p class="promotion-meta">${escapeHtml(t('promotions.endsAtDisplay'))}: ${escapeHtml(`${promotion.endsAt.slice(0, 16).replace('T', ' ')} UTC`)}</p>` : ''}
+        </article>`;
+      })
+      .join('')}</div>`;
+  }
+  return `<section class="activity-promotions" aria-labelledby="activity-promotions-title">
+    <div class="activity-promotions-head">
+      <div>
+        <h2 class="section-title" id="activity-promotions-title">${escapeHtml(t('hunts.promotionsTitle'))}</h2>
+        <p class="section-hint">${escapeHtml(t('hunts.promotionsHint'))}</p>
+      </div>
+      <a class="text-link" href="#/shop">${escapeHtml(t('hunts.promotionsShopLink'))}</a>
+    </div>
+    ${body}
+  </section>`;
+}
+
 export function renderHunts(ctx: ViewContext): ViewResult {
   const { currentAccount, hunts, huntsError, t } = ctx;
   const head = `<div class="page-head">
@@ -27,7 +75,7 @@ export function renderHunts(ctx: ViewContext): ViewResult {
   if (huntsError && !hunts) {
     return {
       title: t('hunts.title'),
-      html: `${head}<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.unavailable'))}</p></div>`,
+      html: `${head}<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.unavailable'))}</p></div>${renderActivityPromotions(ctx)}`,
     };
   }
 
@@ -90,6 +138,7 @@ export function renderHunts(ctx: ViewContext): ViewResult {
     title: t('hunts.title'),
     html: `${head}
       <p class="section-hint">${escapeHtml(t('hunts.pageHint'))}</p>
-      ${cards ? `<div class="hunt-list">${cards}</div>` : `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.empty'))}</p></div>`}`,
+      ${cards ? `<div class="hunt-list">${cards}</div>` : `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.empty'))}</p></div>`}
+      ${renderActivityPromotions(ctx)}`,
   };
 }
