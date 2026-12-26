@@ -82,6 +82,35 @@ const NEWYEAR_SYMBOLS = Object.fromEntries(
   ]),
 ) as Record<IconName, string>;
 
+interface ThemeIconSymbol {
+  viewBox: string;
+  body: string;
+}
+
+let themeIconSymbols: Partial<Record<IconName, ThemeIconSymbol>> = {};
+
+function parseThemeIconSvg(svg: string): ThemeIconSymbol | null {
+  const trimmed = svg.trim();
+  const match = /^<svg\b([^>]*)>([\s\S]*)<\/svg>$/i.exec(trimmed);
+  if (!match) return null;
+  const viewBoxMatch = /\bviewBox\s*=\s*["']([^"']+)["']/i.exec(match[1]);
+  const viewBox =
+    (viewBoxMatch?.[1] ?? '0 0 24 24').replace(/[^0-9.,\s-]/g, '').trim() || '0 0 24 24';
+  return { viewBox, body: match[2] };
+}
+
+/** 当前应用主题的自定义图标覆盖；传入 undefined/空对象恢复图标集默认。 */
+export function setThemeIconSymbols(icons?: Partial<Record<IconName, string>>): void {
+  const next: Partial<Record<IconName, ThemeIconSymbol>> = {};
+  if (icons) {
+    for (const [name, svg] of Object.entries(icons) as [IconName, string][]) {
+      const parsed = parseThemeIconSvg(svg);
+      if (parsed) next[name] = parsed;
+    }
+  }
+  themeIconSymbols = next;
+}
+
 function pixelBitmap(rows: readonly string[]): string {
   const rects: string[] = [];
   rows.forEach((row, y) => {
@@ -111,14 +140,21 @@ export function iconSprite(): string {
         `<symbol id="i-newyear-${name}" viewBox="0 0 24 24">${NEWYEAR_SYMBOLS[name]}</symbol>`,
     )
     .join('');
-  return `<svg class="svg-defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">${symbols}</svg>`;
+  const themeSymbols = (Object.entries(themeIconSymbols) as [IconName, ThemeIconSymbol][])
+    .map(
+      ([name, symbol]) =>
+        `<symbol id="i-theme-${name}" viewBox="${symbol.viewBox}">${symbol.body}</symbol>`,
+    )
+    .join('');
+  return `<svg class="svg-defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">${symbols}${themeSymbols}</svg>`;
 }
 
 export function icon(name: IconName, className = 'icon'): string {
   const iconSet =
     typeof document !== 'undefined' ? document.documentElement.dataset.iconSet : undefined;
-  const prefix =
-    iconSet === 'pixel'
+  const prefix = themeIconSymbols[name]
+    ? 'theme-'
+    : iconSet === 'pixel'
       ? 'pixel-'
       : iconSet === 'christmas'
         ? 'christmas-'

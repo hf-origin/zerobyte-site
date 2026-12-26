@@ -74,6 +74,8 @@ export interface ThemeSpec {
   cardStyle: ThemeCardStyle;
   iconSet: ThemeIconSet;
   radius: number;
+  /** 自定义图标覆盖：图标名 → 内联 SVG（覆盖主题图标集中的同名图标） */
+  icons?: Partial<Record<IconName, string>>;
 }
 
 export interface ThemeCatalogItem {

@@ -30,6 +30,7 @@
 | `bodyFont` | string | 否 | `sans` / `serif` / `mono`，缺省 `sans` |
 | `cardStyle` | string | 否 | `default` / `flat` / `outline` / `glass`，缺省 `default` |
 | `iconSet` | string | 否 | `line` / `pixel` / `christmas` / `newyear`，缺省 `line` |
+| `icons` | object | 否 | 图标名 → 内联 SVG；可覆盖任意内置图标（最多 16 个），单个 SVG 最长 12000 字符，需为安全 `<svg>...</svg>`，见第 5 节 |
 | `radius` | number | 否 | 卡片圆角 0–32，缺省 14（会四舍五入为整数） |
 
 顶层多余字段会被忽略；类型不正确或约束不满足会导致整个主题包校验失败。
@@ -127,6 +128,7 @@
   - `pixel`：像素图标
   - `christmas`：圣诞图标集（侧边栏导航图标会换成圣诞风格，例如礼物盒、雪花、小屋等）
   - `newyear`：新年图标集（线性图标带金色星火装饰，适合新年/喜迎2027主题）
+- `icons`：可选对象，覆盖图标集中的同名图标；键为图标名，值为内联 SVG。可用图标名：`home`、`folder`、`comments`、`card`、`gear`、`arrow`、`back`、`code`、`star`、`palette`、`globe`、`bell`、`lock`、`shield`、`store`、`ticket`。单个 SVG 最长 12000 字符，必须为完整 `<svg ...>...</svg>`，建议 `viewBox="0 0 24 24"`；拒绝脚本、事件属性、`javascript:`、`<style>`、`<foreignObject>`、`<iframe>` 和外部 href。未列出的图标继续使用 `iconSet`。
 - `radius`：卡片圆角，0–32；建议使用整数。
 
 ## 7. 完整示例

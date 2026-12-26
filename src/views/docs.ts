@@ -73,6 +73,9 @@ const THEME_EXAMPLE = `{
   "bodyFont": "sans",
   "cardStyle": "default",
   "iconSet": "line",
+  "icons": {
+    "home": "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 11 12 4l8 7v9h-5v-6H9v6H4Z' fill='none' stroke='currentColor' stroke-width='2'/></svg>"
+  },
   "radius": 14,
   "light": {
     "bg": "#f4f7fd", "surface": "#ffffff", "text": "#1b2433",
@@ -243,7 +246,7 @@ export function renderDocsIndex(ctx: ViewContext): ViewResult {
       <div class="doc-index-grid">
         <article class="doc-index-card card">
           <h2 class="section-title">${escapeHtml(t('docs.themeAuthoringTitle'))}</h2>
-          <p class="field-hint">主题包 JSON 字段、配色、背景 URL/SVG、主题标志、字体、卡片风格、图标集、校验、提交审核与主题 API。</p>
+          <p class="field-hint">主题包 JSON 字段、配色、背景 URL/SVG、主题标志、字体、卡片风格、图标集、自定义图标、校验、提交审核与主题 API。</p>
           <div class="doc-index-links">
             <a class="text-link" href="/docs/theme-authoring.md">Markdown 原文</a>
             <a class="text-link" href="/docs/theme-authoring.schema.json">JSON Schema</a>
@@ -304,6 +307,7 @@ export function renderThemeAuthoringDoc(ctx: ViewContext): ViewResult {
             <tr><td><code>headingFont</code> / <code>bodyFont</code></td><td>string</td><td>否</td><td><code>sans</code> / <code>serif</code> / <code>mono</code>，缺省 <code>sans</code></td></tr>
             <tr><td><code>cardStyle</code></td><td>string</td><td>否</td><td><code>default</code> / <code>flat</code> / <code>outline</code> / <code>glass</code>，缺省 <code>default</code></td></tr>
             <tr><td><code>iconSet</code></td><td>string</td><td>否</td><td><code>line</code> / <code>pixel</code> / <code>christmas</code> / <code>newyear</code>，缺省 <code>line</code></td></tr>
+            <tr><td><code>icons</code></td><td>object</td><td>否</td><td>图标名 → 内联 SVG；可覆盖任意内置图标（最多 16 个），单个 SVG 最长 12000 字符，必须以 <code>&lt;svg</code> 开头、<code>&lt;/svg&gt;</code> 结尾，拒绝脚本、事件属性、外链和危险内容</td></tr>
             <tr><td><code>radius</code></td><td>number</td><td>否</td><td>0–32，缺省 14（四舍五入取整）</td></tr>
           </tbody>
         </table></div>
@@ -326,13 +330,24 @@ export function renderThemeAuthoringDoc(ctx: ViewContext): ViewResult {
       </section>
 
       <section class="doc-section card">
-        <h2 class="section-title">5. 示例（最小可用）</h2>
+        <h2 class="section-title">5. 自定义图标（icons）</h2>
+        <p><code>icons</code> 是一个对象，键为图标名，值为内联 SVG；未列出的图标继续使用 <code>iconSet</code> 当前图标集。</p>
+        <p>可用图标名：<code>home</code>（首页）、<code>bell</code>（公告/通知）、<code>folder</code>（作品/文件夹）、<code>comments</code>（讨论）、<code>ticket</code>（工单）、<code>store</code>（商店）、<code>card</code>（个人主页/名片）、<code>gear</code>（设置）、<code>shield</code>（管理）、<code>code</code>、<code>star</code>、<code>arrow</code>、<code>back</code>、<code>lock</code>、<code>palette</code>、<code>globe</code>。</p>
+        <ul class="doc-list">
+          <li>每个 SVG 最长 12000 字符，必须是一个完整的 <code>&lt;svg ...&gt;...&lt;/svg&gt;</code>；建议使用 <code>viewBox="0 0 24 24"</code>，图标大小由站点统一缩放。</li>
+          <li>拒绝 <code>&lt;script&gt;</code>、<code>on…=</code> 事件属性、<code>javascript:</code>、<code>&lt;style&gt;</code>、<code>&lt;foreignObject&gt;</code>、<code>&lt;iframe&gt;</code> 和外部 href。</li>
+          <li>覆盖按图标名全站生效（包括侧边栏、空状态、个人主页统计、作品可选图标等）；例如覆盖 <code>folder</code> 会同时影响侧边栏“作品”和作品图标选项中的“文件夹”。</li>
+        </ul>
+      </section>
+
+      <section class="doc-section card">
+        <h2 class="section-title">6. 示例（最小可用）</h2>
         <pre><code>${escapeHtml(THEME_EXAMPLE)}</code></pre>
         <p class="field-hint">完整示例（SVG 背景与标志、URL 资源、全部可选字段）见 Markdown 文档第 7 节；建议用 JSON Schema 做静态校验。</p>
       </section>
 
       <section class="doc-section card">
-        <h2 class="section-title">6. 提交限制与主题 API</h2>
+        <h2 class="section-title">7. 提交限制与主题 API</h2>
         <ul class="doc-list">
           <li><code>format</code> 为 JSON 字符串，最长 300000 字符；必须是合法 JSON（不能有注释/尾随逗号）。</li>
           <li>校验失败返回 HTTP 400，提示通常为「主题格式不正确，请检查名称、描述、价格和颜色字段」；其他错误包括「JSON 格式不正确」「主题包内容过长」。</li>

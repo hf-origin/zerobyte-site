@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-26-theme-custom-icons',
+    kind: 'update',
+    title: { zh: '主题包支持自定义图标（icons）', en: 'Theme packages can now define custom icons (icons)' },
+    body: {
+      zh: '主题包新增可选 icons 字段：按图标名提供内联 SVG，即可覆盖 16 个内置图标中的任意个（home、folder、comments、card、gear、arrow、back、code、star、palette、globe、bell、lock、shield、store、ticket）；未列出的图标继续使用 iconSet 图标集。每个 SVG 最长 12000 字符，需为完整的 <svg>...</svg>，并拒绝脚本、事件属性、外链和危险内容。覆盖按图标名全站生效，包括侧边栏、空状态、个人主页统计和作品图标选项。具体格式见 [主题编写文档](#/docs/theme-authoring)。',
+      en: 'Theme packages now support an optional icons field: provide inline SVGs keyed by icon name to override any of the 16 built-in icons (home, folder, comments, card, gear, arrow, back, code, star, palette, globe, bell, lock, shield, store, ticket); icons not listed keep using the iconSet. Each SVG is limited to 12000 characters, must be a complete <svg>...</svg>, and scripts, event attributes, external links and dangerous content are rejected. Overrides apply site-wide by icon name, including the sidebar, empty states, profile stats and work icon options. See the [theme authoring docs](#/docs/theme-authoring) for details.',
+    },
+    author: 'system',
+    createdAt: '2026-12-26T06:09:00.000Z',
+  },
+  {
     id: 'update-2026-12-26-hunts-newyear2027',
     kind: 'update',
     title: { zh: '新增「找一找」活动，喜迎2027主题改为活动奖励', en: 'Scavenger Hunt and Hello 2027 as an activity reward' },

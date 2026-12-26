@@ -5,6 +5,7 @@ import {
   toggleSetting,
 } from '../data/settings';
 import { buildAccentPalette, normalizeAccentColor } from '../lib/color';
+import { setThemeIconSymbols } from '../components/icons';
 import { builtinThemeCatalog, DEFAULT_SKIN, normalizeThemeId } from '../shared/themes';
 import { readJson, writeJson } from '../services/storage';
 import type {
@@ -135,6 +136,7 @@ function applyThemeBase(theme: ThemeCatalogItem | undefined, appearance: 'light'
     const builtin = theme && !theme.custom ? theme : undefined;
     root.dataset.skin = builtin?.id ?? DEFAULT_SKIN;
     root.dataset.iconSet = builtin?.iconSet ?? 'line';
+    setThemeIconSymbols(undefined);
     return false;
   }
 
@@ -153,6 +155,7 @@ function applyThemeBase(theme: ThemeCatalogItem | undefined, appearance: 'light'
   root.dataset.customHeading = spec.headingFont;
   root.dataset.customCard = spec.cardStyle;
   root.dataset.iconSet = spec.iconSet;
+  setThemeIconSymbols(spec.icons);
   const colors = appearance === 'dark' ? spec.dark : spec.light;
   root.style.setProperty('--bg', colors.bg);
   root.style.setProperty('--surface', colors.surface);

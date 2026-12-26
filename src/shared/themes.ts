@@ -1,4 +1,5 @@
 import type {
+  IconName,
   Localized,
   SkinId,
   ThemeBackground,
@@ -14,6 +15,40 @@ import type {
 } from './types';
 
 export type IconSetName = ThemeIconSet;
+
+/** 主题包 `icons` 字段允许覆盖的图标名（与站内图标集一致）。 */
+export const THEME_ICON_NAMES: readonly IconName[] = [
+  'home',
+  'folder',
+  'comments',
+  'card',
+  'gear',
+  'arrow',
+  'back',
+  'code',
+  'star',
+  'palette',
+  'globe',
+  'bell',
+  'lock',
+  'shield',
+  'store',
+  'ticket',
+];
+
+export function sanitizeThemeIconSvg(value: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > 12_000) return null;
+  if (!/^<svg[\s>]/i.test(trimmed) || !/<\/svg>$/i.test(trimmed)) return null;
+  if (
+    /<script|<\/script|<foreignObject|<iframe|<object|<embed|<style|<!|javascript:|\son[a-z]+\s*=|data:text\/html|(?:xlink:)?href\s*=\s*["']\s*(?:https?:|\/\/)/i.test(
+      trimmed,
+    )
+  ) {
+    return null;
+  }
+  return trimmed;
+}
 
 export interface ThemeItem {
   id: SkinId;
@@ -488,6 +523,22 @@ export function normalizeThemeSpec(input: unknown): ThemeSpec | null {
     radius = Math.round(raw.radius);
   }
 
+  let icons: Partial<Record<IconName, string>> | undefined;
+  if (raw.icons !== undefined && raw.icons !== null && raw.icons !== '') {
+    if (typeof raw.icons !== 'object' || Array.isArray(raw.icons)) return null;
+    const iconEntries = Object.entries(raw.icons as Record<string, unknown>);
+    if (iconEntries.length > THEME_ICON_NAMES.length) return null;
+    const normalizedIcons: Partial<Record<IconName, string>> = {};
+    for (const [name, value] of iconEntries) {
+      if (!(THEME_ICON_NAMES as readonly string[]).includes(name)) return null;
+      if (typeof value !== 'string') return null;
+      const sanitized = sanitizeThemeIconSvg(value);
+      if (!sanitized) return null;
+      normalizedIcons[name as IconName] = sanitized;
+    }
+    if (Object.keys(normalizedIcons).length > 0) icons = normalizedIcons;
+  }
+
   const spec: ThemeSpec = {
     light,
     dark,
@@ -499,6 +550,7 @@ export function normalizeThemeSpec(input: unknown): ThemeSpec | null {
     radius,
   };
   if (logo) spec.logo = logo;
+  if (icons) spec.icons = icons;
   return spec;
 }
 
@@ -554,6 +606,9 @@ export function themeSubmissionTemplate(): string {
       bodyFont: 'sans',
       cardStyle: 'default',
       iconSet: 'line',
+      icons: {
+        home: "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M4 11 12 4l8 7v9h-5v-6H9v6H4Z' fill='none' stroke='currentColor' stroke-width='2' stroke-linejoin='round'/></svg>",
+      },
       radius: 14,
       light: {
         bg: '#f4f7fd',
