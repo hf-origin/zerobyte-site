@@ -1672,7 +1672,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       } else if (getSettings().notifications) {
         showToast(t('hunts.foundToast'));
       }
-      if (route.name === 'hunts') {
+      if (route.name === 'hunts' || result.newlyCompleted) {
         render({ entering: false });
       } else {
         applyHuntMarkers();
