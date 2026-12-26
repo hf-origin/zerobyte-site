@@ -72,6 +72,16 @@ const CHRISTMAS_SYMBOLS: Record<IconName, string> = {
     '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Z"/><path d="M14 8v8"/><path d="M7 10.5c.5-.8 1.5-.8 2 0M7 13.5c.5-.8 1.5-.8 2 0" stroke-width="1.2"/>',
 };
 
+const NEWYEAR_SPARKLE =
+  "<path d='M4 1.6l.62 1.28 1.4.2-1.02 1 .24 1.4L4 4.82l-1.24.66.24-1.4-1.02-1 1.4-.2L4 1.6Z' fill='#e7b33f' stroke='none'/>";
+
+const NEWYEAR_SYMBOLS = Object.fromEntries(
+  (Object.keys(SYMBOLS) as IconName[]).map((name) => [
+    name,
+    `${SYMBOLS[name]}${NEWYEAR_SPARKLE}`,
+  ]),
+) as Record<IconName, string>;
+
 function pixelBitmap(rows: readonly string[]): string {
   const rects: string[] = [];
   rows.forEach((row, y) => {
@@ -97,7 +107,8 @@ export function iconSprite(): string {
       (name) =>
         `<symbol id="i-${name}" viewBox="0 0 24 24">${SYMBOLS[name]}</symbol>` +
         `<symbol id="i-pixel-${name}" viewBox="0 0 24 24">${pixelBitmap(PIXEL_BITMAPS[name])}</symbol>` +
-        `<symbol id="i-christmas-${name}" viewBox="0 0 24 24">${CHRISTMAS_SYMBOLS[name]}</symbol>`,
+        `<symbol id="i-christmas-${name}" viewBox="0 0 24 24">${CHRISTMAS_SYMBOLS[name]}</symbol>` +
+        `<symbol id="i-newyear-${name}" viewBox="0 0 24 24">${NEWYEAR_SYMBOLS[name]}</symbol>`,
     )
     .join('');
   return `<svg class="svg-defs" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">${symbols}</svg>`;
@@ -106,6 +117,13 @@ export function iconSprite(): string {
 export function icon(name: IconName, className = 'icon'): string {
   const iconSet =
     typeof document !== 'undefined' ? document.documentElement.dataset.iconSet : undefined;
-  const prefix = iconSet === 'pixel' ? 'pixel-' : iconSet === 'christmas' ? 'christmas-' : '';
+  const prefix =
+    iconSet === 'pixel'
+      ? 'pixel-'
+      : iconSet === 'christmas'
+        ? 'christmas-'
+        : iconSet === 'newyear'
+          ? 'newyear-'
+          : '';
   return `<svg class="${className}" aria-hidden="true" focusable="false"><use href="#i-${prefix}${name}"></use></svg>`;
 }

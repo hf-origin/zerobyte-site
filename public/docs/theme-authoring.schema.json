@@ -68,7 +68,7 @@
     "headingFont": { "enum": ["sans", "serif", "mono"], "default": "sans" },
     "bodyFont": { "enum": ["sans", "serif", "mono"], "default": "sans" },
     "cardStyle": { "enum": ["default", "flat", "outline", "glass"], "default": "default" },
-    "iconSet": { "enum": ["line", "pixel", "christmas"], "default": "line" },
+    "iconSet": { "enum": ["line", "pixel", "christmas", "newyear"], "default": "line" },
     "radius": { "type": "number", "minimum": 0, "maximum": 32, "default": 14 }
   },
   "$defs": {

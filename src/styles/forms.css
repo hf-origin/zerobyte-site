@@ -533,3 +533,106 @@
   color: var(--text-muted);
   font-size: 13px;
 }
+
+/* 找一找管理端 */
+.hunt-admin-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.hunt-admin-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+.hunt-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hunt-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.hunt-target-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.hunt-target-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.hunt-target-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.hunt-target-field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 160px;
+  color: var(--text-sub);
+  font-size: 12px;
+}
+
+.hunt-target-field select,
+.hunt-target-row textarea {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+}
+
+.hunt-target-row textarea {
+  resize: vertical;
+  min-height: 64px;
+}
+
+.hunt-target-row-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.hunt-admin-targets summary {
+  cursor: pointer;
+  color: var(--text-sub);
+  font-size: 12px;
+}
+
+.hunt-admin-target-list {
+  margin-top: 10px;
+}
+
+.hunt-admin-target {
+  padding: 10px;
+}
+
+.hunt-admin-target-meta {
+  color: var(--text-muted);
+  font-size: 11px;
+}

@@ -13,6 +13,8 @@ import {
 import type {
   Account,
   CheckinState,
+  Hunt,
+  HuntTargetType,
   IconName,
   PointAdjustment,
   PointLedgerResponse,
@@ -38,6 +40,7 @@ import type { AdminTab } from '../views/context';
 import { submissionAsTheme } from '../views/themes';
 import { canAccessAdmin } from '../shared/roles';
 import { withAnnouncementNumbers } from '../shared/announcements';
+import { isValidHuntPlacement, resolveHuntTargetPage } from '../shared/hunts';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
 import {
@@ -61,6 +64,7 @@ type FormKind =
   | 'reply'
   | 'announcement'
   | 'announcement-edit'
+  | 'hunt'
   | 'checkin'
   | 'password'
   | 'points-adjust'
@@ -166,6 +170,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let pointLedgerError = false;
   let pointAdjustments: PointAdjustment[] | null = null;
   let pointAdjustmentsError = false;
+  let hunts: Hunt[] | null = null;
+  let huntsError = false;
+  let adminHunts: Hunt[] | null = null;
+  let adminHuntsError = false;
   const adminListState: Record<string, { query: string; page: number }> = {};
 
   async function refreshAnnouncementReads(): Promise<void> {
@@ -240,7 +248,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   function canUseSkin(id: string): boolean {
     if (id === 'default') return true;
     const theme = themes.find((item) => item.id === id);
-    if (theme && (theme.originalPrice ?? theme.price) === 0) return true;
+    if (theme && !theme.rewardOnly && (theme.originalPrice ?? theme.price) === 0) return true;
     return Boolean(currentAccount && shopState?.unlocked.includes(id));
   }
 
@@ -309,9 +317,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
   }
 
   if (currentAccount) {
-    await Promise.all([refreshCheckin(), refreshShop(), refreshAnnouncementReads()]);
+    await Promise.all([
+      refreshCheckin(),
+      refreshShop(),
+      refreshAnnouncementReads(),
+      refreshHuntsData(),
+    ]);
   } else {
     announcementReads = loadGuestAnnouncementReads();
+    await refreshHuntsData();
   }
   enforceSkinAccess();
 
@@ -356,6 +370,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
       pointLedgerError,
       pointAdjustments,
       pointAdjustmentsError,
+      hunts,
+      huntsError,
+      adminHunts,
+      adminHuntsError,
       settings,
       lang,
       t,
@@ -390,6 +408,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     });
     setupWorkBridge();
     applyAdminListControls();
+    applyHuntMarkers();
     const siteName = content.site.name;
     document.title = view.title && view.title !== siteName ? `${view.title} · ${siteName}` : siteName;
 
@@ -452,6 +471,83 @@ export async function startApp(root: HTMLElement): Promise<void> {
     });
   }
 
+  function currentHuntPage(): string | null {
+    switch (route.name) {
+      case 'home':
+        return 'home';
+      case 'announcements':
+      case 'announcement':
+        return 'announcements';
+      case 'hunts':
+        return 'hunts';
+      case 'works':
+        return 'works';
+      case 'discussions':
+        return 'discussions';
+      case 'tickets':
+        return 'tickets';
+      case 'shop':
+        return 'shop';
+      case 'themes':
+        return 'themes';
+      case 'points':
+        return 'points';
+      case 'profile':
+      case 'account':
+        return 'profile';
+      case 'settings':
+        return 'settings';
+      default:
+        return null;
+    }
+  }
+
+  function applyHuntMarkers(): void {
+    const page = root.querySelector<HTMLElement>('.page');
+    page?.querySelectorAll('.hunt-markers').forEach((node) => node.remove());
+    if (!page || !currentAccount || !hunts || huntsError) return;
+    const pageKey = currentHuntPage();
+    if (!pageKey) return;
+    const userId = currentAccount.id ?? currentAccount.handle;
+    const marks: Array<{ hunt: Hunt; target: Hunt['targets'][number] }> = [];
+    for (const hunt of hunts) {
+      if (!hunt.active || hunt.completed) continue;
+      if (hunt.endsAt && Date.parse(hunt.endsAt) <= Date.now()) continue;
+      const found = new Set(hunt.foundTargetIds);
+      for (const target of hunt.targets) {
+        if (found.has(target.id)) continue;
+        if (resolveHuntTargetPage(target, hunt.id, userId) === pageKey) {
+          marks.push({ hunt, target });
+        }
+      }
+    }
+    if (marks.length === 0) return;
+    const container = document.createElement('div');
+    container.className = 'hunt-markers';
+    container.setAttribute('aria-label', translate(getSettings().language, 'hunts.title'));
+    for (const { hunt, target } of marks) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'hunt-marker';
+      button.dataset.huntFind = 'true';
+      button.dataset.huntId = hunt.id;
+      button.dataset.huntTarget = target.id;
+      const label = translate(getSettings().language, 'hunts.markerHint');
+      button.title = label;
+      button.setAttribute('aria-label', label);
+      if (target.contentType === 'svg') {
+        button.insertAdjacentHTML('afterbegin', target.content);
+      } else {
+        const span = document.createElement('span');
+        span.className = 'hunt-marker-text';
+        span.textContent = target.content;
+        button.append(span);
+      }
+      container.append(button);
+    }
+    page.append(container);
+  }
+
   async function refreshContent(): Promise<void> {
     content = normalizeContent(await siteApi.getSiteContent());
   }
@@ -469,6 +565,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void loadInviteCodesRouteData();
       void loadPointLedgerRouteData();
       void loadPointAdjustmentsRouteData();
+      void loadHuntsRouteData();
+      void loadAdminHuntsRouteData();
     } else {
       window.location.hash = hash;
     }
@@ -732,6 +830,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
     pointAdjustments = null;
     pointAdjustmentsError = false;
+    hunts = null;
+    huntsError = false;
+    adminHunts = null;
+    adminHuntsError = false;
     render({ entering: false });
     try {
       const data = await contentApi.getPointAdjustments();
@@ -748,6 +850,43 @@ export async function startApp(root: HTMLElement): Promise<void> {
         render({ entering: false });
       }
     }
+  }
+
+  async function refreshHuntsData(): Promise<void> {
+    try {
+      hunts = await contentApi.getHunts();
+      huntsError = false;
+    } catch (error) {
+      console.warn('Hunts unavailable', error);
+      huntsError = true;
+    }
+  }
+
+  async function loadHuntsRouteData(): Promise<void> {
+    if (route.name !== 'hunts') return;
+    await refreshHuntsData();
+    if (route.name === 'hunts') render({ entering: false });
+  }
+
+  async function loadAdminHuntsRouteData(): Promise<void> {
+    if (route.name !== 'admin') return;
+    if (!currentAccount || !canAccessAdmin(currentAccount.accessRole)) {
+      adminHunts = null;
+      adminHuntsError = false;
+      return;
+    }
+    adminHunts = null;
+    adminHuntsError = false;
+    render({ entering: false });
+    try {
+      adminHunts = await contentApi.getAdminHunts();
+      adminHuntsError = false;
+    } catch (error) {
+      console.warn('Admin hunts unavailable', error);
+      adminHunts = null;
+      adminHuntsError = true;
+    }
+    if (route.name === 'admin') render({ entering: false });
   }
 
   function errorMessage(error: unknown, t: Translate): string {
@@ -833,6 +972,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
             refreshCheckin(),
             refreshShop(),
             refreshAnnouncementReads(),
+            refreshHuntsData(),
           ]);
           enforceSkinAccess();
           navigate(consumeLoginReturn() ?? '#/profile');
@@ -865,6 +1005,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
             refreshCheckin(),
             refreshShop(),
             refreshAnnouncementReads(),
+            refreshHuntsData(),
           ]);
           enforceSkinAccess();
           navigate(consumeLoginReturn() ?? '#/profile');
@@ -897,6 +1038,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
             refreshCheckin(),
             refreshShop(),
             refreshAnnouncementReads(),
+            refreshHuntsData(),
           ]);
           enforceSkinAccess();
           navigate(consumeLoginReturn() ?? '#/profile');
@@ -1052,6 +1194,84 @@ export async function startApp(root: HTMLElement): Promise<void> {
                 delta: `${result.adjustment.delta > 0 ? '+' : ''}${result.adjustment.delta}`,
               }),
             );
+          }
+          break;
+        }
+        case 'hunt': {
+          const rows = [
+            ...form.querySelectorAll<HTMLElement>('[data-hunt-target-row]'),
+          ];
+          if (rows.length === 0) {
+            showError(t('hunts.targetRequired'));
+            restoreButton();
+            break;
+          }
+          const targets: Array<{
+            contentType: HuntTargetType;
+            content: string;
+            placement: string;
+          }> = [];
+          let invalidTarget = false;
+          for (const row of rows) {
+            const contentType = row.querySelector<HTMLSelectElement>('[data-hunt-target-type]')
+              ?.value;
+            const content =
+              row.querySelector<HTMLTextAreaElement>('[data-hunt-target-content]')?.value.trim() ??
+              '';
+            const placement =
+              row.querySelector<HTMLSelectElement>('[data-hunt-target-placement]')?.value ??
+              'random';
+            if (
+              (contentType !== 'text' && contentType !== 'svg') ||
+              !content ||
+              !isValidHuntPlacement(placement)
+            ) {
+              showError(t('hunts.targetRequired'));
+              restoreButton();
+              invalidTarget = true;
+              break;
+            }
+            targets.push({ contentType, content, placement });
+          }
+          if (invalidTarget) break;
+          const rewardType = get('rewardType') === 'theme' ? 'theme' : 'points';
+          const rewardPoints = Number(get('rewardPoints'));
+          if (
+            rewardType === 'points' &&
+            (!Number.isInteger(rewardPoints) || rewardPoints < 1)
+          ) {
+            showError(t('hunts.invalidPoints'));
+            restoreButton();
+            break;
+          }
+          const rewardThemeId = get('rewardThemeId');
+          if (rewardType === 'theme' && !rewardThemeId) {
+            showError(t('hunts.rewardThemeRequired'));
+            restoreButton();
+            break;
+          }
+          const endsInput =
+            form.querySelector<HTMLInputElement>('input[name="endsAt"]')?.value ?? '';
+          const endsMs = endsInput ? Date.parse(endsInput) : NaN;
+          if (endsInput && !Number.isFinite(endsMs)) {
+            showError(t('promotions.endsAtInvalid'));
+            restoreButton();
+            break;
+          }
+          await contentApi.createHunt({
+            title: get('title'),
+            description: raw('description').trim(),
+            rewardType,
+            ...(rewardType === 'points'
+              ? { rewardPoints }
+              : { rewardThemeId }),
+            endsAt: Number.isFinite(endsMs) ? new Date(endsMs).toISOString() : undefined,
+            targets,
+          });
+          await refreshHuntsAfterAdminChange();
+          render({ entering: false });
+          if (getSettings().notifications) {
+            showToast(t('hunts.created'));
           }
           break;
         }
@@ -1413,6 +1633,99 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function refreshHuntsAfterAdminChange(): Promise<void> {
+    const [adminList, publicList] = await Promise.all([
+      contentApi.getAdminHunts(),
+      contentApi.getHunts(),
+    ]);
+    adminHunts = adminList;
+    adminHuntsError = false;
+    hunts = publicList;
+    huntsError = false;
+  }
+
+  async function handleHuntFind(button: HTMLButtonElement): Promise<void> {
+    const huntId = button.dataset.huntId ?? '';
+    const targetId = button.dataset.huntTarget ?? '';
+    if (!huntId || !targetId) return;
+    const t = translate.bind(null, getSettings().language);
+    button.disabled = true;
+    try {
+      const result = await contentApi.findHuntTarget(huntId, targetId);
+      if (hunts) {
+        hunts = hunts.map((hunt) => (hunt.id === result.hunt.id ? result.hunt : hunt));
+      }
+      if (result.newlyCompleted) {
+        await Promise.all([refreshCheckin(), refreshShop()]);
+        if (getSettings().notifications) {
+          if (result.hunt.rewardType === 'theme') {
+            const theme = themes.find((item) => item.id === result.hunt.rewardThemeId);
+            showToast(
+              t('hunts.completedTheme', {
+                name: theme ? theme.name[getSettings().language] : result.hunt.rewardThemeId ?? '',
+              }),
+            );
+          } else {
+            showToast(t('hunts.completedPoints', { points: result.hunt.rewardPoints }));
+          }
+        }
+      } else if (getSettings().notifications) {
+        showToast(t('hunts.foundToast'));
+      }
+      if (route.name === 'hunts') {
+        render({ entering: false });
+      } else {
+        applyHuntMarkers();
+      }
+    } catch (error) {
+      console.error('Find hunt target failed', error);
+      button.disabled = false;
+      showToast(errorMessage(error, t));
+    }
+  }
+
+  async function handleHuntToggle(button: HTMLElement): Promise<void> {
+    const id = button.dataset.huntToggle ?? '';
+    if (!id) return;
+    const t = translate.bind(null, getSettings().language);
+    const active = button.dataset.active !== 'true';
+    button.setAttribute('disabled', '');
+    try {
+      await contentApi.setHuntActive(id, { active });
+      await refreshHuntsAfterAdminChange();
+      render({ entering: false });
+      if (getSettings().notifications) showToast(t('toast.updated'));
+    } catch (error) {
+      console.error('Toggle hunt failed', error);
+      button.removeAttribute('disabled');
+      showToast(errorMessage(error, t));
+    }
+  }
+
+  async function handleHuntDelete(button: HTMLElement): Promise<void> {
+    const id = button.dataset.huntDelete ?? '';
+    if (!id) return;
+    const t = translate.bind(null, getSettings().language);
+    if (button.dataset.confirm !== 'true') {
+      button.dataset.confirm = 'true';
+      button.textContent = t('admin.confirmDelete');
+      return;
+    }
+    button.setAttribute('disabled', '');
+    try {
+      await contentApi.deleteHunt(id);
+      await refreshHuntsAfterAdminChange();
+      render({ entering: false });
+      if (getSettings().notifications) showToast(t('admin.deleted'));
+    } catch (error) {
+      console.error('Delete hunt failed', error);
+      button.removeAttribute('disabled');
+      button.dataset.confirm = 'false';
+      button.textContent = t('admin.delete');
+      showToast(errorMessage(error, t));
+    }
+  }
+
   async function handleToggleAnnouncementPin(button: HTMLElement): Promise<void> {
     const id = button.dataset.id ?? '';
     if (!id) return;
@@ -1444,6 +1757,39 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (logout) {
       event.preventDefault();
       void handleLogout();
+      return;
+    }
+    const huntFindButton = target?.closest<HTMLButtonElement>('[data-hunt-find]');
+    if (huntFindButton) {
+      event.preventDefault();
+      void handleHuntFind(huntFindButton);
+      return;
+    }
+    const huntToggleButton = target?.closest<HTMLElement>('[data-hunt-toggle]');
+    if (huntToggleButton) {
+      event.preventDefault();
+      void handleHuntToggle(huntToggleButton);
+      return;
+    }
+    const huntDeleteButton = target?.closest<HTMLElement>('[data-hunt-delete]');
+    if (huntDeleteButton) {
+      event.preventDefault();
+      void handleHuntDelete(huntDeleteButton);
+      return;
+    }
+    const huntAddTargetButton = target?.closest<HTMLElement>('[data-hunt-add-target]');
+    if (huntAddTargetButton) {
+      event.preventDefault();
+      const form = huntAddTargetButton.closest<HTMLFormElement>('form[data-form="hunt"]');
+      const builder = form?.querySelector<HTMLElement>('[data-hunt-targets]');
+      const template = form?.querySelector<HTMLTemplateElement>('#hunt-target-template');
+      if (builder && template) builder.append(template.content.cloneNode(true));
+      return;
+    }
+    const huntRemoveTargetButton = target?.closest<HTMLElement>('[data-hunt-remove-target]');
+    if (huntRemoveTargetButton) {
+      event.preventDefault();
+      huntRemoveTargetButton.closest<HTMLElement>('[data-hunt-target-row]')?.remove();
       return;
     }
     const announcementEditToggle = target?.closest<HTMLElement>(
@@ -1621,6 +1967,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
         tab === 'content' ||
         tab === 'review' ||
         tab === 'points' ||
+        tab === 'hunts' ||
         tab === 'operations' ||
         tab === 'permissions'
       ) {
@@ -1669,9 +2016,17 @@ export async function startApp(root: HTMLElement): Promise<void> {
   });
 
   root.addEventListener('change', (event) => {
-    const input = event.target as HTMLInputElement | null;
-    if (!input?.matches('input[data-accent-picker]')) return;
-    setAccentColor(input.value);
+    const control = event.target as HTMLInputElement | HTMLSelectElement | null;
+    if (control?.matches('select[name="rewardType"]')) {
+      const form = control.closest<HTMLFormElement>('form[data-form="hunt"]');
+      const active = control.value === 'theme' ? 'theme' : 'points';
+      form?.querySelectorAll<HTMLElement>('[data-hunt-reward-field]').forEach((field) => {
+        field.hidden = field.dataset.huntRewardField !== active;
+      });
+      return;
+    }
+    if (!control?.matches('input[data-accent-picker]')) return;
+    setAccentColor(control.value);
     render({ entering: false });
   });
 
@@ -1697,6 +2052,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     void loadInviteCodesRouteData();
     void loadPointLedgerRouteData();
     void loadPointAdjustmentsRouteData();
+    void loadHuntsRouteData();
+    void loadAdminHuntsRouteData();
   });
 
   render({ entering: true });
@@ -1709,6 +2066,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
   void loadInviteCodesRouteData();
   void loadPointLedgerRouteData();
   void loadPointAdjustmentsRouteData();
+  void loadHuntsRouteData();
+  void loadAdminHuntsRouteData();
 }
 const ANNOUNCEMENT_READS_GUEST_KEY = 'zerobyte.announcement.reads.guest';
 

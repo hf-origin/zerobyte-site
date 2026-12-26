@@ -1326,3 +1326,243 @@ a.profile-link:hover {
     font-size: 24px;
   }
 }
+
+/* 找一找 */
+.hunt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 860px;
+  margin-top: 14px;
+}
+
+.hunt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+}
+
+.hunt-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.hunt-reward,
+.hunt-completed,
+.hunt-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.hunt-reward {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.hunt-completed,
+.hunt-status.is-active {
+  background: #e6f4ea;
+  color: #237a3b;
+}
+
+.hunt-status.is-inactive {
+  background: var(--surface-2, var(--bg));
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+}
+
+.hunt-meta-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+}
+
+.hunt-meta {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.hunt-desc {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: 13px;
+  line-height: 1.7;
+  white-space: pre-line;
+}
+
+.hunt-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.hunt-progress-label {
+  color: var(--text-sub);
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.hunt-progress-bar {
+  flex: 1;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--border);
+}
+
+.hunt-progress-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+
+.hunt-targets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.hunt-target {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 96px;
+  max-width: 240px;
+  padding: 12px;
+  border: 1px dashed var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.hunt-target.is-found {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-softer);
+}
+
+.hunt-target-content {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.hunt-target-svg svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+
+.hunt-target-state {
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.hunt-target.is-found .hunt-target-state {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.hunt-completed-hint {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: 12px;
+}
+
+.hunt-guest-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.hunt-markers {
+  display: flex;
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 40;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.hunt-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: var(--shadow-card, 0 6px 18px rgba(0, 0, 0, 0.16));
+  cursor: pointer;
+  animation: hunt-marker-float 2.8s ease-in-out infinite;
+}
+
+.hunt-marker:hover {
+  transform: translateY(-2px);
+  border-color: var(--accent);
+}
+
+.hunt-marker:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.hunt-marker svg {
+  display: block;
+  width: 34px;
+  height: 34px;
+}
+
+.hunt-marker-text {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.shop-price.is-reward {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+@keyframes hunt-marker-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hunt-marker {
+    animation: none;
+  }
+}
+
+@media (max-width: 640px) {
+  .hunt-markers {
+    right: 14px;
+    bottom: 18px;
+  }
+}

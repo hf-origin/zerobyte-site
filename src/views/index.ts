@@ -10,6 +10,7 @@ import {
 } from './discussions';
 import { renderAnnouncementsBoard, renderAnnouncementDetail } from './announcements';
 import { renderHome } from './home';
+import { renderHunts } from './hunts';
 import { renderAccountProfile, renderMyProfile } from './profile';
 import { renderPoints } from './points';
 import { renderSettings } from './settings';
@@ -40,6 +41,8 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       return renderHome(ctx);
     case 'announcements':
       return renderAnnouncementsBoard(ctx);
+    case 'hunts':
+      return renderHunts(ctx);
     case 'announcement': {
       const announcement = ctx.content.announcements.find((item) => item.id === route.id);
       return announcement ? renderAnnouncementDetail(announcement, ctx) : renderNotFound(ctx);

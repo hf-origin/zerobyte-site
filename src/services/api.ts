@@ -15,6 +15,7 @@ import type {
   AnnouncementPinInput,
   AnnouncementReadsResponse,
   CreateDiscussionInput,
+  CreateHuntInput,
   CreateInviteCodeInput,
   CreatePromotionInput,
   CreateReplyInput,
@@ -27,6 +28,9 @@ import type {
   DiscussionResponse,
   InviteCode,
   InviteCodeListResponse,
+  Hunt,
+  HuntFindResponse,
+  HuntListResponse,
   InviteCodeResponse,
   LoginInput,
   MeResponse,
@@ -172,6 +176,12 @@ export interface ContentApi {
   getPointLedger(): Promise<PointLedgerResponse>;
   getPointAdjustments(): Promise<PointAdjustmentListResponse>;
   adjustPoints(input: AdjustPointsInput): Promise<AdjustPointsResponse>;
+  getHunts(): Promise<Hunt[]>;
+  getAdminHunts(): Promise<Hunt[]>;
+  createHunt(input: CreateHuntInput): Promise<Hunt>;
+  setHuntActive(id: string, input: { active: boolean }): Promise<void>;
+  deleteHunt(id: string): Promise<void>;
+  findHuntTarget(huntId: string, targetId: string): Promise<HuntFindResponse>;
   getShop(): Promise<ShopState>;
   redeemTheme(themeId: ThemeId): Promise<ShopState>;
   getThemeSubmissions(scope: 'mine' | 'all'): Promise<ThemeSubmission[]>;
@@ -342,6 +352,30 @@ export class StaticContentApi implements ContentApi {
   }
 
   adjustPoints(_input: AdjustPointsInput): Promise<AdjustPointsResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  getHunts(): Promise<Hunt[]> {
+    return Promise.reject(offlineError());
+  }
+
+  getAdminHunts(): Promise<Hunt[]> {
+    return Promise.reject(offlineError());
+  }
+
+  createHunt(_input: CreateHuntInput): Promise<Hunt> {
+    return Promise.reject(offlineError());
+  }
+
+  setHuntActive(_id: string, _input: { active: boolean }): Promise<void> {
+    return Promise.reject(offlineError());
+  }
+
+  deleteHunt(_id: string): Promise<void> {
+    return Promise.reject(offlineError());
+  }
+
+  findHuntTarget(_huntId: string, _targetId: string): Promise<HuntFindResponse> {
     return Promise.reject(offlineError());
   }
 
@@ -797,6 +831,53 @@ export class HttpContentApi implements ContentApi {
       method: 'POST',
       body: JSON.stringify(input),
     });
+  }
+
+  async getHunts(): Promise<Hunt[]> {
+    const payload = await requestJson<HuntListResponse>(this.baseUrl, '/api/hunts');
+    if (!Array.isArray(payload?.hunts)) throw new ApiError(500, '找一找活动响应异常');
+    return payload.hunts;
+  }
+
+  async getAdminHunts(): Promise<Hunt[]> {
+    const payload = await requestJson<HuntListResponse>(this.baseUrl, '/api/hunts/admin');
+    if (!Array.isArray(payload?.hunts)) throw new ApiError(500, '找一找活动响应异常');
+    return payload.hunts;
+  }
+
+  async createHunt(input: CreateHuntInput): Promise<Hunt> {
+    const payload = await requestJson<{ hunt?: Hunt }>(this.baseUrl, '/api/hunts', {
+      method: 'POST',
+      body: JSON.stringify(input),
+    });
+    if (!payload?.hunt) throw new ApiError(500, '找一找活动响应异常');
+    return payload.hunt;
+  }
+
+  async setHuntActive(id: string, input: { active: boolean }): Promise<void> {
+    await requestJson<{ ok: boolean }>(
+      this.baseUrl,
+      `/api/hunts/${encodeURIComponent(id)}/toggle`,
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+  }
+
+  async deleteHunt(id: string): Promise<void> {
+    await requestJson<{ ok: boolean }>(
+      this.baseUrl,
+      `/api/hunts/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
+  }
+
+  async findHuntTarget(huntId: string, targetId: string): Promise<HuntFindResponse> {
+    const payload = await requestJson<HuntFindResponse>(
+      this.baseUrl,
+      `/api/hunts/${encodeURIComponent(huntId)}/targets/${encodeURIComponent(targetId)}/find`,
+      { method: 'POST' },
+    );
+    if (!payload?.hunt) throw new ApiError(500, '找一找活动响应异常');
+    return payload;
   }
 
   async getShop(): Promise<ShopState> {

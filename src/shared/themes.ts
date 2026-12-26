@@ -24,6 +24,8 @@ export interface ThemeItem {
   iconSet: IconSetName;
   /** 可选的主题规格（内置主题也可使用完整主题包能力） */
   spec?: ThemeSpec;
+  /** 仅通过活动奖励获得 */
+  rewardOnly?: boolean;
 }
 
 export const DEFAULT_SKIN: SkinId = 'default';
@@ -95,6 +97,89 @@ const CHRISTMAS_SPEC: ThemeSpec = {
   radius: 18,
 };
 
+const NEWYEAR_2027_BACKGROUND_SVG =
+  "<svg xmlns='http://www.w3.org/2000/svg' width='120' height='120'>" +
+  "<g fill='none' stroke-linecap='round'>" +
+  "<g stroke='#d13a3a' stroke-opacity='.18' stroke-width='1.3'>" +
+  "<path d='M28 26V14M28 26v12M28 26H16M28 26h12M20 18l-8-8M36 18l8-8M20 34l-8 8M36 34l8 8'/>" +
+  "<path d='M84 92V80M84 92v12M84 92H72M84 92h12M76 84l-8-8M92 84l8-8M76 100l-8 8M92 100l8 8'/>" +
+  '</g>' +
+  "<g stroke='#e0a93b' stroke-opacity='.3' stroke-width='1.1'>" +
+  "<path d='M58 64V52M58 64v12M58 64H46M58 64h12M50 56l-8-8M66 56l8-8M50 72l-8 8M66 72l8 8'/>" +
+  '</g>' +
+  '</g>' +
+  "<g fill='#e0a93b' fill-opacity='.36'>" +
+  "<circle cx='12' cy='12' r='1.6'/><circle cx='44' cy='10' r='1.3'/><circle cx='108' cy='30' r='1.8'/>" +
+  "<circle cx='62' cy='40' r='1.2'/><circle cx='18' cy='68' r='1.5'/><circle cx='108' cy='66' r='1.3'/>" +
+  "<circle cx='44' cy='110' r='1.7'/><circle cx='104' cy='112' r='1.4'/>" +
+  '</g>' +
+  "<g fill='#d13a3a' fill-opacity='.24'>" +
+  "<path d='M74 20l1.7 3.6 3.9.6-2.8 2.7.7 3.9-3.5-1.9-3.5 1.9.7-3.9-2.8-2.7 3.9-.6L74 20Z'/>" +
+  "<path d='M42 74l1.4 3 3.2.5-2.3 2.2.6 3.2-2.9-1.6-2.9 1.6.6-3.2-2.3-2.2 3.2-.5L42 74Z'/>" +
+  "<path d='M104 46l1.2 2.5 2.7.4-2 1.9.5 2.7-2.4-1.3-2.4 1.3.5-2.7-2-1.9 2.7-.4L104 46Z'/>" +
+  '</g>' +
+  '</svg>';
+
+const NEWYEAR_2027_LOGO_SVG =
+  "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96'>" +
+  "<defs><linearGradient id='ny27' x1='0' y1='0' x2='0' y2='1'>" +
+  "<stop offset='0' stop-color='#e33a3a'/><stop offset='1' stop-color='#a41222'/>" +
+  '</linearGradient></defs>' +
+  "<circle cx='48' cy='48' r='44' fill='url(#ny27)'/>" +
+  "<circle cx='48' cy='48' r='40' fill='none' stroke='#f7d27a' stroke-width='2.2'/>" +
+  "<circle cx='48' cy='48' r='35' fill='none' stroke='#f7d27a' stroke-opacity='.45' stroke-width='1'/>" +
+  "<g stroke='#f7d27a' stroke-width='1.5' stroke-linecap='round' fill='none' stroke-opacity='.9'>" +
+  "<path d='M25 26v-7M25 26h7M21 22l4-4M29 22l-4-4'/>" +
+  "<path d='M71 72v7M71 72h-7M75 76l-4 4M67 76l4 4'/>" +
+  '</g>' +
+  "<text x='48' y='59' text-anchor='middle' font-family='Georgia, serif' font-size='26' font-weight='700' fill='#ffe9b0'>2027</text>" +
+  "<path d='M48 10l2.2 4.4 4.8.7-3.5 3.4.8 4.8L48 20.9l-4.3 2.4.8-4.8-3.5-3.4 4.8-.7L48 10Z' fill='#f7d27a'/>" +
+  "<g fill='#ffe9b0'>" +
+  "<path d='M18 50l1.2 2.4 2.6.4-1.9 1.9.4 2.6-2.3-1.2-2.3 1.2.4-2.6-1.9-1.9 2.6-.4L18 50Z'/>" +
+  "<path d='M78 38l1 2 2.2.3-1.6 1.6.4 2.2-2-1-2 1 .4-2.2-1.6-1.6 2.2-.3L78 38Z'/>" +
+  '</g>' +
+  '</svg>';
+
+const NEWYEAR_2027_SPEC: ThemeSpec = {
+  light: {
+    bg: '#fff7ef',
+    surface: '#fffdfb',
+    sidebarBg: '#fff0e4',
+    text: '#2a1712',
+    textSub: '#6b4034',
+    textMuted: '#9b7466',
+    accent: '#c9242c',
+    onAccent: '#ffffff',
+    border: '#f1d7c3',
+    toggleOff: '#ecd8c8',
+  },
+  dark: {
+    bg: '#170f13',
+    surface: '#23161d',
+    sidebarBg: '#1c1218',
+    text: '#fff5ec',
+    textSub: '#e9c9b8',
+    textMuted: '#b69283',
+    accent: '#f6c453',
+    onAccent: '#241208',
+    border: '#3b2831',
+    toggleOff: '#382831',
+  },
+  background: {
+    type: 'image',
+    source: 'svg',
+    value: NEWYEAR_2027_BACKGROUND_SVG,
+    size: 'auto',
+    repeat: true,
+  },
+  logo: { type: 'svg', value: NEWYEAR_2027_LOGO_SVG },
+  headingFont: 'serif',
+  bodyFont: 'sans',
+  cardStyle: 'default',
+  iconSet: 'newyear',
+  radius: 18,
+};
+
 export const THEME_ITEMS: readonly ThemeItem[] = [
   {
     id: 'default',
@@ -116,6 +201,18 @@ export const THEME_ITEMS: readonly ThemeItem[] = [
     price: 0,
     iconSet: 'christmas',
     spec: CHRISTMAS_SPEC,
+  },
+  {
+    id: 'newyear2027',
+    name: { zh: '喜迎2027', en: 'Hello 2027' },
+    description: {
+      zh: '红金新年配色、烟花与星火背景、2027 主题徽标和新年图标集；完成「找一找」活动后解锁使用。',
+      en: 'A red-and-gold New Year palette, fireworks and starlight, a 2027 emblem and a New Year icon set — unlocked by completing a Scavenger Hunt.',
+    },
+    price: 0,
+    iconSet: 'newyear',
+    spec: NEWYEAR_2027_SPEC,
+    rewardOnly: true,
   },
   {
     id: 'pixel',
@@ -155,7 +252,8 @@ export function isSkinId(value: unknown): value is SkinId {
     value === 'christmas' ||
     value === 'pixel' ||
     value === 'paper' ||
-    value === 'aurora'
+    value === 'aurora' ||
+    value === 'newyear2027'
   );
 }
 
@@ -180,6 +278,7 @@ export function builtinThemeCatalog(): ThemeCatalogItem[] {
     price: item.price,
     iconSet: item.iconSet,
     custom: false,
+    ...(item.rewardOnly ? { rewardOnly: true } : {}),
     ...(item.spec ? { spec: item.spec } : {}),
   }));
 }
@@ -374,7 +473,7 @@ export function normalizeThemeSpec(input: unknown): ThemeSpec | null {
     raw.iconSet === undefined || raw.iconSet === null || raw.iconSet === ''
       ? 'line'
       : (raw.iconSet as ThemeIconSet);
-  if (!['line', 'pixel', 'christmas'].includes(iconSet)) return null;
+  if (!['line', 'pixel', 'christmas', 'newyear'].includes(iconSet)) return null;
 
   let radius = 14;
   if (raw.radius !== undefined && raw.radius !== null && raw.radius !== '') {

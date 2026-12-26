@@ -6,6 +6,10 @@ import type {
   CheckinState,
   Discussion,
   DiscussionReply,
+  Hunt,
+  HuntRewardType,
+  HuntTarget,
+  HuntTargetType,
   IconName,
   InviteCode,
   PointAdjustment,
@@ -26,6 +30,7 @@ import type {
   WorkLeaderboard,
   WorkLeaderboardEntry,
 } from '../../src/shared/types';
+import { isValidHuntPlacement, sanitizeHuntSvg } from '../../src/shared/hunts';
 import {
   clearLoginFailures,
   getLoginLock,
@@ -2174,6 +2179,397 @@ async function handleDeleteAnnouncement(
   return jsonResponse(request, env, { ok: true });
 }
 
+interface HuntActivityRow {
+  id: string;
+  title: string;
+  description: string;
+  active: number;
+  reward_type: string;
+  reward_points: number;
+  reward_theme_id: string;
+  created_by: string;
+  created_at: string;
+  ends_at: string | null;
+}
+
+interface HuntTargetRow {
+  id: string;
+  activity_id: string;
+  content_type: string;
+  content: string;
+  placement: string;
+  created_at: string;
+}
+
+function mapHuntTarget(row: HuntTargetRow): HuntTarget {
+  return {
+    id: row.id,
+    contentType: row.content_type === 'svg' ? 'svg' : 'text',
+    content: row.content,
+    placement: row.placement,
+  };
+}
+
+function isHuntEffectivelyActive(row: HuntActivityRow, now = Date.now()): boolean {
+  if (Number(row.active) !== 1) return false;
+  if (!row.ends_at) return true;
+  const until = Date.parse(row.ends_at);
+  return Number.isFinite(until) && until > now;
+}
+
+async function buildHuntResponse(
+  env: Env,
+  row: HuntActivityRow,
+  userId: string | null,
+  completionCount?: number,
+): Promise<Hunt> {
+  const targetsResult = await env.DB.prepare(
+    'SELECT * FROM hunt_targets WHERE activity_id = ? ORDER BY created_at ASC, id ASC',
+  )
+    .bind(row.id)
+    .all<HuntTargetRow>();
+  const hunt: Hunt = {
+    id: row.id,
+    title: row.title,
+    description: row.description,
+    active: Number(row.active) === 1,
+    rewardType: row.reward_type === 'theme' ? 'theme' : 'points',
+    rewardPoints: Number(row.reward_points) || 0,
+    ...(row.reward_theme_id ? { rewardThemeId: row.reward_theme_id } : {}),
+    createdBy: row.created_by,
+    createdAt: row.created_at,
+    ...(row.ends_at ? { endsAt: row.ends_at } : {}),
+    targets: (targetsResult.results ?? []).map(mapHuntTarget),
+    foundTargetIds: [],
+    completed: false,
+  };
+  if (userId) {
+    const [finds, completion] = await Promise.all([
+      env.DB.prepare(
+        'SELECT target_id FROM hunt_finds WHERE user_id = ? AND activity_id = ?',
+      )
+        .bind(userId, row.id)
+        .all<{ target_id: string }>(),
+      env.DB.prepare(
+        'SELECT completed_at FROM hunt_completions WHERE user_id = ? AND activity_id = ?',
+      )
+        .bind(userId, row.id)
+        .first<{ completed_at: string }>(),
+    ]);
+    hunt.foundTargetIds = (finds.results ?? []).map((item) => item.target_id);
+    if (completion) {
+      hunt.completed = true;
+      hunt.completedAt = completion.completed_at;
+    }
+  }
+  if (completionCount !== undefined) hunt.completionCount = completionCount;
+  return hunt;
+}
+
+async function handleListHunts(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  const rows = await env.DB.prepare(
+    'SELECT * FROM hunt_activities ORDER BY created_at DESC, id DESC',
+  ).all<HuntActivityRow>();
+  const now = Date.now();
+  const activeRows = (rows.results ?? []).filter((row) => isHuntEffectivelyActive(row, now));
+  const hunts = await Promise.all(
+    activeRows.map((row) => buildHuntResponse(env, row, user?.id ?? null)),
+  );
+  return jsonResponse(request, env, { hunts });
+}
+
+async function handleListAdminHunts(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限管理找一找活动');
+  }
+  const [rows, counts] = await Promise.all([
+    env.DB.prepare('SELECT * FROM hunt_activities ORDER BY created_at DESC, id DESC').all<
+      HuntActivityRow
+    >(),
+    env.DB.prepare(
+      'SELECT activity_id, COUNT(*) AS n FROM hunt_completions GROUP BY activity_id',
+    ).all<{ activity_id: string; n: number }>(),
+  ]);
+  const countMap = new Map(
+    (counts.results ?? []).map((item) => [item.activity_id, Number(item.n) || 0]),
+  );
+  const hunts = await Promise.all(
+    (rows.results ?? []).map((row) =>
+      buildHuntResponse(env, row, null, countMap.get(row.id) ?? 0),
+    ),
+  );
+  return jsonResponse(request, env, { hunts });
+}
+
+async function handleCreateHunt(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限创建找一找活动');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const title = text(body.title, 60);
+  const description = text(body.description, 500);
+  if (!title) return errorResponse(request, env, 400, '请填写活动标题');
+  const rewardTypeRaw = body.rewardType;
+  if (rewardTypeRaw !== 'points' && rewardTypeRaw !== 'theme') {
+    return errorResponse(request, env, 400, '请选择奖励类型');
+  }
+  const rewardType: HuntRewardType = rewardTypeRaw;
+  let rewardPoints = 0;
+  let rewardThemeId = '';
+  if (rewardType === 'points') {
+    if (
+      typeof body.rewardPoints !== 'number' ||
+      !Number.isInteger(body.rewardPoints) ||
+      body.rewardPoints < 1 ||
+      body.rewardPoints > 1_000_000
+    ) {
+      return errorResponse(request, env, 400, '积分奖励需为 1–1000000 的整数');
+    }
+    rewardPoints = body.rewardPoints;
+  } else {
+    const themeId = text(body.rewardThemeId, 64);
+    if (!themeId || !/^[A-Za-z0-9_-]{1,64}$/.test(themeId)) {
+      return errorResponse(request, env, 400, '请选择奖励主题');
+    }
+    const catalog = await getThemeCatalog(env);
+    const theme = catalog.find((item) => item.id === themeId);
+    if (!theme || theme.id === 'default') {
+      return errorResponse(request, env, 400, '奖励主题不存在');
+    }
+    rewardThemeId = theme.id;
+  }
+  let endsAt: string | null = null;
+  const endsInput = text(body.endsAt, 40);
+  if (endsInput) {
+    const parsed = Date.parse(endsInput);
+    if (!Number.isFinite(parsed)) return errorResponse(request, env, 400, '结束时间格式不正确');
+    if (parsed <= Date.now()) return errorResponse(request, env, 400, '结束时间需晚于当前时间');
+    endsAt = new Date(parsed).toISOString();
+  }
+  if (!Array.isArray(body.targets) || body.targets.length < 1 || body.targets.length > 20) {
+    return errorResponse(request, env, 400, '请添加 1–20 个目标');
+  }
+  const targets: { contentType: HuntTargetType; content: string; placement: string }[] = [];
+  for (let index = 0; index < body.targets.length; index += 1) {
+    const raw = body.targets[index];
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
+      return errorResponse(request, env, 400, `第 ${index + 1} 个目标格式错误`);
+    }
+    const item = raw as Record<string, unknown>;
+    if (item.contentType !== 'text' && item.contentType !== 'svg') {
+      return errorResponse(request, env, 400, `第 ${index + 1} 个目标类型需为文字或 SVG`);
+    }
+    const rawContent = typeof item.content === 'string' ? item.content.trim() : '';
+    let content: string;
+    if (item.contentType === 'svg') {
+      const sanitized = sanitizeHuntSvg(rawContent);
+      if (!sanitized) {
+        return errorResponse(
+          request,
+          env,
+          400,
+          `第 ${index + 1} 个 SVG 目标需为合法 SVG，且不能包含脚本、事件属性或危险内容`,
+        );
+      }
+      content = sanitized;
+    } else {
+      if (!rawContent || rawContent.length > 200) {
+        return errorResponse(request, env, 400, `第 ${index + 1} 个文字目标需为 1–200 字符`);
+      }
+      content = rawContent;
+    }
+    const placement =
+      typeof item.placement === 'string' && item.placement.trim()
+        ? item.placement.trim()
+        : 'random';
+    if (!isValidHuntPlacement(placement)) {
+      return errorResponse(request, env, 400, `第 ${index + 1} 个目标的显示页面无效`);
+    }
+    targets.push({ contentType: item.contentType, content, placement });
+  }
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const statements = [
+    env.DB.prepare(
+      `INSERT INTO hunt_activities
+        (id, title, description, active, reward_type, reward_points, reward_theme_id, created_by, created_at, ends_at)
+       VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      id,
+      title,
+      description,
+      rewardType,
+      rewardPoints,
+      rewardThemeId,
+      user.handle,
+      now,
+      endsAt,
+    ),
+    ...targets.map((target) =>
+      env.DB.prepare(
+        `INSERT INTO hunt_targets (id, activity_id, content_type, content, placement, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        crypto.randomUUID(),
+        id,
+        target.contentType,
+        target.content,
+        target.placement,
+        now,
+      ),
+    ),
+  ];
+  await env.DB.batch(statements);
+  const row = await env.DB.prepare('SELECT * FROM hunt_activities WHERE id = ?')
+    .bind(id)
+    .first<HuntActivityRow>();
+  if (!row) return errorResponse(request, env, 500, '创建活动失败');
+  const hunt = await buildHuntResponse(env, row, null, 0);
+  return jsonResponse(request, env, { hunt }, 201);
+}
+
+async function handleToggleHunt(
+  request: Request,
+  env: Env,
+  huntId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限管理找一找活动');
+  }
+  const body = await readJson(request);
+  if (!body || typeof body.active !== 'boolean') {
+    return errorResponse(request, env, 400, '请提供 active 布尔值');
+  }
+  const existing = await env.DB.prepare('SELECT id FROM hunt_activities WHERE id = ?')
+    .bind(huntId)
+    .first<{ id: string }>();
+  if (!existing) return errorResponse(request, env, 404, '活动不存在');
+  await env.DB.prepare('UPDATE hunt_activities SET active = ? WHERE id = ?')
+    .bind(body.active ? 1 : 0, huntId)
+    .run();
+  return jsonResponse(request, env, { ok: true, active: body.active });
+}
+
+async function handleDeleteHunt(
+  request: Request,
+  env: Env,
+  huntId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  if (!canAccessAdmin(normalizeRole(user.access_role))) {
+    return errorResponse(request, env, 403, '没有权限删除找一找活动');
+  }
+  const existing = await env.DB.prepare('SELECT id FROM hunt_activities WHERE id = ?')
+    .bind(huntId)
+    .first<{ id: string }>();
+  if (!existing) return errorResponse(request, env, 404, '活动不存在');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM hunt_finds WHERE activity_id = ?').bind(huntId),
+    env.DB.prepare('DELETE FROM hunt_targets WHERE activity_id = ?').bind(huntId),
+    env.DB.prepare('DELETE FROM hunt_activities WHERE id = ?').bind(huntId),
+  ]);
+  return jsonResponse(request, env, { ok: true });
+}
+
+async function handleFindHuntTarget(
+  request: Request,
+  env: Env,
+  huntId: string,
+  targetId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const activity = await env.DB.prepare('SELECT * FROM hunt_activities WHERE id = ?')
+    .bind(huntId)
+    .first<HuntActivityRow>();
+  if (!activity || !isHuntEffectivelyActive(activity)) {
+    return errorResponse(request, env, 404, '活动不存在或已结束');
+  }
+  const target = await env.DB.prepare(
+    'SELECT id FROM hunt_targets WHERE id = ? AND activity_id = ?',
+  )
+    .bind(targetId, huntId)
+    .first<{ id: string }>();
+  if (!target) return errorResponse(request, env, 404, '目标不存在');
+  const existingCompletion = await env.DB.prepare(
+    'SELECT completed_at FROM hunt_completions WHERE user_id = ? AND activity_id = ?',
+  )
+    .bind(user.id, huntId)
+    .first<{ completed_at: string }>();
+  if (existingCompletion) {
+    return jsonResponse(request, env, {
+      hunt: await buildHuntResponse(env, activity, user.id),
+      newlyCompleted: false,
+    });
+  }
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO hunt_finds (user_id, activity_id, target_id, found_at)
+     VALUES (?, ?, ?, ?)`,
+  )
+    .bind(user.id, huntId, targetId, new Date().toISOString())
+    .run();
+  const [foundCount, targetCount] = await Promise.all([
+    env.DB.prepare(
+      'SELECT COUNT(*) AS n FROM hunt_finds WHERE user_id = ? AND activity_id = ?',
+    )
+      .bind(user.id, huntId)
+      .first<{ n: number }>(),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM hunt_targets WHERE activity_id = ?')
+      .bind(huntId)
+      .first<{ n: number }>(),
+  ]);
+  let newlyCompleted = false;
+  const total = Number(targetCount?.n ?? 0);
+  if (total > 0 && Number(foundCount?.n ?? 0) >= total) {
+    const now = new Date().toISOString();
+    const statements = [
+      env.DB.prepare(
+        `INSERT OR IGNORE INTO hunt_completions
+          (user_id, activity_id, title, reward_type, reward_points, reward_theme_id, completed_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      ).bind(
+        user.id,
+        huntId,
+        activity.title,
+        activity.reward_type === 'theme' ? 'theme' : 'points',
+        activity.reward_type === 'theme' ? 0 : Number(activity.reward_points) || 0,
+        activity.reward_type === 'theme' ? activity.reward_theme_id : '',
+        now,
+      ),
+    ];
+    if (activity.reward_type === 'theme' && activity.reward_theme_id) {
+      statements.push(
+        env.DB.prepare(
+          `INSERT OR IGNORE INTO user_themes (user_id, theme_id, price_paid, unlocked_at)
+           SELECT ?, ?, 0, ?
+           WHERE EXISTS (
+             SELECT 1 FROM hunt_completions WHERE user_id = ? AND activity_id = ?
+           )`,
+        ).bind(
+          user.id,
+          activity.reward_theme_id,
+          now,
+          user.id,
+          huntId,
+        ),
+      );
+    }
+    const results = await env.DB.batch(statements);
+    newlyCompleted = Number(results[0]?.meta?.changes ?? 0) === 1;
+  }
+  const hunt = await buildHuntResponse(env, activity, user.id);
+  return jsonResponse(request, env, { hunt, newlyCompleted });
+}
+
 async function handleGetAnnouncementReads(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
@@ -2244,7 +2640,7 @@ async function getCheckinState(env: Env, userId: string): Promise<CheckinState> 
   };
 }
 
-/** 可用积分 = 签到累计积分 + 主题投稿分成收入 - 已消费积分 + 作品接口积分变更 + 管理员调整。 */
+/** 可用积分 = 签到 + 主题分成 - 已消费积分 + 作品接口变更 + 管理员调整 + 活动奖励积分。 */
 async function getAvailablePoints(env: Env, userId: string): Promise<number> {
   const row = await env.DB.prepare(
     `SELECT
@@ -2252,9 +2648,10 @@ async function getAvailablePoints(env: Env, userId: string): Promise<number> {
        (SELECT COALESCE(SUM(amount), 0) FROM theme_earnings WHERE user_id = ?) -
        (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) +
        (SELECT COALESCE(SUM(delta), 0) FROM work_point_logs WHERE user_id = ?) +
-       (SELECT COALESCE(SUM(delta), 0) FROM point_adjustments WHERE user_id = ?) AS available`,
+       (SELECT COALESCE(SUM(delta), 0) FROM point_adjustments WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(reward_points), 0) FROM hunt_completions WHERE user_id = ?) AS available`,
   )
-    .bind(userId, userId, userId, userId, userId)
+    .bind(userId, userId, userId, userId, userId, userId)
     .first<{ available: number }>();
   return Math.max(0, Number(row?.available ?? 0));
 }
@@ -2262,7 +2659,7 @@ async function getAvailablePoints(env: Env, userId: string): Promise<number> {
 async function handleGetPointLedger(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
-  const [checkins, earnings, purchases, workLogs, adjustments, customThemes] =
+  const [checkins, earnings, purchases, workLogs, adjustments, huntRewards, customThemes] =
     await Promise.all([
       env.DB.prepare(
         'SELECT id, points, created_at FROM check_ins WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
@@ -2275,7 +2672,7 @@ async function handleGetPointLedger(request: Request, env: Env): Promise<Respons
         .bind(user.id)
         .all<{ id: string; theme_id: string; amount: number; created_at: string }>(),
       env.DB.prepare(
-        'SELECT theme_id, price_paid, unlocked_at FROM user_themes WHERE user_id = ? ORDER BY unlocked_at DESC LIMIT 200',
+        'SELECT theme_id, price_paid, unlocked_at FROM user_themes WHERE user_id = ? AND price_paid > 0 ORDER BY unlocked_at DESC LIMIT 200',
       )
         .bind(user.id)
         .all<{ theme_id: string; price_paid: number; unlocked_at: string }>(),
@@ -2294,6 +2691,19 @@ async function handleGetPointLedger(request: Request, env: Env): Promise<Respons
           reason: string;
           created_by: string;
           created_at: string;
+        }>(),
+      env.DB.prepare(
+        `SELECT activity_id, title, reward_points, completed_at
+         FROM hunt_completions
+         WHERE user_id = ? AND reward_points > 0
+         ORDER BY completed_at DESC LIMIT 200`,
+      )
+        .bind(user.id)
+        .all<{
+          activity_id: string;
+          title: string;
+          reward_points: number;
+          completed_at: string;
         }>(),
       env.DB.prepare('SELECT id, name, name_en FROM custom_themes').all<{
         id: string;
@@ -2343,6 +2753,13 @@ async function handleGetPointLedger(request: Request, env: Env): Promise<Respons
       delta: Number(row.delta),
       reason: `管理员调整：${row.reason}（@${row.created_by}）`,
       createdAt: row.created_at,
+    })),
+    ...(huntRewards.results ?? []).map((row) => ({
+      id: `hunt:${row.activity_id}`,
+      type: 'activity_reward' as const,
+      delta: Number(row.reward_points),
+      reason: `找一找活动奖励：${row.title || row.activity_id}`,
+      createdAt: row.completed_at,
     })),
   ].sort(
     (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
@@ -2526,7 +2943,9 @@ async function getThemeCatalog(env: Env): Promise<ThemeCatalogItem[]> {
     .map(mapCustomThemeCatalogItem)
     .filter((item): item is ThemeCatalogItem => Boolean(item));
   return [...builtinThemeCatalog(), ...custom].map((item) =>
-    applyPromotion(item, bestPromotionForTheme(item.id, activePromotions)),
+    item.rewardOnly
+      ? item
+      : applyPromotion(item, bestPromotionForTheme(item.id, activePromotions)),
   );
 }
 
@@ -2549,7 +2968,7 @@ async function getShopState(env: Env, user: UserRow): Promise<ShopState> {
     .filter(
       (theme) =>
         theme.id === 'default' ||
-        (theme.originalPrice ?? theme.price) === 0 ||
+        (!theme.rewardOnly && (theme.originalPrice ?? theme.price) === 0) ||
         owned.has(theme.id) ||
         (theme.custom && theme.author === user.handle),
     )
@@ -2576,6 +2995,9 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
   const catalog = await getThemeCatalog(env);
   const theme = catalog.find((item) => item.id === themeId);
   if (!theme) return errorResponse(request, env, 400, '无效的主题');
+  if (theme.rewardOnly) {
+    return errorResponse(request, env, 400, '该主题只能通过活动奖励获得，不能在商店兑换');
+  }
   const basePrice = theme.originalPrice ?? theme.price;
   if (basePrice <= 0) {
     return errorResponse(request, env, 400, '该主题无需兑换');
@@ -2600,9 +3022,24 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
      WHERE (
        (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) +
        (SELECT COALESCE(SUM(amount), 0) FROM theme_earnings WHERE user_id = ?) -
-       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?)
+       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(delta), 0) FROM work_point_logs WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(delta), 0) FROM point_adjustments WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(reward_points), 0) FROM hunt_completions WHERE user_id = ?)
      ) >= ?`,
-  ).bind(user.id, theme.id, theme.price, now, user.id, user.id, user.id, theme.price);
+  ).bind(
+    user.id,
+    theme.id,
+    theme.price,
+    now,
+    user.id,
+    user.id,
+    user.id,
+    user.id,
+    user.id,
+    user.id,
+    theme.price,
+  );
   const statements = [purchaseStatement];
   const commission = theme.custom ? themeAuthorShare(theme.price) : 0;
   if (commission > 0 && theme.author) {
@@ -2995,6 +3432,57 @@ export default {
         const content = await buildSiteContent(env);
         const response: SiteResponse = { content };
         return jsonResponse(request, env, response);
+      }
+
+      if (pathname === '/api/hunts') {
+        if (method === 'GET') return handleListHunts(request, env);
+        if (method === 'POST') return handleCreateHunt(request, env);
+        return methodNotAllowed(request, env);
+      }
+
+      if (pathname === '/api/hunts/admin') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleListAdminHunts(request, env);
+      }
+
+      const huntToggleMatch = /^\/api\/hunts\/([^/]+)\/toggle$/.exec(pathname);
+      if (huntToggleMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let huntId = huntToggleMatch[1];
+        try {
+          huntId = decodeURIComponent(huntId);
+        } catch {
+          // keep raw segment
+        }
+        return handleToggleHunt(request, env, huntId);
+      }
+
+      const huntFindMatch = /^\/api\/hunts\/([^/]+)\/targets\/([^/]+)\/find$/.exec(
+        pathname,
+      );
+      if (huntFindMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let huntId = huntFindMatch[1];
+        let targetId = huntFindMatch[2];
+        try {
+          huntId = decodeURIComponent(huntId);
+          targetId = decodeURIComponent(targetId);
+        } catch {
+          // keep raw segments
+        }
+        return handleFindHuntTarget(request, env, huntId, targetId);
+      }
+
+      const huntMatch = /^\/api\/hunts\/([^/]+)$/.exec(pathname);
+      if (huntMatch) {
+        if (method !== 'DELETE') return methodNotAllowed(request, env);
+        let huntId = huntMatch[1];
+        try {
+          huntId = decodeURIComponent(huntId);
+        } catch {
+          // keep raw segment
+        }
+        return handleDeleteHunt(request, env, huntId);
       }
 
       if (pathname === '/api/me') {

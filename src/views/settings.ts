@@ -99,12 +99,14 @@ function renderThemes(ctx: ViewContext): string {
       const basePrice = theme.originalPrice ?? theme.price;
       const available =
         theme.id === 'default' ||
-        basePrice === 0 ||
+        (!theme.rewardOnly && basePrice === 0) ||
         Boolean(shop?.isOwner) ||
         Boolean(currentAccount && shop?.unlocked.includes(theme.id));
       const status = current
         ? t('themes.current')
-        : basePrice === 0
+        : theme.rewardOnly && !available
+          ? `${t('themes.locked')} · ${t('shop.activityReward')}`
+          : basePrice === 0 && !theme.rewardOnly
           ? t('shop.free')
           : available
           ? t(shop?.isOwner ? 'themes.ownerFree' : 'themes.owned')

@@ -303,7 +303,7 @@ export function renderThemeAuthoringDoc(ctx: ViewContext): ViewResult {
             <tr><td><code>logo</code></td><td>string | object</td><td>否</td><td>主题标志（URL/SVG）；显示在主题卡片/预览，不替换网站 logo</td></tr>
             <tr><td><code>headingFont</code> / <code>bodyFont</code></td><td>string</td><td>否</td><td><code>sans</code> / <code>serif</code> / <code>mono</code>，缺省 <code>sans</code></td></tr>
             <tr><td><code>cardStyle</code></td><td>string</td><td>否</td><td><code>default</code> / <code>flat</code> / <code>outline</code> / <code>glass</code>，缺省 <code>default</code></td></tr>
-            <tr><td><code>iconSet</code></td><td>string</td><td>否</td><td><code>line</code> / <code>pixel</code> / <code>christmas</code>，缺省 <code>line</code></td></tr>
+            <tr><td><code>iconSet</code></td><td>string</td><td>否</td><td><code>line</code> / <code>pixel</code> / <code>christmas</code> / <code>newyear</code>，缺省 <code>line</code></td></tr>
             <tr><td><code>radius</code></td><td>number</td><td>否</td><td>0–32，缺省 14（四舍五入取整）</td></tr>
           </tbody>
         </table></div>

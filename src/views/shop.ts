@@ -12,14 +12,23 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
   const basePrice = theme.originalPrice ?? theme.price;
   const available =
     theme.id === 'default' ||
-    basePrice === 0 ||
+    (!theme.rewardOnly && basePrice === 0) ||
     Boolean(shop?.isOwner) ||
     Boolean(currentAccount && shop?.unlocked.includes(theme.id));
-  const price = theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free');
+  const price = theme.rewardOnly
+    ? t('shop.activityReward')
+    : theme.price > 0
+      ? `${theme.price} ${t('shop.pointsUnit')}`
+      : t('shop.free');
   const discounted = Boolean(
-    theme.discountPercent && theme.originalPrice && theme.originalPrice > theme.price,
+    !theme.rewardOnly &&
+      theme.discountPercent &&
+      theme.originalPrice &&
+      theme.originalPrice > theme.price,
   );
-  const priceHtml = discounted
+  const priceHtml = theme.rewardOnly
+    ? `<span class="shop-price is-reward">${escapeHtml(price)}</span>`
+    : discounted
     ? `<span class="shop-price-stack"><span class="shop-price">${escapeHtml(price)}</span><s class="shop-original">${escapeHtml(`${theme.originalPrice} ${t('shop.pointsUnit')}`)}</s></span>`
     : `<span class="shop-price${theme.price > 0 ? '' : ' is-free'}">${escapeHtml(price)}</span>`;
   const discountBadge = discounted
@@ -45,6 +54,8 @@ function renderShopCard(theme: ThemeCatalogItem, ctx: ViewContext): string {
       : `<button type="button" class="primary-button small" data-theme-apply="${theme.id}">${escapeHtml(t('shop.use'))}</button>`;
   } else if (!currentAccount) {
     action = `<a class="primary-button small" href="#/login">${escapeHtml(t('shop.loginToRedeem'))}</a>`;
+  } else if (theme.rewardOnly) {
+    action = `<a class="primary-button small" href="#/hunts">${escapeHtml(t('shop.goHunts'))}</a>`;
   } else if (shop && theme.price > 0 && shop.points >= theme.price) {
     action = `<button type="button" class="primary-button small" data-redeem-theme="${theme.id}">${escapeHtml(t('shop.redeem'))} · ${escapeHtml(price)}</button>`;
   } else if (shop) {

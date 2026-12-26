@@ -27,11 +27,11 @@ export type IconName =
 export type UserRole = 'owner' | 'admin' | 'developer' | 'member' | 'banned';
 
 /** 主题皮肤 */
-export type SkinId = 'default' | 'pixel' | 'paper' | 'aurora' | 'christmas';
+export type SkinId = 'default' | 'pixel' | 'paper' | 'aurora' | 'christmas' | 'newyear2027';
 /** 任意主题 id：内置主题或用户投稿并审核通过的主题 */
 export type ThemeId = string;
 
-export type ThemeIconSet = 'line' | 'pixel' | 'christmas';
+export type ThemeIconSet = 'line' | 'pixel' | 'christmas' | 'newyear';
 export type ThemePresetBackground = 'plain' | 'dots' | 'grid' | 'aurora';
 export type ThemeBackground =
   | { type: 'preset'; value: ThemePresetBackground }
@@ -99,6 +99,8 @@ export interface ThemeCatalogItem {
   promotionReason?: string;
   /** 生效的优惠截止时间（ISO）；无截止时间时不返回 */
   promotionEndsAt?: string;
+  /** 仅能通过活动奖励获得，不能免费使用或积分兑换 */
+  rewardOnly?: boolean;
 }
 
 export type PromotionScope = 'all' | 'selected';
@@ -466,7 +468,8 @@ export type PointLedgerType =
   | 'theme_earning'
   | 'theme_purchase'
   | 'work_points'
-  | 'admin_adjustment';
+  | 'admin_adjustment'
+  | 'activity_reward';
 
 export interface PointLedgerEntry {
   id: string;
@@ -503,6 +506,65 @@ export interface AdjustPointsResponse {
 
 export interface PointAdjustmentListResponse {
   adjustments: PointAdjustment[];
+}
+
+export type HuntRewardType = 'points' | 'theme';
+export type HuntTargetType = 'svg' | 'text';
+
+export interface HuntTarget {
+  id: string;
+  contentType: HuntTargetType;
+  content: string;
+  /** `random` 或页面 key（如 `home`、`works`） */
+  placement: string;
+}
+
+export interface Hunt {
+  id: string;
+  title: string;
+  description: string;
+  active: boolean;
+  rewardType: HuntRewardType;
+  rewardPoints: number;
+  rewardThemeId?: string;
+  createdBy: string;
+  createdAt: string;
+  endsAt?: string;
+  targets: HuntTarget[];
+  foundTargetIds: string[];
+  completed: boolean;
+  completedAt?: string;
+  /** 仅管理端返回：完成人数 */
+  completionCount?: number;
+}
+
+export interface HuntListResponse {
+  hunts: Hunt[];
+}
+
+export interface CreateHuntTargetInput {
+  contentType: HuntTargetType;
+  content: string;
+  placement: string;
+}
+
+export interface CreateHuntInput {
+  title: string;
+  description: string;
+  rewardType: HuntRewardType;
+  rewardPoints?: number;
+  rewardThemeId?: string;
+  endsAt?: string;
+  targets: CreateHuntTargetInput[];
+}
+
+export interface HuntActiveInput {
+  active: boolean;
+}
+
+export interface HuntFindResponse {
+  hunt: Hunt;
+  newlyCompleted: boolean;
 }
 
 /** 积分商店状态：points 为可用积分（已获得减去已消费）。 */

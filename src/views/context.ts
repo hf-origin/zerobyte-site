@@ -3,6 +3,7 @@ import type { Translate } from '../i18n';
 import type {
   Account,
   CheckinState,
+  Hunt,
   InviteCode,
   Lang,
   PointAdjustment,
@@ -17,7 +18,13 @@ import type {
   Work,
 } from '../shared/types';
 
-export type AdminTab = 'content' | 'review' | 'points' | 'operations' | 'permissions';
+export type AdminTab =
+  | 'content'
+  | 'review'
+  | 'points'
+  | 'hunts'
+  | 'operations'
+  | 'permissions';
 
 export interface ViewContext {
   content: SiteContent;
@@ -64,6 +71,12 @@ export interface ViewContext {
   /** 管理页最近积分调整记录；未加载或不可用时为 null。 */
   pointAdjustments: PointAdjustment[] | null;
   pointAdjustmentsError: boolean;
+  /** 当前可见的找一找活动（含当前用户进度） */
+  hunts: Hunt[] | null;
+  huntsError: boolean;
+  /** 管理端全部找一找活动 */
+  adminHunts: Hunt[] | null;
+  adminHuntsError: boolean;
   settings: Settings;
   lang: Lang;
   t: Translate;

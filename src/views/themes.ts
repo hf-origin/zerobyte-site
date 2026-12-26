@@ -66,7 +66,7 @@ export function renderThemePreview(ctx: ViewContext): ViewResult {
   const basePrice = theme.originalPrice ?? theme.price;
   const available =
     theme.id === 'default' ||
-    basePrice === 0 ||
+    (!theme.rewardOnly && basePrice === 0) ||
     Boolean(shop?.isOwner) ||
     Boolean(currentAccount && shop?.unlocked.includes(theme.id));
   const current = settings.skin === theme.id;
@@ -74,7 +74,11 @@ export function renderThemePreview(ctx: ViewContext): ViewResult {
     ? current
       ? `<span class="theme-badge">${escapeHtml(t('themes.inUse'))}</span>`
       : `<button type="button" class="primary-button" data-theme-apply="${escapeHtml(theme.id)}" data-preview-apply="true">${escapeHtml(t('shop.use'))}</button>`
-    : '';
+    : theme.rewardOnly
+      ? currentAccount
+        ? `<a class="primary-button" href="#/hunts">${escapeHtml(t('shop.goHunts'))}</a>`
+        : `<a class="primary-button" href="#/login">${escapeHtml(t('shop.loginToRedeem'))}</a>`
+      : '';
   const adminLink =
     currentAccount && canAccessAdmin(currentAccount.accessRole)
       ? `<a class="text-link" href="#/admin">${escapeHtml(t('nav.admin'))}</a>`
@@ -82,7 +86,11 @@ export function renderThemePreview(ctx: ViewContext): ViewResult {
   const submissionsLink = currentAccount
     ? `<a class="text-link" href="#/themes">${escapeHtml(t('themes.mySubmissions'))}</a>`
     : '';
-  const price = theme.price > 0 ? `${theme.price} ${t('shop.pointsUnit')}` : t('shop.free');
+  const price = theme.rewardOnly
+    ? t('shop.activityReward')
+    : theme.price > 0
+      ? `${theme.price} ${t('shop.pointsUnit')}`
+      : t('shop.free');
   const author =
     theme.custom && theme.author
       ? `<span>${escapeHtml(t('shop.submittedBy', { handle: theme.author }))}</span>`

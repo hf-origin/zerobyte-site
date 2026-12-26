@@ -4,7 +4,10 @@ import { ASSIGNABLE_ROLES, canAccessAdmin, canManageRoles } from '../shared/role
 import type { AdminTab, ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
 import { renderSubmissionCard } from './themes';
+import { huntPlacementDisplay, huntTargetHtml } from './hunts';
 import { previewUrl } from './works';
+import { HUNT_PAGES } from '../shared/hunts';
+import type { Hunt } from '../shared/types';
 
 function adminSearchToolbar(name: string, placeholder: string): string {
   return `<div class="admin-list-toolbar">
@@ -516,6 +519,155 @@ function renderPointsAdminSection(ctx: ViewContext): string {
   </section>`;
 }
 
+function renderHuntRewardText(hunt: Hunt, ctx: ViewContext): string {
+  const { themes, lang, t } = ctx;
+  if (hunt.rewardType === 'theme') {
+    const theme = themes.find((item) => item.id === hunt.rewardThemeId);
+    const name = theme ? pick(theme.name, lang) : hunt.rewardThemeId ?? '';
+    return t('hunts.rewardTheme', { name });
+  }
+  return t('hunts.rewardPoints', { points: hunt.rewardPoints });
+}
+
+function renderHuntTargetRow(ctx: ViewContext): string {
+  const { t } = ctx;
+  const placementOptions = [
+    `<option value="random">${escapeHtml(t('hunts.placementRandom'))}</option>`,
+    ...HUNT_PAGES.map(
+      (page) =>
+        `<option value="${escapeHtml(page.key)}">${escapeHtml(pick(page.label, ctx.lang))}</option>`,
+    ),
+  ].join('');
+  return `<div class="hunt-target-row" data-hunt-target-row>
+    <div class="hunt-target-fields">
+      <label class="hunt-target-field">
+        <span>${escapeHtml(t('hunts.targetType'))}</span>
+        <select data-hunt-target-type>
+          <option value="text">${escapeHtml(t('hunts.typeText'))}</option>
+          <option value="svg">${escapeHtml(t('hunts.typeSvg'))}</option>
+        </select>
+      </label>
+      <label class="hunt-target-field">
+        <span>${escapeHtml(t('hunts.targetPlacement'))}</span>
+        <select data-hunt-target-placement>${placementOptions}</select>
+      </label>
+    </div>
+    <textarea data-hunt-target-content rows="2" maxlength="20000" placeholder="${escapeHtml(t('hunts.targetContentPlaceholder'))}" required></textarea>
+    <div class="hunt-target-row-actions">
+      <button type="button" class="danger-button small" data-hunt-remove-target>${escapeHtml(t('hunts.removeTarget'))}</button>
+    </div>
+  </div>`;
+}
+
+function renderHuntsAdminSection(ctx: ViewContext): string {
+  const { adminHunts, adminHuntsError, themes, t } = ctx;
+  const rewardTypeDefault = 'points';
+  const themeOptions = themes
+    .filter((theme) => theme.id !== 'default')
+    .map(
+      (theme) =>
+        `<option value="${escapeHtml(theme.id)}">${escapeHtml(pick(theme.name, ctx.lang))}${theme.rewardOnly ? ` · ${escapeHtml(t('shop.activityReward'))}` : ''}</option>`,
+    )
+    .join('');
+  let list: string;
+  if (adminHuntsError) {
+    list = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.unavailable'))}</p></div>`;
+  } else if (adminHunts === null) {
+    list = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.loading'))}</p></div>`;
+  } else if (adminHunts.length === 0) {
+    list = `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.adminEmpty'))}</p></div>`;
+  } else {
+    list = `<div class="hunt-admin-list">${adminHunts
+      .map((hunt) => {
+        const ended = Boolean(hunt.endsAt && Date.parse(hunt.endsAt) <= Date.now());
+        const targetHtml = hunt.targets
+          .map(
+            (target) => `<div class="hunt-admin-target">
+              ${huntTargetHtml(target)}
+              <span class="hunt-admin-target-meta">${escapeHtml(huntPlacementDisplay(target.placement, ctx))}</span>
+            </div>`,
+          )
+          .join('');
+        return `<article class="hunt-admin-card card">
+          <div class="hunt-card-head">
+            <div>
+              <h3 class="hunt-title">${escapeHtml(hunt.title)}</h3>
+              <div class="hunt-meta-row">
+                <span class="hunt-meta">${escapeHtml(t('hunts.targetCount', { count: hunt.targets.length }))}</span>
+                <span class="hunt-meta">${escapeHtml(t('hunts.completionCount', { count: hunt.completionCount ?? 0 }))}</span>
+                <span class="hunt-meta">${escapeHtml(renderHuntRewardText(hunt, ctx))}</span>
+                <span class="hunt-meta">@${escapeHtml(hunt.createdBy)} · ${escapeHtml(hunt.createdAt.slice(0, 16).replace('T', ' '))}</span>
+                ${hunt.endsAt ? `<span class="hunt-meta">${escapeHtml(t('hunts.endsAt', { time: `${hunt.endsAt.slice(0, 16).replace('T', ' ')} UTC` }))}</span>` : ''}
+              </div>
+            </div>
+            <div class="hunt-badges">
+              <span class="hunt-status ${hunt.active && !ended ? 'is-active' : 'is-inactive'}">${escapeHtml(t(ended ? 'hunts.ended' : hunt.active ? 'hunts.active' : 'hunts.inactive'))}</span>
+              <button type="button" class="primary-button small" data-hunt-toggle="${escapeHtml(hunt.id)}" data-active="${hunt.active ? 'true' : 'false'}">${escapeHtml(t(hunt.active ? 'hunts.deactivate' : 'hunts.activate'))}</button>
+              <button type="button" class="danger-button small" data-hunt-delete="${escapeHtml(hunt.id)}" data-confirm="false">${escapeHtml(t('admin.delete'))}</button>
+            </div>
+          </div>
+          ${hunt.description ? `<p class="hunt-desc">${escapeHtml(hunt.description)}</p>` : ''}
+          <details class="hunt-admin-targets">
+            <summary>${escapeHtml(t('hunts.targetsTitle'))}</summary>
+            <div class="hunt-targets hunt-admin-target-list">${targetHtml}</div>
+          </details>
+        </article>`;
+      })
+      .join('')}</div>`;
+  }
+  const targetRow = renderHuntTargetRow(ctx);
+  return `<section class="admin-section" id="admin-hunts" aria-labelledby="admin-hunts-title">
+    <h2 class="section-title" id="admin-hunts-title">${escapeHtml(t('hunts.adminTitle'))}</h2>
+    <p class="section-hint">${escapeHtml(t('hunts.adminHint'))}</p>
+    <form class="form-card card" data-form="hunt">
+      <div class="field">
+        <label for="hunt-title">${escapeHtml(t('hunts.titleLabel'))}</label>
+        <input id="hunt-title" name="title" type="text" maxlength="60" required />
+      </div>
+      <div class="field">
+        <label for="hunt-description">${escapeHtml(t('hunts.descriptionLabel'))}</label>
+        <textarea id="hunt-description" name="description" rows="3" maxlength="500"></textarea>
+      </div>
+      <div class="field">
+        <label for="hunt-reward-type">${escapeHtml(t('hunts.rewardTypeLabel'))}</label>
+        <select id="hunt-reward-type" name="rewardType">
+          <option value="points"${rewardTypeDefault === 'points' ? ' selected' : ''}>${escapeHtml(t('hunts.rewardTypePoints'))}</option>
+          <option value="theme">${escapeHtml(t('hunts.rewardTypeTheme'))}</option>
+        </select>
+      </div>
+      <div class="field" data-hunt-reward-field="points">
+        <label for="hunt-reward-points">${escapeHtml(t('hunts.rewardPointsLabel'))}</label>
+        <input id="hunt-reward-points" name="rewardPoints" type="number" min="1" max="1000000" step="1" value="100" />
+      </div>
+      <div class="field" data-hunt-reward-field="theme" hidden>
+        <label for="hunt-reward-theme">${escapeHtml(t('hunts.rewardThemeLabel'))}</label>
+        <select id="hunt-reward-theme" name="rewardThemeId">${themeOptions}</select>
+        <p class="field-hint">${escapeHtml(t('hunts.rewardThemeHint'))}</p>
+      </div>
+      <div class="field">
+        <label for="hunt-ends-at">${escapeHtml(t('hunts.endsAtLabel'))}</label>
+        <input id="hunt-ends-at" name="endsAt" type="datetime-local" />
+        <p class="field-hint">${escapeHtml(t('hunts.endsAtHint'))}</p>
+      </div>
+      <div class="field">
+        <label>${escapeHtml(t('hunts.targetsTitle'))}</label>
+        <p class="field-hint">${escapeHtml(t('hunts.targetsHint'))}</p>
+        <div class="hunt-target-builder" data-hunt-targets>${targetRow}</div>
+        <template id="hunt-target-template">${targetRow}</template>
+        <div class="form-actions">
+          <button type="button" class="primary-button small" data-hunt-add-target>${escapeHtml(t('hunts.addTarget'))}</button>
+        </div>
+      </div>
+      <p class="form-error" data-form-error role="alert" hidden></p>
+      <div class="form-actions">
+        <button class="primary-button" type="submit">${escapeHtml(t('hunts.create'))}</button>
+      </div>
+    </form>
+    <h3 class="settings-subhead-title">${escapeHtml(t('hunts.adminListTitle'))}</h3>
+    ${list}
+  </section>`;
+}
+
 interface AdminTabItem {
   id: AdminTab;
   label: string;
@@ -551,6 +703,7 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
     content,
     themeSubmissions,
     workReviews,
+    adminHunts,
     adminTab,
   } = ctx;
   if (!currentAccount) return renderLoginRequired(ctx, 'admin.title');
@@ -588,6 +741,11 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
       attention: (pendingWork ?? 0) + (pendingThemes ?? 0) > 0,
     },
     { id: 'points', label: t('admin.tabs.points') },
+    {
+      id: 'hunts',
+      label: t('admin.tabs.hunts'),
+      count: adminHunts === null ? '…' : String(adminHunts.filter((hunt) => hunt.active).length),
+    },
     { id: 'operations', label: t('admin.tabs.operations') },
   ];
   if (includeRoles) tabs.push({ id: 'permissions', label: t('admin.tabs.permissions') });
@@ -596,6 +754,7 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
     content: `${renderWorksSection(ctx)}${renderDiscussionsSection(ctx)}`,
     review: `${renderWorkReviewSection(ctx)}${renderThemeReviewSection(ctx)}`,
     points: renderPointsAdminSection(ctx),
+    hunts: renderHuntsAdminSection(ctx),
     operations: `${renderPromotionSection(ctx)}${renderInviteSection(ctx)}${renderAnnouncementSection(ctx)}`,
     permissions: includeRoles ? renderRoleSection(ctx) : '',
   };
