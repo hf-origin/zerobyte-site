@@ -1,7 +1,7 @@
 import { escapeHtml, pick } from '../lib/html';
 import { roleLabelKey } from '../i18n';
 import { ASSIGNABLE_ROLES, canAccessAdmin, canManageRoles } from '../shared/roles';
-import type { ViewContext, ViewResult } from './context';
+import type { AdminTab, ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
 import { renderSubmissionCard } from './themes';
 import { previewUrl } from './works';
@@ -371,59 +371,43 @@ function renderInviteSection(ctx: ViewContext): string {
   </section>`;
 }
 
-function renderAdminIndex(ctx: ViewContext, includeRoles: boolean): string {
-  const { content, themeSubmissions, promotions, workReviews, inviteCodes, t } = ctx;
-  const pending =
-    themeSubmissions === null
-      ? '…'
-      : String(themeSubmissions.filter((item) => item.status === 'pending').length);
-  const items: Array<{ target: string; label: string; count?: string }> = [
-    { target: 'admin-works', label: t('admin.works'), count: String(content.works.length) },
-    {
-      target: 'admin-work-reviews',
-      label: t('admin.workReviews'),
-      count:
-        workReviews === null
-          ? '…'
-          : String(workReviews.filter((work) => work.reviewStatus === 'pending').length),
-    },
-    {
-      target: 'admin-discussions',
-      label: t('admin.discussions'),
-      count: String(content.discussions.length),
-    },
-    { target: 'admin-themes', label: t('themes.reviewTitle'), count: pending },
-    {
-      target: 'admin-promotions',
-      label: t('promotions.title'),
-      count: promotions === null ? '…' : String(promotions.length),
-    },
-    {
-      target: 'admin-invites',
-      label: t('admin.invites'),
-      count:
-        inviteCodes === null
-          ? '…'
-          : String(inviteCodes.filter((invite) => !invite.usedAt).length),
-    },
-    { target: 'admin-announcements', label: t('announcements.formTitle') },
-  ];
-  if (includeRoles) items.push({ target: 'admin-roles', label: t('roles.title') });
-  return `<nav class="admin-index card" aria-label="${escapeHtml(t('admin.indexTitle'))}">
-    <span class="admin-index-title">${escapeHtml(t('admin.indexTitle'))}</span>
-    <div class="admin-index-items">
-      ${items
-        .map(
-          (item) =>
-            `<button type="button" class="admin-index-item" data-admin-jump="${item.target}"><span>${escapeHtml(item.label)}</span>${item.count !== undefined ? `<span class="admin-index-count">${escapeHtml(item.count)}</span>` : ''}</button>`,
-        )
-        .join('')}
-    </div>
+interface AdminTabItem {
+  id: AdminTab;
+  label: string;
+  count?: string;
+  attention?: boolean;
+}
+
+function renderAdminTabs(tabs: AdminTabItem[], active: AdminTab, t: ViewContext['t']): string {
+  return `<nav class="admin-tabs card" role="tablist" aria-label="${escapeHtml(t('admin.tabListLabel'))}">
+    ${tabs
+      .map((tab) => {
+        const isActive = tab.id === active;
+        const className = [
+          'admin-tab',
+          isActive ? 'is-active' : '',
+          tab.attention ? 'has-attention' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return `<button type="button" role="tab" id="admin-tab-${tab.id}" class="${className}" data-admin-tab="${tab.id}" aria-selected="${isActive ? 'true' : 'false'}" aria-controls="admin-panel-${tab.id}">
+          <span>${escapeHtml(tab.label)}</span>
+          ${tab.count !== undefined ? `<span class="admin-tab-count">${escapeHtml(tab.count)}</span>` : ''}
+        </button>`;
+      })
+      .join('')}
   </nav>`;
 }
 
 export function renderAdmin(ctx: ViewContext): ViewResult {
-  const { currentAccount, t } = ctx;
+  const {
+    currentAccount,
+    t,
+    content,
+    themeSubmissions,
+    workReviews,
+    adminTab,
+  } = ctx;
   if (!currentAccount) return renderLoginRequired(ctx, 'admin.title');
   if (!canAccessAdmin(currentAccount.accessRole)) {
     return renderPermissionDenied(
@@ -433,17 +417,49 @@ export function renderAdmin(ctx: ViewContext): ViewResult {
       'admin.noPermissionHint',
     );
   }
+  const includeRoles = canManageRoles(currentAccount.accessRole);
+  const pendingWork =
+    workReviews === null
+      ? null
+      : workReviews.filter((work) => work.reviewStatus === 'pending').length;
+  const pendingThemes =
+    themeSubmissions === null
+      ? null
+      : themeSubmissions.filter((item) => item.status === 'pending').length;
+  const pendingCount =
+    pendingWork === null || pendingThemes === null
+      ? '…'
+      : String(pendingWork + pendingThemes);
+  const tabs: AdminTabItem[] = [
+    {
+      id: 'content',
+      label: t('admin.tabs.content'),
+      count: String(content.works.length + content.discussions.length),
+    },
+    {
+      id: 'review',
+      label: t('admin.tabs.review'),
+      count: pendingCount,
+      attention: (pendingWork ?? 0) + (pendingThemes ?? 0) > 0,
+    },
+    { id: 'operations', label: t('admin.tabs.operations') },
+  ];
+  if (includeRoles) tabs.push({ id: 'permissions', label: t('admin.tabs.permissions') });
+  const activeTab = tabs.some((tab) => tab.id === adminTab) ? adminTab : 'content';
+  const panels: Record<AdminTab, string> = {
+    content: `${renderWorksSection(ctx)}${renderDiscussionsSection(ctx)}`,
+    review: `${renderWorkReviewSection(ctx)}${renderThemeReviewSection(ctx)}`,
+    operations: `${renderPromotionSection(ctx)}${renderInviteSection(ctx)}${renderAnnouncementSection(ctx)}`,
+    permissions: includeRoles ? renderRoleSection(ctx) : '',
+  };
   return {
     title: t('admin.title'),
-    html: `<h1 class="page-title">${escapeHtml(t('admin.title'))}</h1>
-      ${renderAdminIndex(ctx, canManageRoles(currentAccount.accessRole))}
-      ${renderWorksSection(ctx)}
-      ${renderDiscussionsSection(ctx)}
-      ${renderWorkReviewSection(ctx)}
-      ${renderThemeReviewSection(ctx)}
-      ${renderPromotionSection(ctx)}
-      ${renderInviteSection(ctx)}
-      ${renderAnnouncementSection(ctx)}
-      ${renderRoleSection(ctx)}`,
+    html: `<div class="page-head">
+        <h1 class="page-title">${escapeHtml(t('admin.title'))}</h1>
+      </div>
+      ${renderAdminTabs(tabs, activeTab, t)}
+      <div class="admin-panel" id="admin-panel-${activeTab}" role="tabpanel" aria-labelledby="admin-tab-${activeTab}">
+        ${panels[activeTab]}
+      </div>`,
   };
 }

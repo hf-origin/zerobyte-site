@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-26-admin-tabs',
+    kind: 'update',
+    title: { zh: '管理页改为分类标签页', en: 'Admin page is now organized into tabs' },
+    body: {
+      zh: '管理页不再把所有区块堆成一条长页面，改为固定在顶部的分类标签：内容管理（作品、讨论）、审核中心（作品接口审核、主题投稿审核，显示待审数量）、运营管理（商店优惠、邀请码、公告发布与管理）、权限组（仅站长可见）。切换标签只显示当前分类，执行操作后仍停留在当前标签。',
+      en: 'The admin page is no longer one long stack of sections. It now uses sticky category tabs: Content (works, discussions), Reviews (works API reviews and theme submissions, with pending counts), Operations (shop promotions, invite codes, announcements), and Roles (owner only). Only the selected category is shown, and actions keep you on the same tab.',
+    },
+    author: 'system',
+    createdAt: '2026-12-26T05:10:00.000Z',
+  },
+  {
     id: 'update-2026-12-26-announcement-board-read-links',
     kind: 'update',
     title: { zh: '新增公告板块：编号、已读状态与正文站内链接', en: 'Announcement board: numbers, read state and inline site links' },

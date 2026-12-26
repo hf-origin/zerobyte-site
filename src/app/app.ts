@@ -26,6 +26,7 @@ import type {
   WorkBridgeState,
 } from '../shared/types';
 import { resolveView } from '../views';
+import type { AdminTab } from '../views/context';
 import { submissionAsTheme } from '../views/themes';
 import { canAccessAdmin } from '../shared/roles';
 import { withAnnouncementNumbers } from '../shared/announcements';
@@ -149,6 +150,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let inviteCodesError = false;
   let workBridgeHost: WorkBridgeHost | null = null;
   let announcementReads = loadGuestAnnouncementReads();
+  let adminTab: AdminTab = 'content';
 
   async function refreshAnnouncementReads(): Promise<void> {
     if (!currentAccount) {
@@ -333,6 +335,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       inviteCodes,
       inviteCodesError,
       announcementReads,
+      adminTab,
       settings,
       lang,
       t,
@@ -1000,6 +1003,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
     currentAccount = null;
     announcementReads = loadGuestAnnouncementReads();
+    adminTab = 'content';
     checkinState = null;
     shopState = null;
     tickets = null;
@@ -1367,11 +1371,20 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void handleCancelPromotion(promotionDelete);
       return;
     }
-    const adminJump = target?.closest<HTMLElement>('[data-admin-jump]');
-    if (adminJump) {
+    const adminTabButton = target?.closest<HTMLElement>('[data-admin-tab]');
+    if (adminTabButton) {
       event.preventDefault();
-      const targetId = adminJump.dataset.adminJump ?? '';
-      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const tab = adminTabButton.dataset.adminTab;
+      if (
+        tab === 'content' ||
+        tab === 'review' ||
+        tab === 'operations' ||
+        tab === 'permissions'
+      ) {
+        adminTab = tab;
+        render({ entering: false });
+        window.scrollTo({ top: 0 });
+      }
       return;
     }
     const filterButton = target?.closest<HTMLElement>('[data-action="filter-announcements"]');
