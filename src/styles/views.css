@@ -1489,30 +1489,24 @@ a.profile-link:hover {
   gap: 12px;
 }
 
-.hunt-markers {
-  display: flex;
-  position: fixed;
-  right: 24px;
-  bottom: 24px;
-  z-index: 40;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 10px;
-}
-
 .hunt-marker {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 48px;
-  min-height: 48px;
-  padding: 8px 12px;
+  align-self: flex-start;
+  vertical-align: middle;
+  min-width: 38px;
+  min-height: 38px;
+  margin: 4px 6px;
+  padding: 4px 8px;
   border: 1px solid var(--accent);
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--surface);
   color: var(--text);
-  box-shadow: var(--shadow-card, 0 6px 18px rgba(0, 0, 0, 0.16));
+  box-shadow: var(--shadow-card, 0 4px 12px rgba(0, 0, 0, 0.14));
   cursor: pointer;
+  line-height: 1;
+  white-space: nowrap;
   animation: hunt-marker-float 2.8s ease-in-out infinite;
 }
 
@@ -1528,13 +1522,13 @@ a.profile-link:hover {
 
 .hunt-marker svg {
   display: block;
-  width: 34px;
-  height: 34px;
+  width: 26px;
+  height: 26px;
 }
 
 .hunt-marker-text {
   color: var(--text);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -1560,9 +1554,3 @@ a.profile-link:hover {
   }
 }
 
-@media (max-width: 640px) {
-  .hunt-markers {
-    right: 14px;
-    bottom: 18px;
-  }
-}

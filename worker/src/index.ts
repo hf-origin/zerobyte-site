@@ -30,7 +30,11 @@ import type {
   WorkLeaderboard,
   WorkLeaderboardEntry,
 } from '../../src/shared/types';
-import { isValidHuntPlacement, sanitizeHuntSvg } from '../../src/shared/hunts';
+import {
+  isValidHuntPlacement,
+  normalizeHuntPlacement,
+  sanitizeHuntSvg,
+} from '../../src/shared/hunts';
 import {
   clearLoginFailures,
   getLoginLock,
@@ -2388,10 +2392,18 @@ async function handleCreateHunt(request: Request, env: Env): Promise<Response> {
       typeof item.placement === 'string' && item.placement.trim()
         ? item.placement.trim()
         : 'random';
-    if (!isValidHuntPlacement(placement)) {
-      return errorResponse(request, env, 400, `第 ${index + 1} 个目标的显示页面无效`);
+    const normalizedPlacement = isValidHuntPlacement(placement)
+      ? normalizeHuntPlacement(placement)
+      : null;
+    if (!normalizedPlacement) {
+      return errorResponse(
+        request,
+        env,
+        400,
+        `第 ${index + 1} 个目标的显示页面无效：请选择随机页面或填写 #/ 开头的站内链接`,
+      );
     }
-    targets.push({ contentType: item.contentType, content, placement });
+    targets.push({ contentType: item.contentType, content, placement: normalizedPlacement });
   }
   const id = crypto.randomUUID();
   const now = new Date().toISOString();

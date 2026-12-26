@@ -597,6 +597,7 @@
 }
 
 .hunt-target-field select,
+.hunt-target-field input,
 .hunt-target-row textarea {
   width: 100%;
   padding: 8px 10px;

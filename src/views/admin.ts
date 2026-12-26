@@ -4,9 +4,9 @@ import { ASSIGNABLE_ROLES, canAccessAdmin, canManageRoles } from '../shared/role
 import type { AdminTab, ViewContext, ViewResult } from './context';
 import { renderLoginRequired, renderPermissionDenied } from './guards';
 import { renderSubmissionCard } from './themes';
-import { huntPlacementDisplay, huntTargetHtml } from './hunts';
+import { huntTargetHtml } from './hunts';
 import { previewUrl } from './works';
-import { HUNT_PAGES } from '../shared/hunts';
+import { huntPlacementDisplay } from '../shared/hunts';
 import type { Hunt } from '../shared/types';
 
 function adminSearchToolbar(name: string, placeholder: string): string {
@@ -531,13 +531,6 @@ function renderHuntRewardText(hunt: Hunt, ctx: ViewContext): string {
 
 function renderHuntTargetRow(ctx: ViewContext): string {
   const { t } = ctx;
-  const placementOptions = [
-    `<option value="random">${escapeHtml(t('hunts.placementRandom'))}</option>`,
-    ...HUNT_PAGES.map(
-      (page) =>
-        `<option value="${escapeHtml(page.key)}">${escapeHtml(pick(page.label, ctx.lang))}</option>`,
-    ),
-  ].join('');
   return `<div class="hunt-target-row" data-hunt-target-row>
     <div class="hunt-target-fields">
       <label class="hunt-target-field">
@@ -549,7 +542,14 @@ function renderHuntTargetRow(ctx: ViewContext): string {
       </label>
       <label class="hunt-target-field">
         <span>${escapeHtml(t('hunts.targetPlacement'))}</span>
-        <select data-hunt-target-placement>${placementOptions}</select>
+        <select data-hunt-target-placement>
+          <option value="random">${escapeHtml(t('hunts.placementRandom'))}</option>
+          <option value="specified">${escapeHtml(t('hunts.placementSpecified'))}</option>
+        </select>
+      </label>
+      <label class="hunt-target-field" data-hunt-target-link-field hidden>
+        <span>${escapeHtml(t('hunts.targetLink'))}</span>
+        <input data-hunt-target-link type="text" maxlength="300" placeholder="${escapeHtml(t('hunts.targetLinkPlaceholder'))}" autocomplete="off" />
       </label>
     </div>
     <textarea data-hunt-target-content rows="2" maxlength="20000" placeholder="${escapeHtml(t('hunts.targetContentPlaceholder'))}" required></textarea>
@@ -584,7 +584,7 @@ function renderHuntsAdminSection(ctx: ViewContext): string {
           .map(
             (target) => `<div class="hunt-admin-target">
               ${huntTargetHtml(target)}
-              <span class="hunt-admin-target-meta">${escapeHtml(huntPlacementDisplay(target.placement, ctx))}</span>
+              <span class="hunt-admin-target-meta">${escapeHtml(huntPlacementDisplay(target.placement, ctx.lang))}</span>
             </div>`,
           )
           .join('');

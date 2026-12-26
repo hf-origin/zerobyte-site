@@ -11,8 +11,8 @@ export const siteUpdates: Announcement[] = [
     kind: 'update',
     title: { zh: '新增「找一找」活动，喜迎2027主题改为活动奖励', en: 'Scavenger Hunt and Hello 2027 as an activity reward' },
     body: {
-      zh: '侧边栏新增「找一找」入口（#/hunts）。管理员和站长可在管理页「找一找」标签创建活动：设置若干文字或 SVG 目标，并选择随机页面或指定页面显示；登录用户在页面上点击收集全部目标后，自动获得积分或主题奖励。喜迎2027 主题现在不能免费使用或用积分兑换，只能通过「找一找」活动解锁；完成对应活动后即可在商店或设置中应用。详情可查看 [找一找页面](#/hunts) 和 [喜迎2027主题预览](#/themes/preview/newyear2027)。',
-      en: 'A new Scavenger Hunt entry is available in the sidebar (#/hunts). Admins and the owner can create activities in the admin Scavenger Hunt tab: choose text or SVG targets and place them on random or specified pages; signed-in users click markers to collect every target and automatically receive points or a theme reward. Hello 2027 can no longer be used for free or redeemed with points — it is unlocked only by completing its Scavenger Hunt activity, then can be applied in the shop or settings. See the [Scavenger Hunt page](#/hunts) and the [Hello 2027 preview](#/themes/preview/newyear2027).',
+      zh: '侧边栏新增「找一找」入口（#/hunts）。管理员和站长可在管理页「找一找」标签创建活动：设置若干文字或 SVG 目标，并选择随机页面（从全站可访问页面中随机选择，目标出现在页面随机位置）或直接填写 #/ 站内链接指定页面；登录用户在页面上点击收集全部目标后，自动获得积分或主题奖励。喜迎2027 主题现在不能免费使用或用积分兑换，只能通过「找一找」活动解锁；完成对应活动后即可在商店或设置中应用。详情可查看 [找一找页面](#/hunts) 和 [喜迎2027主题预览](#/themes/preview/newyear2027)。',
+      en: 'A new Scavenger Hunt entry is available in the sidebar (#/hunts). Admins and the owner can create activities in the admin Scavenger Hunt tab: choose text or SVG targets and place them on random accessible pages at random positions, or on specified pages via #/ internal links; signed-in users click markers to collect every target and automatically receive points or a theme reward. Hello 2027 can no longer be used for free or redeemed with points — it is unlocked only by completing its Scavenger Hunt activity, then can be applied in the shop or settings. See the [Scavenger Hunt page](#/hunts) and the [Hello 2027 preview](#/themes/preview/newyear2027).',
     },
     author: 'system',
     createdAt: '2026-12-26T05:49:00.000Z',

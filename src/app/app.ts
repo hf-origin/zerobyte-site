@@ -40,7 +40,12 @@ import type { AdminTab } from '../views/context';
 import { submissionAsTheme } from '../views/themes';
 import { canAccessAdmin } from '../shared/roles';
 import { withAnnouncementNumbers } from '../shared/announcements';
-import { isValidHuntPlacement, resolveHuntTargetPage } from '../shared/hunts';
+import {
+  huntHash,
+  isValidHuntPlacement,
+  normalizeHuntPath,
+  resolveHuntTargetPage,
+} from '../shared/hunts';
 import { footerOf, navKeyOf, parseRoute, routeKey } from './router';
 import type { Route } from './router';
 import {
@@ -471,44 +476,114 @@ export async function startApp(root: HTMLElement): Promise<void> {
     });
   }
 
-  function currentHuntPage(): string | null {
-    switch (route.name) {
-      case 'home':
-        return 'home';
-      case 'announcements':
-      case 'announcement':
-        return 'announcements';
-      case 'hunts':
-        return 'hunts';
-      case 'works':
-        return 'works';
-      case 'discussions':
-        return 'discussions';
-      case 'tickets':
-        return 'tickets';
-      case 'shop':
-        return 'shop';
-      case 'themes':
-        return 'themes';
-      case 'points':
-        return 'points';
-      case 'profile':
-      case 'account':
-        return 'profile';
-      case 'settings':
-        return 'settings';
-      default:
-        return null;
+  function buildHuntRandomPool(): string[] {
+    const pool = [
+      '#/home',
+      '#/announcements',
+      '#/hunts',
+      '#/works',
+      '#/discussions',
+      '#/tickets',
+      '#/shop',
+      '#/themes',
+      '#/points',
+      '#/profile',
+      '#/settings',
+      '#/docs',
+      '#/docs/works-bridge',
+      '#/docs/theme-authoring',
+    ];
+    for (const announcement of content.announcements) {
+      pool.push(`#/announcements/${encodeURIComponent(announcement.id)}`);
     }
+    for (const work of content.works) {
+      pool.push(`#/works/${encodeURIComponent(work.id)}`);
+      pool.push(`#/works/${encodeURIComponent(work.id)}/play`);
+    }
+    for (const discussion of content.discussions) {
+      pool.push(`#/discussions/${encodeURIComponent(discussion.id)}`);
+    }
+    for (const account of content.accounts) {
+      pool.push(`#/u/${encodeURIComponent(account.handle)}`);
+    }
+    for (const theme of themes) {
+      pool.push(`#/themes/preview/${encodeURIComponent(theme.id)}`);
+    }
+    return [...new Set(pool)];
+  }
+
+  function insertHuntMarker(
+    page: HTMLElement,
+    button: HTMLButtonElement,
+    seed: string,
+    usedHosts: Set<HTMLElement>,
+  ): void {
+    const selector = [
+      'p',
+      'li',
+      'blockquote',
+      '.card',
+      '.section-hint',
+      '.announcement-card',
+      '.project-card',
+      '.thread',
+      '.theme-card',
+      '.hunt-card',
+      '.profile-card',
+      '.checkin-panel',
+      '.settings-section',
+      '.doc-section',
+      '.statement-panel',
+      '.home-bottom',
+      '.home-top',
+    ].join(',');
+    const candidates = [...page.querySelectorAll<HTMLElement>(selector)].filter((element) => {
+      if (
+        element.closest(
+          'a, button, form, select, textarea, input, .theme-preview, .hunt-marker',
+        )
+      ) {
+        return false;
+      }
+      const rect = element.getBoundingClientRect();
+      return rect.width > 20 && rect.height > 12;
+    });
+    if (candidates.length === 0) {
+      page.append(button);
+      return;
+    }
+    let index = huntHash(`${seed}:position`) % candidates.length;
+    for (
+      let attempt = 0;
+      attempt < candidates.length && usedHosts.has(candidates[index]);
+      attempt += 1
+    ) {
+      index = (index + 1) % candidates.length;
+    }
+    const host = candidates[index];
+    if (usedHosts.has(host)) {
+      page.append(button);
+      return;
+    }
+    usedHosts.add(host);
+    if (['P', 'LI', 'BLOCKQUOTE'].includes(host.tagName)) {
+      host.append(button);
+      return;
+    }
+    const children = [...host.children];
+    const insertAt = huntHash(`${seed}:index`) % (children.length + 1);
+    host.insertBefore(button, children[insertAt] ?? null);
   }
 
   function applyHuntMarkers(): void {
     const page = root.querySelector<HTMLElement>('.page');
-    page?.querySelectorAll('.hunt-markers').forEach((node) => node.remove());
-    if (!page || !currentAccount || !hunts || huntsError) return;
-    const pageKey = currentHuntPage();
-    if (!pageKey) return;
+    if (!page) return;
+    page.querySelectorAll('.hunt-marker').forEach((node) => node.remove());
+    page.querySelectorAll('.hunt-markers').forEach((node) => node.remove());
+    if (!currentAccount || !hunts || huntsError) return;
+    const currentPath = normalizeHuntPath(window.location.hash || '#/home');
     const userId = currentAccount.id ?? currentAccount.handle;
+    const randomPool = buildHuntRandomPool();
     const marks: Array<{ hunt: Hunt; target: Hunt['targets'][number] }> = [];
     for (const hunt of hunts) {
       if (!hunt.active || hunt.completed) continue;
@@ -516,15 +591,14 @@ export async function startApp(root: HTMLElement): Promise<void> {
       const found = new Set(hunt.foundTargetIds);
       for (const target of hunt.targets) {
         if (found.has(target.id)) continue;
-        if (resolveHuntTargetPage(target, hunt.id, userId) === pageKey) {
+        const targetPath = resolveHuntTargetPage(target, hunt.id, userId, randomPool);
+        if (targetPath === currentPath) {
           marks.push({ hunt, target });
         }
       }
     }
     if (marks.length === 0) return;
-    const container = document.createElement('div');
-    container.className = 'hunt-markers';
-    container.setAttribute('aria-label', translate(getSettings().language, 'hunts.title'));
+    const usedHosts = new Set<HTMLElement>();
     for (const { hunt, target } of marks) {
       const button = document.createElement('button');
       button.type = 'button';
@@ -543,9 +617,13 @@ export async function startApp(root: HTMLElement): Promise<void> {
         span.textContent = target.content;
         button.append(span);
       }
-      container.append(button);
+      insertHuntMarker(
+        page,
+        button,
+        `${userId}:${hunt.id}:${target.id}`,
+        usedHosts,
+      );
     }
-    page.append(container);
   }
 
   async function refreshContent(): Promise<void> {
@@ -1218,15 +1296,25 @@ export async function startApp(root: HTMLElement): Promise<void> {
             const content =
               row.querySelector<HTMLTextAreaElement>('[data-hunt-target-content]')?.value.trim() ??
               '';
-            const placement =
+            const placementMode =
               row.querySelector<HTMLSelectElement>('[data-hunt-target-placement]')?.value ??
               'random';
+            const placement =
+              placementMode === 'specified'
+                ? (row.querySelector<HTMLInputElement>('[data-hunt-target-link]')?.value.trim() ??
+                  '')
+                : 'random';
             if (
               (contentType !== 'text' && contentType !== 'svg') ||
-              !content ||
-              !isValidHuntPlacement(placement)
+              !content
             ) {
               showError(t('hunts.targetRequired'));
+              restoreButton();
+              invalidTarget = true;
+              break;
+            }
+            if (!isValidHuntPlacement(placement)) {
+              showError(t('hunts.invalidPlacement'));
               restoreButton();
               invalidTarget = true;
               break;
@@ -2017,6 +2105,15 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   root.addEventListener('change', (event) => {
     const control = event.target as HTMLInputElement | HTMLSelectElement | null;
+    if (control?.matches('select[data-hunt-target-placement]')) {
+      const row = control.closest<HTMLElement>('[data-hunt-target-row]');
+      const field = row?.querySelector<HTMLElement>('[data-hunt-target-link-field]');
+      if (field) field.hidden = control.value !== 'specified';
+      if (field && !field.hidden) {
+        row?.querySelector<HTMLInputElement>('[data-hunt-target-link]')?.focus();
+      }
+      return;
+    }
     if (control?.matches('select[name="rewardType"]')) {
       const form = control.closest<HTMLFormElement>('form[data-form="hunt"]');
       const active = control.value === 'theme' ? 'theme' : 'points';

@@ -1,5 +1,4 @@
 import { escapeHtml, pick } from '../lib/html';
-import { huntPageLabel } from '../shared/hunts';
 import type { Hunt, HuntTarget } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
 
@@ -93,8 +92,4 @@ export function renderHunts(ctx: ViewContext): ViewResult {
       <p class="section-hint">${escapeHtml(t('hunts.pageHint'))}</p>
       ${cards ? `<div class="hunt-list">${cards}</div>` : `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.empty'))}</p></div>`}`,
   };
-}
-
-export function huntPlacementDisplay(placement: string, ctx: ViewContext): string {
-  return huntPageLabel(placement, ctx.lang);
 }
