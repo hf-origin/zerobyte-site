@@ -66,7 +66,6 @@ import {
   updateSetting,
 } from './store';
 import { WorkBridgeHost } from './works-bridge';
-import { mountStickmanGame } from '../game';
 
 type FormKind =
   | 'login'
@@ -180,7 +179,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let inviteCodes: InviteCode[] | null = null;
   let inviteCodesError = false;
   let workBridgeHost: WorkBridgeHost | null = null;
-  let disposeGame: (() => void) | null = null;
   let announcementReads = loadGuestAnnouncementReads();
   let adminTab: AdminTab = 'content';
   let pointLedger: PointLedgerResponse | null = null;
@@ -675,10 +673,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
   loadNotificationSeenState();
 
   function render(options: { entering?: boolean; focusSetting?: string } = {}): void {
-    if (disposeGame) {
-      disposeGame();
-      disposeGame = null;
-    }
     if (route.name === 'themePreview' && previewTheme) {
       applyPreviewTheme(previewTheme, previewAppearance);
     } else {
@@ -744,24 +738,6 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (route.name === 'workPlay') {
       root.innerHTML = view.html;
       setupWorkBridge();
-      const siteName = content.site.name;
-      document.title =
-        view.title && view.title !== siteName ? `${view.title} · ${siteName}` : siteName;
-      return;
-    }
-
-    if (route.name === 'game') {
-      root.innerHTML = view.html;
-      const mountEl = root.querySelector<HTMLElement>('#sg-root');
-      if (mountEl) {
-        try {
-          disposeGame = mountStickmanGame(mountEl);
-        } catch (error) {
-          console.error('Stickman game failed to start', error);
-          mountEl.innerHTML =
-            '<div class="sg-fallback">霓虹火柴人乱斗加载失败：当前浏览器可能不支持 WebGL。<br /><a href="#/home">返回个人站</a></div>';
-        }
-      }
       const siteName = content.site.name;
       document.title =
         view.title && view.title !== siteName ? `${view.title} · ${siteName}` : siteName;

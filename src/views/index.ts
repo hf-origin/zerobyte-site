@@ -20,7 +20,6 @@ import { renderTickets, renderTicketDetail, renderTicketNew } from './tickets';
 import { renderWorks, renderWorkDetail, renderWorkNew, renderWorkPlay } from './works';
 import { renderMyWorks, renderWorkEdit } from './my-works';
 import { renderDocsIndex, renderThemeAuthoringDoc, renderWorksBridgeDoc } from './docs';
-import { renderGame } from './game';
 
 export type { ViewContext, ViewResult } from './context';
 
@@ -110,8 +109,6 @@ export function resolveView(route: Route, ctx: ViewContext): ViewResult {
       return renderThemeAuthoringDoc(ctx);
     case 'admin':
       return renderAdmin(ctx);
-    case 'game':
-      return renderGame();
     case 'notFound':
       return renderNotFound(ctx);
   }

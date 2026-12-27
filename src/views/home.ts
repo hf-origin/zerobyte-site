@@ -216,13 +216,6 @@ export function renderHome(ctx: ViewContext): ViewResult {
         </div>
       </div>
       <div class="home-bottom">
-        <a class="sg-home-entry" href="#/game">
-          <span>
-            <strong>${escapeHtml(t('home.gameTitle'))}</strong>
-            <small>${escapeHtml(t('home.gameHint'))}</small>
-          </span>
-          <span class="sg-home-entry-cta">${escapeHtml(t('home.gameCta'))}</span>
-        </a>
         ${renderNotifications(ctx)}
         ${renderCheckin(ctx)}
       </div>
