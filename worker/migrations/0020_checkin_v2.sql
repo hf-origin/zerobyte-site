@@ -1,0 +1,7 @@
+ALTER TABLE check_ins ADD COLUMN base_points INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE check_ins ADD COLUMN bonus_points INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE check_ins ADD COLUMN makeup INTEGER NOT NULL DEFAULT 0;
+
+UPDATE check_ins
+SET base_points = CASE WHEN points > 0 THEN points ELSE 0 END,
+    makeup = CASE WHEN points = 0 THEN 1 ELSE 0 END;

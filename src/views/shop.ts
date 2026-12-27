@@ -154,23 +154,10 @@ function renderPointShop(ctx: ViewContext): string {
     if (item.key === MAKEUP_CARD_ITEM_KEY) {
       action = pointShopBuyAction(ctx, item.price, MAKEUP_CARD_ITEM_KEY);
       const count = pointShop?.makeupCards ?? 0;
-      const missedDates = pointShop?.missedDates ?? [];
       extra =
         currentAccount && pointShop
           ? `<p class="point-shop-inventory">${escapeHtml(t('shop.pointShopInventory', { count }))}</p>
-            ${
-              count > 0
-                ? missedDates.length > 0
-                  ? `<form class="point-shop-use-form" data-form="point-shop-use">
-                    <label for="point-shop-makeup-date">${escapeHtml(t('shop.pointShopMakeupDate'))}</label>
-                    <select id="point-shop-makeup-date" name="date">${missedDates
-                      .map((date) => `<option value="${escapeHtml(date)}">${escapeHtml(date)}</option>`)
-                      .join('')}</select>
-                    <button type="submit" class="primary-button small">${escapeHtml(t('shop.pointShopUseMakeup'))}</button>
-                  </form>`
-                  : `<p class="field-hint">${escapeHtml(t('shop.pointShopNoMissedDates'))}</p>`
-                : ''
-            }`
+            <a class="text-link" href="#/home">${escapeHtml(t('shop.pointShopGoCheckin'))}</a>`
           : '';
     } else if (item.key === HUNT_HINT_ITEM_KEY) {
       action = `<a class="text-link" href="#/activities">${escapeHtml(t('shop.pointShopGoActivities'))}</a>`;

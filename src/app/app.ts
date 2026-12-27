@@ -1739,10 +1739,16 @@ export async function startApp(root: HTMLElement): Promise<void> {
           render({ entering: false });
           void loadHomeNotificationData();
           if (getSettings().notifications) {
+            const bonus = result.bonusPoints ?? 0;
             showToast(
-              translate(getSettings().language, 'checkin.success', {
-                points: result.earned ?? result.checkin.checkInPoints,
-              }),
+              translate(
+                getSettings().language,
+                bonus > 0 ? 'checkin.successBonus' : 'checkin.success',
+                {
+                  points: result.earned ?? result.checkin.checkInPoints,
+                  ...(bonus > 0 ? { bonus } : {}),
+                },
+              ),
             );
           }
           break;

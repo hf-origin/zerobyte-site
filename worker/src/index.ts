@@ -41,6 +41,11 @@ import {
   pointShopPurchaseLabel,
 } from '../../src/shared/point-shop';
 import {
+  CHECKIN_BASE_POINTS,
+  checkinMilestoneReward,
+  nextCheckinMilestone,
+} from '../../src/shared/checkin';
+import {
   isValidHuntPlacement,
   isSpecificWorkPage,
   normalizeHuntPlacement,
@@ -2728,7 +2733,7 @@ async function handleMarkAnnouncementRead(
   return jsonResponse(request, env, { ok: true, announcementId });
 }
 
-const CHECKIN_POINTS = 5;
+const CHECKIN_POINTS = CHECKIN_BASE_POINTS;
 const CHECKIN_TZ_OFFSET_MS = 8 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -2745,10 +2750,17 @@ function previousCheckinDate(date: string): string {
 async function getCheckinState(env: Env, userId: string): Promise<CheckinState> {
   const today = checkinDate();
   const result = await env.DB.prepare(
-    'SELECT checkin_date, points FROM check_ins WHERE user_id = ? ORDER BY checkin_date DESC',
+    `SELECT checkin_date, points, base_points, bonus_points, makeup
+     FROM check_ins WHERE user_id = ? ORDER BY checkin_date DESC`,
   )
     .bind(userId)
-    .all<{ checkin_date: string; points: number }>();
+    .all<{
+      checkin_date: string;
+      points: number;
+      base_points: number;
+      bonus_points: number;
+      makeup: number;
+    }>();
   const rows = result.results ?? [];
   const dates = new Set(rows.map((row) => row.checkin_date));
   const points = await getAvailablePoints(env, userId);
@@ -2758,12 +2770,50 @@ async function getCheckinState(env: Env, userId: string): Promise<CheckinState> 
     streak += 1;
     cursor = previousCheckinDate(cursor);
   }
+  const sortedDates = [...dates].sort();
+  let longestStreak = 0;
+  let currentRun = 0;
+  let previous = '';
+  for (const date of sortedDates) {
+    if (previous && previousCheckinDate(date) === previous) currentRun += 1;
+    else currentRun = 1;
+    longestStreak = Math.max(longestStreak, currentRun);
+    previous = date;
+  }
+  longestStreak = Math.max(longestStreak, streak);
+  const month = today.slice(0, 7);
+  const [year, monthNumber] = today.split('-').map(Number);
+  const rowsByDate = new Map(rows.map((row) => [row.checkin_date, row]));
+  const daysInMonth = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+  const days: CheckinState['days'] = [];
+  for (let day = 1; day <= daysInMonth; day += 1) {
+    const date = `${month}-${String(day).padStart(2, '0')}`;
+    const row = rowsByDate.get(date);
+    let status: CheckinState['days'][number]['status'];
+    if (date > today) status = 'future';
+    else if (row) status = Number(row.makeup) === 1 ? 'makeup' : 'checked';
+    else if (date === today) status = 'today';
+    else status = 'missed';
+    days.push({
+      date,
+      day,
+      status,
+      points: Number(row?.points ?? 0),
+      bonusPoints: Number(row?.bonus_points ?? 0),
+    });
+  }
+  const milestone = nextCheckinMilestone(streak);
   return {
     today,
     checkedInToday: dates.has(today),
     points,
     streak,
     checkInPoints: CHECKIN_POINTS,
+    longestStreak,
+    nextMilestoneDay: milestone.day,
+    nextMilestoneReward: milestone.reward,
+    month,
+    days,
   };
 }
 
@@ -2947,8 +2997,9 @@ async function handleUseMakeupCard(request: Request, env: Env): Promise<Response
   }
   const now = new Date().toISOString();
   const insert = await env.DB.prepare(
-    `INSERT OR IGNORE INTO check_ins (id, user_id, checkin_date, points, created_at)
-     VALUES (?, ?, ?, 0, ?)`,
+    `INSERT OR IGNORE INTO check_ins
+      (id, user_id, checkin_date, points, created_at, base_points, bonus_points, makeup)
+     VALUES (?, ?, ?, 0, ?, 0, 0, 1)`,
   )
     .bind(crypto.randomUUID(), user.id, date, now)
     .run();
@@ -2983,10 +3034,10 @@ async function handleGetPointLedger(request: Request, env: Env): Promise<Respons
     customThemes,
   ] = await Promise.all([
       env.DB.prepare(
-        'SELECT id, points, created_at FROM check_ins WHERE user_id = ? AND points > 0 ORDER BY created_at DESC LIMIT 200',
+        'SELECT id, points, bonus_points, created_at FROM check_ins WHERE user_id = ? AND points > 0 ORDER BY created_at DESC LIMIT 200',
       )
         .bind(user.id)
-        .all<{ id: string; points: number; created_at: string }>(),
+        .all<{ id: string; points: number; bonus_points: number; created_at: string }>(),
       env.DB.prepare(
         'SELECT id, theme_id, amount, created_at FROM theme_earnings WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
       )
@@ -3057,7 +3108,8 @@ async function handleGetPointLedger(request: Request, env: Env): Promise<Respons
       id: `checkin:${row.id}`,
       type: 'checkin' as const,
       delta: Number(row.points),
-      reason: '每日签到',
+      reason:
+        Number(row.bonus_points) > 0 ? '每日签到（含连续签到奖励）' : '每日签到',
       createdAt: row.created_at,
     })),
     ...(earnings.results ?? []).map((row) => ({
@@ -3692,24 +3744,49 @@ async function handleCheckIn(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
   const today = checkinDate();
-  const existing = await env.DB.prepare(
-    'SELECT id FROM check_ins WHERE user_id = ? AND checkin_date = ?',
+  const history = await env.DB.prepare(
+    'SELECT checkin_date FROM check_ins WHERE user_id = ? ORDER BY checkin_date DESC',
   )
-    .bind(user.id, today)
-    .first<{ id: string }>();
-  if (existing) return errorResponse(request, env, 409, '今天已经签到过了');
+    .bind(user.id)
+    .all<{ checkin_date: string }>();
+  const dates = new Set((history.results ?? []).map((row) => row.checkin_date));
+  if (dates.has(today)) return errorResponse(request, env, 409, '今天已经签到过了');
+  let streak = 1;
+  let cursor = previousCheckinDate(today);
+  while (dates.has(cursor)) {
+    streak += 1;
+    cursor = previousCheckinDate(cursor);
+  }
+  const basePoints = CHECKIN_POINTS;
+  const bonusPoints = checkinMilestoneReward(streak);
+  const earned = basePoints + bonusPoints;
   try {
     await env.DB.prepare(
-      'INSERT INTO check_ins (id, user_id, checkin_date, points, created_at) VALUES (?, ?, ?, ?, ?)',
+      `INSERT INTO check_ins
+        (id, user_id, checkin_date, points, created_at, base_points, bonus_points, makeup)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 0)`,
     )
-      .bind(crypto.randomUUID(), user.id, today, CHECKIN_POINTS, new Date().toISOString())
+      .bind(
+        crypto.randomUUID(),
+        user.id,
+        today,
+        earned,
+        new Date().toISOString(),
+        basePoints,
+        bonusPoints,
+      )
       .run();
   } catch (error) {
     console.error('checkin insert failed', error);
     return errorResponse(request, env, 409, '今天已经签到过了');
   }
   const checkin = await getCheckinState(env, user.id);
-  return jsonResponse(request, env, { checkin, earned: CHECKIN_POINTS }, 201);
+  return jsonResponse(
+    request,
+    env,
+    { checkin, earned, basePoints, bonusPoints },
+    201,
+  );
 }
 
 async function handleDeleteWork(request: Request, env: Env, workId: string): Promise<Response> {

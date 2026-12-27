@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-27-checkin-v2',
+    kind: 'update',
+    title: { zh: '签到系统升级：连续里程碑、签到日历与补签入口', en: 'Check-in upgrade: streak milestones, calendar and make-up flow' },
+    body: {
+      zh: '每日签到现在有连续奖励：基础 +5 积分；每连续 7 天额外 +15；每满 30 天按 +15 +30 额外结算。首页签到栏显示当前连续天数、最高连续记录、下一次里程碑进度，并可下拉展开本月签到日历。补签卡使用入口已从商店移到首页签到栏下拉中，补签计入连续天数但不发签到积分；商店继续负责购买补签卡。',
+      en: 'Daily check-in now has streak rewards: +5 base points; +15 extra for every 7-day streak; and +15 +30 extra at every 30-day milestone. The home check-in panel shows your current streak, best streak, next milestone progress, and an expandable calendar for the current month. Make-up cards are now used from the home check-in dropdown instead of the shop; make-up days count toward your streak without granting check-in points, while the shop still sells the cards.',
+    },
+    author: 'system',
+    createdAt: '2026-12-27T12:32:00.000Z',
+  },
+  {
     id: 'update-2026-12-27-point-shop',
     kind: 'update',
     title: { zh: '积分商店上线：补签卡、活动提示、工单加急与主页徽章', en: 'Points shop is live: check-in make-up cards, hunt hints, ticket priority and profile badges' },

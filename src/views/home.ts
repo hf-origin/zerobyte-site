@@ -54,8 +54,26 @@ function renderNotifications(ctx: ViewContext): string {
   </section>`;
 }
 
+const CHECKIN_WEEKDAY_KEYS: MessageKey[] = [
+  'checkin.weekday.mon',
+  'checkin.weekday.tue',
+  'checkin.weekday.wed',
+  'checkin.weekday.thu',
+  'checkin.weekday.fri',
+  'checkin.weekday.sat',
+  'checkin.weekday.sun',
+];
+
+const CHECKIN_STATUS_LABEL_KEYS: Record<string, MessageKey> = {
+  checked: 'checkin.legend.checked',
+  makeup: 'checkin.legend.makeup',
+  missed: 'checkin.legend.missed',
+  today: 'checkin.legend.today',
+  future: 'checkin.legend.future',
+};
+
 function renderCheckin(ctx: ViewContext): string {
-  const { currentAccount, checkin, t } = ctx;
+  const { currentAccount, checkin, pointShop, t } = ctx;
   if (!currentAccount) {
     return `<section class="checkin-panel card checkin-guest" aria-labelledby="checkin-title">
       <h2 class="section-title" id="checkin-title">${escapeHtml(t('checkin.title'))}</h2>
@@ -78,6 +96,72 @@ function renderCheckin(ctx: ViewContext): string {
         <button type="submit" class="primary-button checkin-button">${escapeHtml(t('checkin.button'))}</button>
         <p class="form-error" data-form-error role="alert" hidden></p>
       </form>`;
+  const progressPercent = Math.max(
+    0,
+    Math.min(100, Math.round((checkin.streak / Math.max(1, checkin.nextMilestoneDay)) * 100)),
+  );
+  const [year, monthNumber] = checkin.today.split('-').map(Number);
+  const leadingBlanks = (new Date(Date.UTC(year, monthNumber - 1, 1)).getUTCDay() + 6) % 7;
+  const dayCells = checkin.days
+    .map((day) => {
+      const statusLabel = t(CHECKIN_STATUS_LABEL_KEYS[day.status]);
+      const title = `${day.date} · ${statusLabel}`;
+      const mark =
+        day.status === 'checked'
+          ? '✓'
+          : day.status === 'makeup'
+            ? '补'
+            : day.status === 'today'
+              ? '今'
+              : day.status === 'missed'
+                ? '·'
+                : '';
+      return `<span class="checkin-day is-${day.status}" title="${escapeHtml(title)}" aria-label="${escapeHtml(title)}">
+        <span class="checkin-day-number">${day.day}</span>
+        ${mark ? `<span class="checkin-day-mark" aria-hidden="true">${escapeHtml(mark)}</span>` : ''}
+      </span>`;
+    })
+    .join('');
+  const missingCells = Array.from(
+    { length: leadingBlanks },
+    () => '<span class="checkin-day is-empty" aria-hidden="true"></span>',
+  ).join('');
+  const weekdays = CHECKIN_WEEKDAY_KEYS.map(
+    (key) => `<span class="checkin-weekday">${escapeHtml(t(key))}</span>`,
+  ).join('');
+  const legend = (
+    [
+      ['checked', 'checkin.legend.checked'],
+      ['makeup', 'checkin.legend.makeup'],
+      ['missed', 'checkin.legend.missed'],
+      ['today', 'checkin.legend.today'],
+      ['future', 'checkin.legend.future'],
+    ] as const
+  )
+    .map(
+      ([status, key]) =>
+        `<span class="checkin-legend-item"><span class="checkin-legend-dot is-${status}" aria-hidden="true"></span>${escapeHtml(t(key))}</span>`,
+    )
+    .join('');
+  const missedDates = pointShop?.missedDates ?? [];
+  let makeupHtml = '';
+  if (pointShop) {
+    if (missedDates.length === 0) {
+      makeupHtml = `<p class="field-hint">${escapeHtml(t('checkin.makeupNoMissed'))}</p>`;
+    } else if (pointShop.makeupCards > 0) {
+      makeupHtml = `<p class="checkin-makeup-inventory">${escapeHtml(t('checkin.makeupHaveCards', { count: pointShop.makeupCards }))}</p>
+        <form class="point-shop-use-form" data-form="point-shop-use">
+          <label for="checkin-makeup-date">${escapeHtml(t('shop.pointShopMakeupDate'))}</label>
+          <select id="checkin-makeup-date" name="date">${missedDates
+            .map((date) => `<option value="${escapeHtml(date)}">${escapeHtml(date)}</option>`)
+            .join('')}</select>
+          <button type="submit" class="primary-button small">${escapeHtml(t('shop.pointShopUseMakeup'))}</button>
+        </form>`;
+    } else {
+      makeupHtml = `<p class="field-hint">${escapeHtml(t('checkin.makeupNeedCard'))}</p>
+        <a class="text-link" href="#/shop">${escapeHtml(t('checkin.makeupGoShop'))}</a>`;
+    }
+  }
   return `<section class="checkin-panel card" aria-labelledby="checkin-title">
     <div class="checkin-head">
       <h2 class="section-title" id="checkin-title">${escapeHtml(t('checkin.title'))}</h2>
@@ -89,11 +173,33 @@ function renderCheckin(ctx: ViewContext): string {
         <span class="checkin-stat-value">${checkin.streak}</span>
         <span class="checkin-stat-label">${escapeHtml(t('checkin.streakLabel'))}</span>
       </div>
+      <div class="checkin-stat">
+        <span class="checkin-stat-value">${checkin.longestStreak}</span>
+        <span class="checkin-stat-label">${escapeHtml(t('checkin.longestStreakLabel'))}</span>
+      </div>
       <div class="checkin-action">
         <span class="checkin-status">${escapeHtml(t(checkin.checkedInToday ? 'checkin.checkedToday' : 'checkin.notChecked'))}</span>
         ${action}
       </div>
     </div>
+    <div class="checkin-milestone">
+      <p class="checkin-milestone-text">${escapeHtml(t('checkin.nextMilestone', { day: checkin.nextMilestoneDay, reward: checkin.nextMilestoneReward }))}</p>
+      <span class="checkin-progress-bar" aria-hidden="true"><span style="width:${progressPercent}%"></span></span>
+    </div>
+    <details class="checkin-calendar">
+      <summary>${escapeHtml(t('checkin.calendarTitle'))}</summary>
+      <div class="checkin-calendar-body">
+        <div class="checkin-calendar-month">${escapeHtml(checkin.month)}</div>
+        <div class="checkin-weekdays">${weekdays}</div>
+        <div class="checkin-grid">${missingCells}${dayCells}</div>
+        <div class="checkin-legend">${legend}</div>
+        <div class="checkin-makeup">
+          <h3 class="checkin-makeup-title">${escapeHtml(t('checkin.makeupTitle'))}</h3>
+          <p class="field-hint">${escapeHtml(t('checkin.makeupHint'))}</p>
+          ${makeupHtml}
+        </div>
+      </div>
+    </details>
     <p class="checkin-footnote">${escapeHtml(t('checkin.unusedHint'))}</p>
   </section>`;
 }

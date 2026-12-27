@@ -475,17 +475,34 @@ export interface SetRoleInput {
   banExpiresAt?: string;
 }
 
+export type CheckinDayStatus = 'checked' | 'makeup' | 'missed' | 'today' | 'future';
+
+export interface CheckinDay {
+  date: string;
+  day: number;
+  status: CheckinDayStatus;
+  points: number;
+  bonusPoints: number;
+}
+
 export interface CheckinState {
   today: string;
   checkedInToday: boolean;
   points: number;
   streak: number;
   checkInPoints: number;
+  longestStreak: number;
+  nextMilestoneDay: number;
+  nextMilestoneReward: number;
+  month: string;
+  days: CheckinDay[];
 }
 
 export interface CheckinResponse {
   checkin: CheckinState;
   earned?: number;
+  basePoints?: number;
+  bonusPoints?: number;
 }
 
 export type PointLedgerType =
