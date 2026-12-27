@@ -79,6 +79,7 @@ import {
   getSessionToken,
   getSessionUser,
   hashPassword,
+  QUICK_SESSION_TTL_MS,
   sessionCookie,
   verifyPassword,
 } from './auth';
@@ -511,13 +512,18 @@ async function handleLogin(request: Request, env: Env): Promise<Response> {
     );
   }
 
-  const token = await createSession(env, row.id);
+  const quick = body.quick === true || body.quick === 'true' || body.quick === 1;
+  const token = await createSession(
+    env,
+    row.id,
+    quick ? QUICK_SESSION_TTL_MS : undefined,
+  );
   return jsonResponse(
     request,
     env,
     { account: toAccount(row) },
     200,
-    { 'Set-Cookie': sessionCookie(request, token) },
+    { 'Set-Cookie': sessionCookie(request, token, !quick) },
   );
 }
 

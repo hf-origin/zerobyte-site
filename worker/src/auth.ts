@@ -4,6 +4,7 @@ import { isBanned, normalizeRole } from '../../src/shared/roles';
 
 const COOKIE_NAME = 'zbs_session';
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+export const QUICK_SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const PBKDF2_ITERATIONS = 100_000;
 
 function bytesToBase64(bytes: Uint8Array): string {
@@ -93,10 +94,13 @@ function secureSuffix(request: Request): string {
   return new URL(request.url).protocol === 'https:' ? '; Secure' : '';
 }
 
-export function sessionCookie(request: Request, token: string): string {
-  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${Math.floor(
-    SESSION_TTL_MS / 1000,
-  )}${secureSuffix(request)}`;
+export function sessionCookie(
+  request: Request,
+  token: string,
+  persistent = true,
+): string {
+  const maxAge = persistent ? `; Max-Age=${Math.floor(SESSION_TTL_MS / 1000)}` : '';
+  return `${COOKIE_NAME}=${token}; Path=/; HttpOnly; SameSite=Lax${maxAge}${secureSuffix(request)}`;
 }
 
 export function clearSessionCookie(request: Request): string {
@@ -107,14 +111,18 @@ export function getSessionToken(request: Request): string | null {
   return readCookie(request, COOKIE_NAME);
 }
 
-export async function createSession(env: Env, userId: string): Promise<string> {
+export async function createSession(
+  env: Env,
+  userId: string,
+  ttlMs = SESSION_TTL_MS,
+): Promise<string> {
   const token = base64Url(crypto.getRandomValues(new Uint8Array(32)));
   const tokenHash = await hashToken(token);
   const now = Date.now();
   await env.DB.prepare(
     'INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)',
   )
-    .bind(tokenHash, userId, now + SESSION_TTL_MS, new Date(now).toISOString())
+    .bind(tokenHash, userId, now + ttlMs, new Date(now).toISOString())
     .run();
   return token;
 }

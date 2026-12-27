@@ -403,6 +403,8 @@ export interface LoginInput {
   /** 邮箱或邀请码 */
   identifier: string;
   password: string;
+  /** 快速登录：会话级 Cookie + 短时服务端会话，不保留长期登录态 */
+  quick?: boolean;
 }
 
 export interface ChangePasswordInput {

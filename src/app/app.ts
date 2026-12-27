@@ -1305,12 +1305,18 @@ export async function startApp(root: HTMLElement): Promise<void> {
     return t('common.networkError');
   }
 
-  async function handleForm(form: HTMLFormElement): Promise<void> {
+  async function handleForm(
+    form: HTMLFormElement,
+    submitter: HTMLElement | null = null,
+  ): Promise<void> {
     const kind = form.dataset.form as FormKind | undefined;
     if (!kind) return;
     const t = translate.bind(null, getSettings().language);
     const errorEl = form.querySelector<HTMLElement>('[data-form-error]');
-    const submitButton = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+    const submitButton =
+      submitter instanceof HTMLButtonElement && submitter.type === 'submit'
+        ? submitter
+        : form.querySelector<HTMLButtonElement>('button[type="submit"]');
     const showError = (message: string): void => {
       if (!errorEl) return;
       errorEl.textContent = message;
@@ -1356,9 +1362,11 @@ export async function startApp(root: HTMLElement): Promise<void> {
           break;
         }
         case 'login': {
+          const quick = Boolean(submitter?.matches('[data-quick-login]'));
           const account = await authApi.login({
             identifier: get('identifier'),
             password: raw('password'),
+            ...(quick ? { quick: true } : {}),
           });
           currentAccount = account;
           loadNotificationSeenState();
@@ -1387,6 +1395,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
           ]);
           enforceSkinAccess();
           navigate(consumeLoginReturn() ?? '#/profile');
+          if (quick && getSettings().notifications) {
+            showToast(t('auth.quickLoginSuccess'));
+          }
           break;
         }
         case 'register': {
@@ -2574,7 +2585,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     const form = event.target as HTMLFormElement | null;
     if (!form || !form.matches('form[data-form]')) return;
     event.preventDefault();
-    void handleForm(form);
+    const submitter = (event as SubmitEvent).submitter as HTMLElement | null;
+    void handleForm(form, submitter);
   });
 
   root.addEventListener('change', (event) => {

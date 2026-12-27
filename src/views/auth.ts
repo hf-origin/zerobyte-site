@@ -18,8 +18,10 @@ export function renderLogin({ t }: ViewContext): ViewResult {
         <p class="form-error" data-form-error role="alert" hidden></p>
         <div class="form-actions">
           <button class="primary-button" type="submit">${escapeHtml(t('auth.loginSubmit'))}</button>
+          <button class="secondary-button" type="submit" data-quick-login="true">${escapeHtml(t('auth.quickLogin'))}</button>
           <a class="text-link" href="#/register">${escapeHtml(t('auth.toRegister'))}</a>
         </div>
+        <p class="field-hint">${escapeHtml(t('auth.quickLoginHint'))}</p>
       </form>`,
   };
 }

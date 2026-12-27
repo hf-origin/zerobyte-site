@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-27-quick-login',
+    kind: 'update',
+    title: { zh: '新增快速登录：关闭浏览器后登录态失效', en: 'Quick login added: sign-in ends when the browser closes' },
+    body: {
+      zh: '登录页新增「快速登录」按钮：仍然输入账号和密码，但使用会话级 Cookie 和最长约 12 小时的服务端会话，关闭浏览器后登录态失效，适合公共设备或临时使用。普通「登录」仍保留 30 天登录态。',
+      en: 'The login page now has a Quick login button. It still uses your account and password, but issues a browser-session cookie and a server session of up to about 12 hours, so the login ends when the browser closes — useful on shared devices or for temporary sessions. Normal Log in still keeps you signed in for 30 days.',
+    },
+    author: 'system',
+    createdAt: '2026-12-27T12:45:00.000Z',
+  },
+  {
     id: 'update-2026-12-27-checkin-v2',
     kind: 'update',
     title: { zh: '签到系统升级：连续里程碑、签到日历与补签入口', en: 'Check-in upgrade: streak milestones, calendar and make-up flow' },

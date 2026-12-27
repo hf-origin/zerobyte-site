@@ -164,7 +164,7 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | GET | `/api/health` | `{ ok: true }` |
 | GET | `/api/me` | `{ account: Account \| null }`（未登录返回 `{ account: null }`） |
 | POST | `/api/auth/register` | 注册并登录（二选一）：邮箱注册 `{ email, password, handle, name }`，或邀请码注册 `{ inviteCode, password, handle, name }`（邀请码注册也可附带 email 作为绑定）→ 设置会话 Cookie，返回 `{ account }`；邀请码必须存在且未使用，每个有效邀请码只能注册一个新账号 |
-| POST | `/api/auth/login` | 登录：`{ identifier, password }` → 设置会话 Cookie，返回 `{ account }`；`identifier` 可以是邮箱或邀请码（也兼容旧的 `{ email, password }` 请求）。登录失败有限流：同一账号 10 分钟内失败 5 次锁定 10 分钟，同一 IP 10 分钟内失败 10 次锁定 15 分钟，锁定期间返回 429 和 `Retry-After` |
+| POST | `/api/auth/login` | 登录：`{ identifier, password, quick? }` → 设置会话 Cookie，返回 `{ account }`；`identifier` 可以是邮箱或邀请码（也兼容旧的 `{ email, password }` 请求）。`quick: true` 为快速登录：下发会话级 Cookie（无 `Max-Age`）且服务端会话最长 12 小时，关闭浏览器后登录态失效；普通登录 Cookie 保留 30 天。登录失败有限流：同一账号 10 分钟内失败 5 次锁定 10 分钟，同一 IP 10 分钟内失败 10 次锁定 15 分钟，锁定期间返回 429 和 `Retry-After` |
 | POST | `/api/auth/password` | 登录后修改密码：`{ currentPassword, newPassword }` → `{ ok: true }`；验证当前密码，新密码至少 8 位；修改后清除该账号全部会话并给当前设备换发新会话 Cookie |
 | GET | `/api/invite-codes` | 仅管理员/站长获取已创建的邀请码（含创建者、备注、使用者）→ `{ inviteCodes }` |
 | POST | `/api/invite-codes` | 仅管理员/站长生成唯一邀请码：`{ note? }` → `{ inviteCode }`；格式 `JL-XXXX-XXXX`，每个码只能注册一个新账号 |
