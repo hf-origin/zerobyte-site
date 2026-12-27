@@ -193,15 +193,19 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | POST | `/api/announcements/:id/read` | 登录用户标记公告已读（幂等） → `{ ok: true, announcementId }` |
 | GET | `/api/checkin` | 登录后获取签到状态：`{ checkin: { today, checkedInToday, points, streak, checkInPoints } }` |
 | POST | `/api/checkin` | 登录后每日签到（每次 +5 积分，重复签到返回 409）：`{ checkin, earned }` |
-| GET | `/api/points/ledger` | 登录后获取当前账号积分流水（签到、主题分成、主题兑换、作品接口变更、管理员调整，按时间倒序最多 300 条）→ `{ available, entries }` |
+| GET | `/api/points/ledger` | 登录后获取当前账号积分流水（签到、主题分成、主题兑换、积分商店消费、作品接口变更、管理员调整、活动奖励，按时间倒序最多 300 条）→ `{ available, entries }` |
 | GET | `/api/points/adjustments` | 仅管理员/站长获取最近 100 条管理员积分调整记录 → `{ adjustments }` |
 | POST | `/api/points/adjust` | 仅管理员/站长调整指定账号积分：`{ handle, delta, reason }` → `{ adjustment, available }`；`delta` 为非零整数（绝对值不超过 1000000），扣减后不能为负，原因必填 |
-| GET | `/api/hunts` | 获取当前进行中的活动（登录用户附带自己的已找到目标、是否完成与完成时间；访客也可查看活动说明）→ `{ hunts }` |
+| GET | `/api/hunts` | 获取当前进行中的活动（登录用户附带自己的已找到目标、已购买提示的目标、是否完成与完成时间；访客也可查看活动说明）→ `{ hunts }` |
 | POST | `/api/hunts` | 仅管理员/站长创建活动：`{ title, description?, rewardType: 'points' \| 'theme', rewardPoints?, rewardThemeId?, endsAt?, targets: [{ contentType: 'text' \| 'svg', content, placement }] }` → `{ hunt }`；目标 1–20 个，文字 ≤200 字，SVG 需为安全内联 `<svg>` 且 ≤20000 字符；`placement` 为 `random` 或 `#/` 开头的站内链接（如 `#/works`、`#/announcements/<id>`） |
 | GET | `/api/hunts/admin` | 仅管理员/站长获取全部活动（含停用/已结束活动、目标、完成人数）→ `{ hunts }` |
 | POST | `/api/hunts/:id/toggle` | 仅管理员/站长启用/停用活动：`{ active: boolean }` → `{ ok: true, active }` |
 | DELETE | `/api/hunts/:id` | 仅管理员/站长删除活动（删除目标与收集记录；已发放的积分与主题保留） → `{ ok: true }` |
 | POST | `/api/hunts/:id/targets/:targetId/find` | 登录用户收集某个目标；若集齐全部目标则自动完成并发放奖励 → `{ hunt, newlyCompleted }`；同一用户同一活动只发一次奖励 |
+| POST | `/api/hunts/:id/targets/:targetId/hint` | 登录用户花 10 积分购买该目标的提示；已找到的目标不可提示，重复提示不重复扣分 → `{ hunt, pointShop, points }` |
+| GET | `/api/points-shop` | 登录后获取积分商店状态：`{ pointShop: { makeupCards, badges, hintedTargetIds, urgentTicketIds, missedDates } }` |
+| POST | `/api/points-shop/buy` | 登录后购买补签卡或主页徽章：`{ itemKey: 'makeup_card' \| 'badge', badgeId? }` → `{ pointShop, points }`；积分不足 400，徽章重复购买 409 |
+| POST | `/api/points-shop/use` | 登录后使用补签卡：`{ itemKey: 'makeup_card', date: 'YYYY-MM-DD' }`（最近 7 天内未签到日期）→ `{ pointShop, checkin, points }` |
 | GET | `/api/shop` | 登录后获取商店状态：`{ shop: { points, isOwner, unlocked } }`；points 为可用积分 |
 | POST | `/api/shop/redeem` | 登录后兑换主题：`{ themeId }` → `{ shop, themeId }`；积分不足 400，已拥有 409，站长无需兑换 |
 | GET | `/api/themes` | 公开主题目录：内置主题 + 审核通过的用户投稿主题 → `{ themes }` |
@@ -212,11 +216,12 @@ curl -s https://api.jl0.cc.cd/api/site     # {"content":{...}}
 | GET | `/api/promotions` | 公开获取进行中的商店优惠列表（管理员/站长返回全部，含已结束）→ `{ promotions }` |
 | POST | `/api/promotions` | 仅管理员/站长推出优惠：`{ scope: 'all' \| 'selected', themeIds?, discountPercent, reason, endsAt? }` → `{ promotion }`；折扣为 1–100 的整数；`endsAt` 为可选 ISO 结束时间（需晚于当前时间），到点自动结束（不再生效），不填则需手动取消 |
 | DELETE | `/api/promotions/:id` | 仅管理员/站长取消优惠 → `{ ok: true }` |
-| GET | `/api/tickets` | 登录后获取工单列表：站长/管理员返回全部工单，其他用户仅返回自己的工单 → `{ tickets }` |
+| GET | `/api/tickets` | 登录后获取工单列表：站长/管理员返回全部工单，其他用户仅返回自己的工单；加急工单优先 → `{ tickets }` |
 | POST | `/api/tickets` | 登录后提交工单：`{ title, category, body }`（category: issue/feature/account/other）→ `{ ticket }` |
 | GET | `/api/tickets/:id` | 登录后查看工单详情；仅提交者本人或管理员/站长可查看 → `{ ticket }` |
 | POST | `/api/tickets/:id/replies` | 登录后回复工单；提交者本人或管理员/站长：`{ body }` → `{ reply }` |
 | POST | `/api/tickets/:id/status` | 仅管理员/站长更新工单状态：`{ status: open \| processing \| resolved \| closed }` → `{ ticket }` |
+| POST | `/api/tickets/:id/urgent` | 登录用户为自己的待处理工单购买加急（20 积分）；只能加急自己的 open/processing 工单 → `{ ticket, pointShop, points }` |
 | DELETE | `/api/works/:id` | 管理员/站长可删除任意作品；开发者可删除自己的作品 → `{ ok: true }`（上传型作品同时清理 KV） |
 | DELETE | `/api/discussions/:id` | 管理员/站长删除讨论（连同其回复） → `{ ok: true }` |
 
@@ -257,6 +262,7 @@ npm run worker:check    # 干跑打包检查
 - **主题投稿与分成**：商店「投稿主题」（`#/themes`）允许登录用户按 JSON 主题包格式提交主题（name、description、price、light/dark 配色等，详见页面内说明）；管理员/站长在管理页「主题投稿审核」中通过或驳回，通过后主题自动进入商店目录。主题包除配色外还支持：`background`（内置纹理 plain / dots / grid / aurora，或 `{ "type":"url"|"svg", "value","size","repeat" }` 背景图/SVG，仅 http/https URL，SVG 上限 120000 字符）、`logo`（`{ "type":"url"|"svg", "value" }` 主题标志，显示在主题卡片和预览页，不替换网站导航品牌 logo）、`headingFont` / `bodyFont`（sans / serif / mono）、`cardStyle`（default / flat / outline / glass）、`iconSet`（line / pixel / christmas / newyear）、`icons`（图标名 → 内联 SVG，可覆盖任意内置图标，单个 SVG ≤12000 字符且需通过安全校验）、`radius`。其他用户购买用户投稿主题时，售价的 70% 作为积分分成计入投稿者可用积分（向下取整），站长免兑换；投稿者自己的已通过主题无需购买即可使用。已上架的用户投稿主题可由主题所有者在投稿页下架，管理员/站长可下架任意用户投稿主题；下架后从商店目录移除，审核通过可重新上架。迁移 `0008_theme_market.sql` 创建 `custom_themes` 与 `theme_earnings` 表。主题编写技术文档见 `#/docs/theme-authoring` 与 `public/docs/theme-authoring.md`（含 JSON Schema）。
 - **技术文档（AI Agent 可直读）**：所有技术文档同时提供纯 Markdown / JSON 原文，无需 JavaScript 或登录：主题编写 `https://jl0.cc.cd/docs/theme-authoring.md`（Schema `https://jl0.cc.cd/docs/theme-authoring.schema.json`）、作品接口 `https://jl0.cc.cd/docs/works-bridge-api.md`、文档清单 `https://jl0.cc.cd/docs/index.json`、站点索引 `https://jl0.cc.cd/llms.txt`、Markdown 索引 `https://jl0.cc.cd/docs/index.md`。站点内阅读页：`#/docs`、`#/docs/theme-authoring`、`#/docs/works-bridge`。构建时 Vite 会把 `public/docs/` 与 `public/llms.txt` 原样复制到 `dist/`。
 - **积分商店**：侧边栏「商店」（`#/shop`）。除站长外，登录账号可用签到积分兑换主题（内置：像素街机 20、纸感手账 30、玻璃极光 50 积分；用户投稿主题价格 1–500 积分，由投稿者设定）；站长显示全部主题已解锁且兑换不扣积分；未登录可查看商店但需登录后兑换。可用积分 = 签到累计积分 + 主题分成收入 - 已消费积分 + 作品接口积分变更 + 管理员积分调整 + 活动奖励积分，签到面板和商店显示同一余额。兑换后可在商店或设置中切换使用。
+- **积分消费（积分商店）**：商店页新增积分商店，可用积分购买：补签卡（20 积分，可补签最近 7 天内任意漏签日期，计入连续签到但不重复发签到积分）、找一找提示卡（10 积分/次，在活动页对未找到的目标使用，显示目标所在页面）、工单加急（20 积分，给自己的待处理工单加急，管理员工单列表优先显示）以及个人主页徽章（星火 20 / 探索者 30 / 创作者 40 / 守护者 60 积分，购买后永久显示在主页）。可用积分公式已扣除积分商店消费；积分流水新增「积分商店」类型。迁移 `0019_point_shop.sql` 新增 `point_shop_purchases`、`point_item_uses`、`hunt_hints`、`user_badges` 表，并给 `tickets` 增加 `urgent` 字段。
 - **积分流水与管理**：首页签到面板和「#/points」积分流水页可查看当前账号的积分明细（签到、主题分成、主题兑换、作品接口变更、管理员调整）；管理页新增「积分管理」标签，管理员/站长可按用户名增加或扣减积分并填写原因，扣减不能超过当前可用积分，所有调整都会留痕（最近 100 条在管理页展示）。
 - **商店优惠**：管理页「商店优惠」区块允许站长/管理员推出折扣：范围可选全部主题或指定主题，填写 1–100 的整数折扣比例和理由，并可选择填写结束时间（`endsAt`，本地时间选择、保存为 UTC）；到点后优惠自动结束、不再生效（请求时按当前时间判断，无需定时任务），管理页显示结束时间/已结束并仍可手动取消。多个优惠同时生效时，每个主题取折扣力度最大的一个；商店显示优惠价、原价、理由与优惠截止时间；进行中的优惠公告也会合并显示在活动页（`#/activities`），购买按优惠价扣积分，投稿者分成按实际支付价格计算（向下取整）。迁移 `0009_shop_promotions.sql` 创建 `shop_promotions` 表，`0015_promotion_ban_expiry.sql` 增加 `ends_at` 字段。
 - **首页通知**：首页原「公告」面板改为「通知」，只显示未读项：未读公告、签到提醒、新主题上线、工单推进、积分变更，以及自己发起的讨论收到的新回复。点击通知会跳转到对应页面并标记已读；阅读公告详情、商店/主题预览、工单/工单详情、积分流水、自己发起的讨论页面也会同步清除对应未读。主题/工单/积分/讨论的已读状态按账号保存在浏览器 localStorage；公告已读继续以服务端记录为准。

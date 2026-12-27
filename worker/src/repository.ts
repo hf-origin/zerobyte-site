@@ -116,6 +116,7 @@ export interface TicketRow {
   created_at: string;
   updated_at: string;
   reply_count: number;
+  urgent: number;
 }
 
 export interface TicketReplyRow {
@@ -271,6 +272,7 @@ export function mapTicketSummaryRow(row: TicketRow): TicketSummary {
     category: ticketCategoryOf(row.category),
     status: ticketStatusOf(row.status),
     replies: Number(row.reply_count) || 0,
+    urgent: Number(row.urgent) === 1,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -366,7 +368,14 @@ export function mapAnnouncementRow(row: AnnouncementRow): Announcement {
 }
 
 export async function buildSiteContent(env: Env): Promise<SiteContent> {
-  const [usersResult, worksResult, discussionsResult, repliesResult, announcementsResult] =
+  const [
+    usersResult,
+    worksResult,
+    discussionsResult,
+    repliesResult,
+    announcementsResult,
+    badgesResult,
+  ] =
     await Promise.all([
     env.DB.prepare('SELECT * FROM users ORDER BY created_at ASC').all<UserRow>(),
     env.DB.prepare(
@@ -387,16 +396,28 @@ export async function buildSiteContent(env: Env): Promise<SiteContent> {
        ORDER BY r.created_at ASC`,
     ).all<ReplyRow>(),
     env.DB.prepare('SELECT * FROM announcements ORDER BY created_at DESC').all<AnnouncementRow>(),
+    env.DB.prepare('SELECT user_id, badge_id FROM user_badges ORDER BY acquired_at ASC').all<{
+      user_id: string;
+      badge_id: string;
+    }>(),
   ]);
 
   const accounts = new Map<string, Account>();
   const staticAccounts = new Map<string, Account>();
+  const badgesByUser = new Map<string, string[]>();
+  for (const row of badgesResult.results ?? []) {
+    const list = badgesByUser.get(row.user_id) ?? [];
+    list.push(row.badge_id);
+    badgesByUser.set(row.user_id, list);
+  }
   for (const account of siteContent.accounts ?? []) {
     staticAccounts.set(account.handle, account);
     accounts.set(account.handle, account);
   }
   for (const row of usersResult.results ?? []) {
     const account = toAccount(row);
+    const badges = badgesByUser.get(row.id);
+    if (badges && badges.length > 0) account.badges = badges;
     const fallback = staticAccounts.get(account.handle);
     if (fallback) {
       // 注册用户覆盖同 handle 的内置资料时，空字段沿用内置资料（例如站长的角色描述/简介/链接）。

@@ -3,6 +3,7 @@ import { icon } from '../components/icons';
 import type { MessageKey } from '../i18n';
 import { escapeHtml } from '../lib/html';
 import { canAccessAdmin } from '../shared/roles';
+import { TICKET_URGENT_ITEM_KEY, pointShopItemDef } from '../shared/point-shop';
 import type {
   TicketCategory,
   TicketReply,
@@ -42,7 +43,10 @@ function renderTicketCard(ticket: TicketSummary, ctx: ViewContext): string {
   return `<a class="ticket-card card" href="#/tickets/${encodeURIComponent(ticket.id)}">
     <div class="ticket-card-head">
       <span class="ticket-title">${escapeHtml(ticket.title)}</span>
-      ${statusBadge(ticket.status, ctx)}
+      <span class="ticket-card-badges">
+        ${ticket.urgent ? `<span class="ticket-urgent-badge">${escapeHtml(t('tickets.urgentBadge'))}</span>` : ''}
+        ${statusBadge(ticket.status, ctx)}
+      </span>
     </div>
     <div class="ticket-meta">
       <span class="ticket-category">${escapeHtml(t(CATEGORY_KEYS[ticket.category]))}</span>
@@ -152,6 +156,19 @@ export function renderTicketDetail(ctx: ViewContext, id: string): ViewResult {
     };
   }
   const isManager = canAccessAdmin(currentAccount.accessRole);
+  const urgentItem = pointShopItemDef(TICKET_URGENT_ITEM_KEY);
+  const canUrgent =
+    Boolean(urgentItem) &&
+    ticket.author === currentAccount.handle &&
+    (ticket.status === 'open' || ticket.status === 'processing') &&
+    !ticket.urgent;
+  const urgentAction =
+    canUrgent && urgentItem
+      ? `<div class="ticket-urgent-action">
+          <button type="button" class="primary-button small" data-ticket-urgent="${escapeHtml(ticket.id)}">${escapeHtml(t('tickets.urgentButton', { points: urgentItem.price }))}</button>
+          <p class="field-hint">${escapeHtml(t('tickets.urgentHint'))}</p>
+        </div>`
+      : '';
   const statusForm = isManager
     ? `<form class="ticket-status-form" data-form="ticket-status" data-ticket-id="${escapeHtml(ticket.id)}">
         <label for="ticket-status">${escapeHtml(t('tickets.statusLabel'))}</label>
@@ -172,6 +189,7 @@ export function renderTicketDetail(ctx: ViewContext, id: string): ViewResult {
     html: `${back}
       <article class="ticket-detail-card card">
         <div class="ticket-detail-meta">
+          ${ticket.urgent ? `<span class="ticket-urgent-badge">${escapeHtml(t('tickets.urgentBadge'))}</span>` : ''}
           ${statusBadge(ticket.status, ctx)}
           <span class="ticket-category">${escapeHtml(t(CATEGORY_KEYS[ticket.category]))}</span>
           <span>${escapeHtml(t('tickets.createdAt'))} ${escapeHtml(formatTime(ticket.createdAt))}</span>
@@ -183,6 +201,7 @@ export function renderTicketDetail(ctx: ViewContext, id: string): ViewResult {
           <a class="text-link" href="${accountHref(ticket.author)}">@${escapeHtml(ticket.author)}</a>
         </div>
         <p class="ticket-body">${escapeHtml(ticket.body)}</p>
+        ${urgentAction}
         ${statusForm}
       </article>
       <section class="ticket-replies-section" aria-labelledby="ticket-replies-title">

@@ -14,6 +14,7 @@ import type {
   InviteCode,
   PointAdjustment,
   PointLedgerEntry,
+  PointShopState,
   PromotionScope,
   ShopPromotion,
   ShopState,
@@ -30,6 +31,15 @@ import type {
   WorkLeaderboard,
   WorkLeaderboardEntry,
 } from '../../src/shared/types';
+import {
+  BADGE_ITEM_KEY,
+  HUNT_HINT_ITEM_KEY,
+  MAKEUP_CARD_ITEM_KEY,
+  TICKET_URGENT_ITEM_KEY,
+  pointShopBadgeDef,
+  pointShopItemDef,
+  pointShopPurchaseLabel,
+} from '../../src/shared/point-shop';
 import {
   isValidHuntPlacement,
   isSpecificWorkPage,
@@ -1701,8 +1711,10 @@ async function handleListTickets(request: Request, env: Env): Promise<Response> 
   if (!user) return errorResponse(request, env, 401, '请先登录');
   const manager = canAccessAdmin(normalizeRole(user.access_role));
   const result = manager
-    ? await env.DB.prepare(`${TICKET_SELECT} ORDER BY t.updated_at DESC`).all<TicketRow>()
-    : await env.DB.prepare(`${TICKET_SELECT} WHERE t.author_id = ? ORDER BY t.updated_at DESC`)
+    ? await env.DB.prepare(`${TICKET_SELECT} ORDER BY t.urgent DESC, t.updated_at DESC`).all<TicketRow>()
+    : await env.DB.prepare(
+        `${TICKET_SELECT} WHERE t.author_id = ? ORDER BY t.urgent DESC, t.updated_at DESC`,
+      )
         .bind(user.id)
         .all<TicketRow>();
   return jsonResponse(request, env, {
@@ -1819,6 +1831,39 @@ async function handleUpdateTicketStatus(
   const ticket = await loadTicketDetail(env, ticketId);
   if (!ticket) return errorResponse(request, env, 404, '工单不存在');
   return jsonResponse(request, env, { ticket });
+}
+
+async function handleMakeTicketUrgent(
+  request: Request,
+  env: Env,
+  ticketId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const row = await findTicketRow(env, ticketId);
+  if (!row) return errorResponse(request, env, 404, '工单不存在');
+  if (row.author_id !== user.id) {
+    return errorResponse(request, env, 403, '只能为自己的工单加急');
+  }
+  if (row.status === 'resolved' || row.status === 'closed') {
+    return errorResponse(request, env, 400, '该工单已结束，无需加急');
+  }
+  if (Number(row.urgent) === 1) {
+    return errorResponse(request, env, 409, '该工单已加急');
+  }
+  const item = pointShopItemDef(TICKET_URGENT_ITEM_KEY);
+  if (!item) return errorResponse(request, env, 500, '商品配置异常');
+  if (!(await insertPointShopPurchase(env, user.id, item.key, item.price, { ticketId }))) {
+    return errorResponse(request, env, 400, '积分不足');
+  }
+  await env.DB.prepare('UPDATE tickets SET urgent = 1 WHERE id = ?').bind(ticketId).run();
+  const [ticket, pointShop, points] = await Promise.all([
+    loadTicketDetail(env, ticketId),
+    buildPointShopState(env, user.id),
+    getAvailablePoints(env, user.id),
+  ]);
+  if (!ticket) return errorResponse(request, env, 404, '工单不存在');
+  return jsonResponse(request, env, { ticket, pointShop, points }, 201);
 }
 
 function formatUtcMinute(iso: string): string {
@@ -2249,7 +2294,7 @@ async function buildHuntResponse(
     completed: false,
   };
   if (userId) {
-    const [finds, completion] = await Promise.all([
+    const [finds, completion, hints] = await Promise.all([
       env.DB.prepare(
         'SELECT target_id FROM hunt_finds WHERE user_id = ? AND activity_id = ?',
       )
@@ -2260,8 +2305,12 @@ async function buildHuntResponse(
       )
         .bind(userId, row.id)
         .first<{ completed_at: string }>(),
+      env.DB.prepare('SELECT target_id FROM hunt_hints WHERE user_id = ? AND activity_id = ?')
+        .bind(userId, row.id)
+        .all<{ target_id: string }>(),
     ]);
     hunt.foundTargetIds = (finds.results ?? []).map((item) => item.target_id);
+    hunt.hintedTargetIds = (hints.results ?? []).map((item) => item.target_id);
     if (completion) {
       hunt.completed = true;
       hunt.completedAt = completion.completed_at;
@@ -2585,6 +2634,69 @@ async function handleFindHuntTarget(
   return jsonResponse(request, env, { hunt, newlyCompleted });
 }
 
+async function handleHintHuntTarget(
+  request: Request,
+  env: Env,
+  huntId: string,
+  targetId: string,
+): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const activity = await env.DB.prepare('SELECT * FROM hunt_activities WHERE id = ?')
+    .bind(huntId)
+    .first<HuntActivityRow>();
+  if (!activity || !isHuntEffectivelyActive(activity)) {
+    return errorResponse(request, env, 404, '活动不存在或已结束');
+  }
+  const target = await env.DB.prepare(
+    'SELECT id FROM hunt_targets WHERE id = ? AND activity_id = ?',
+  )
+    .bind(targetId, huntId)
+    .first<{ id: string }>();
+  if (!target) return errorResponse(request, env, 404, '目标不存在');
+  const existingHint = await env.DB.prepare(
+    'SELECT 1 AS hinted FROM hunt_hints WHERE user_id = ? AND target_id = ?',
+  )
+    .bind(user.id, targetId)
+    .first<{ hinted: number }>();
+  if (existingHint) {
+    const [hunt, pointShop, points] = await Promise.all([
+      buildHuntResponse(env, activity, user.id),
+      buildPointShopState(env, user.id),
+      getAvailablePoints(env, user.id),
+    ]);
+    return jsonResponse(request, env, { hunt, pointShop, points });
+  }
+  const found = await env.DB.prepare(
+    'SELECT 1 AS found FROM hunt_finds WHERE user_id = ? AND activity_id = ? AND target_id = ?',
+  )
+    .bind(user.id, huntId, targetId)
+    .first<{ found: number }>();
+  if (found) return errorResponse(request, env, 400, '该目标已找到，无需提示');
+  const item = pointShopItemDef(HUNT_HINT_ITEM_KEY);
+  if (!item) return errorResponse(request, env, 500, '商品配置异常');
+  if (
+    !(await insertPointShopPurchase(env, user.id, item.key, item.price, {
+      activityId: huntId,
+      targetId,
+    }))
+  ) {
+    return errorResponse(request, env, 400, '积分不足');
+  }
+  await env.DB.prepare(
+    `INSERT OR IGNORE INTO hunt_hints (user_id, activity_id, target_id, created_at)
+     VALUES (?, ?, ?, ?)`,
+  )
+    .bind(user.id, huntId, targetId, new Date().toISOString())
+    .run();
+  const [hunt, pointShop, points] = await Promise.all([
+    buildHuntResponse(env, activity, user.id),
+    buildPointShopState(env, user.id),
+    getAvailablePoints(env, user.id),
+  ]);
+  return jsonResponse(request, env, { hunt, pointShop, points }, 201);
+}
+
 async function handleGetAnnouncementReads(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
@@ -2661,23 +2773,217 @@ async function getAvailablePoints(env: Env, userId: string): Promise<number> {
     `SELECT
        (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) +
        (SELECT COALESCE(SUM(amount), 0) FROM theme_earnings WHERE user_id = ?) -
-       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) -
+       (SELECT COALESCE(SUM(cost), 0) FROM point_shop_purchases WHERE user_id = ?) +
        (SELECT COALESCE(SUM(delta), 0) FROM work_point_logs WHERE user_id = ?) +
        (SELECT COALESCE(SUM(delta), 0) FROM point_adjustments WHERE user_id = ?) +
        (SELECT COALESCE(SUM(reward_points), 0) FROM hunt_completions WHERE user_id = ?) AS available`,
   )
-    .bind(userId, userId, userId, userId, userId, userId)
+    .bind(userId, userId, userId, userId, userId, userId, userId)
     .first<{ available: number }>();
   return Math.max(0, Number(row?.available ?? 0));
+}
+
+async function insertPointShopPurchase(
+  env: Env,
+  userId: string,
+  itemKey: string,
+  cost: number,
+  context: Record<string, string> = {},
+): Promise<boolean> {
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const result = await env.DB.prepare(
+    `INSERT INTO point_shop_purchases (id, user_id, item_key, cost, context_json, created_at)
+     SELECT ?, ?, ?, ?, ?, ?
+     WHERE (
+       (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(amount), 0) FROM theme_earnings WHERE user_id = ?) -
+       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) -
+       (SELECT COALESCE(SUM(cost), 0) FROM point_shop_purchases WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(delta), 0) FROM work_point_logs WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(delta), 0) FROM point_adjustments WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(reward_points), 0) FROM hunt_completions WHERE user_id = ?)
+     ) >= ?`,
+  )
+    .bind(
+      id,
+      userId,
+      itemKey,
+      cost,
+      JSON.stringify(context),
+      now,
+      userId,
+      userId,
+      userId,
+      userId,
+      userId,
+      userId,
+      userId,
+      cost,
+    )
+    .run();
+  return Number(result.meta?.changes ?? 0) > 0;
+}
+
+async function buildPointShopState(env: Env, userId: string): Promise<PointShopState> {
+  const [makeupPurchases, makeupUses, badges, hints, urgentTickets, checkins] =
+    await Promise.all([
+      env.DB.prepare(
+        'SELECT COUNT(*) AS n FROM point_shop_purchases WHERE user_id = ? AND item_key = ?',
+      )
+        .bind(userId, MAKEUP_CARD_ITEM_KEY)
+        .first<{ n: number }>(),
+      env.DB.prepare(
+        'SELECT COUNT(*) AS n FROM point_item_uses WHERE user_id = ? AND item_key = ?',
+      )
+        .bind(userId, MAKEUP_CARD_ITEM_KEY)
+        .first<{ n: number }>(),
+      env.DB.prepare(
+        'SELECT badge_id FROM user_badges WHERE user_id = ? ORDER BY acquired_at ASC',
+      )
+        .bind(userId)
+        .all<{ badge_id: string }>(),
+      env.DB.prepare('SELECT target_id FROM hunt_hints WHERE user_id = ?')
+        .bind(userId)
+        .all<{ target_id: string }>(),
+      env.DB.prepare(
+        'SELECT id FROM tickets WHERE author_id = ? AND urgent = 1 ORDER BY updated_at DESC',
+      )
+        .bind(userId)
+        .all<{ id: string }>(),
+      env.DB.prepare('SELECT checkin_date FROM check_ins WHERE user_id = ?')
+        .bind(userId)
+        .all<{ checkin_date: string }>(),
+    ]);
+  const checkedDates = new Set((checkins.results ?? []).map((row) => row.checkin_date));
+  const missedDates: string[] = [];
+  for (let offset = 1; offset <= 7; offset += 1) {
+    const date = checkinDate(offset);
+    if (!checkedDates.has(date)) missedDates.push(date);
+  }
+  missedDates.sort();
+  return {
+    makeupCards: Math.max(
+      0,
+      Number(makeupPurchases?.n ?? 0) - Number(makeupUses?.n ?? 0),
+    ),
+    badges: (badges.results ?? []).map((row) => row.badge_id),
+    hintedTargetIds: (hints.results ?? []).map((row) => row.target_id),
+    urgentTicketIds: (urgentTickets.results ?? []).map((row) => row.id),
+    missedDates,
+  };
+}
+
+async function handleGetPointShop(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const pointShop = await buildPointShopState(env, user.id);
+  return jsonResponse(request, env, { pointShop });
+}
+
+async function handleBuyPointShopItem(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const itemKey = text(body.itemKey, 40);
+  if (itemKey === MAKEUP_CARD_ITEM_KEY) {
+    const item = pointShopItemDef(MAKEUP_CARD_ITEM_KEY);
+    if (!item) return errorResponse(request, env, 500, '商品配置异常');
+    if (!(await insertPointShopPurchase(env, user.id, item.key, item.price))) {
+      return errorResponse(request, env, 400, '积分不足');
+    }
+  } else if (itemKey === BADGE_ITEM_KEY) {
+    const badgeId = text(body.badgeId, 60);
+    const badge = pointShopBadgeDef(badgeId);
+    if (!badge) return errorResponse(request, env, 400, '无效的徽章');
+    const owned = await env.DB.prepare(
+      'SELECT 1 AS owned FROM user_badges WHERE user_id = ? AND badge_id = ?',
+    )
+      .bind(user.id, badge.id)
+      .first<{ owned: number }>();
+    if (owned) return errorResponse(request, env, 409, '已经拥有该徽章');
+    if (
+      !(await insertPointShopPurchase(env, user.id, BADGE_ITEM_KEY, badge.price, {
+        badgeId: badge.id,
+      }))
+    ) {
+      return errorResponse(request, env, 400, '积分不足');
+    }
+    await env.DB.prepare(
+      'INSERT OR IGNORE INTO user_badges (user_id, badge_id, acquired_at) VALUES (?, ?, ?)',
+    )
+      .bind(user.id, badge.id, new Date().toISOString())
+      .run();
+  } else {
+    return errorResponse(request, env, 400, '无效的商品');
+  }
+  const [pointShop, points] = await Promise.all([
+    buildPointShopState(env, user.id),
+    getAvailablePoints(env, user.id),
+  ]);
+  return jsonResponse(request, env, { pointShop, points }, 201);
+}
+
+async function handleUseMakeupCard(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  if (text(body.itemKey, 40) !== MAKEUP_CARD_ITEM_KEY) {
+    return errorResponse(request, env, 400, '无效的商品');
+  }
+  const date = text(body.date, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return errorResponse(request, env, 400, '补签日期格式不正确');
+  }
+  const state = await buildPointShopState(env, user.id);
+  if (state.makeupCards <= 0) {
+    return errorResponse(request, env, 400, '没有可用的补签卡');
+  }
+  if (!state.missedDates.includes(date)) {
+    return errorResponse(request, env, 400, '只能补签最近 7 天内未签到的日期');
+  }
+  const now = new Date().toISOString();
+  const insert = await env.DB.prepare(
+    `INSERT OR IGNORE INTO check_ins (id, user_id, checkin_date, points, created_at)
+     VALUES (?, ?, ?, 0, ?)`,
+  )
+    .bind(crypto.randomUUID(), user.id, date, now)
+    .run();
+  if (Number(insert.meta?.changes ?? 0) === 0) {
+    return errorResponse(request, env, 400, '该日期已签到');
+  }
+  await env.DB.prepare(
+    `INSERT INTO point_item_uses (id, user_id, item_key, ref, created_at)
+     VALUES (?, ?, ?, ?, ?)`,
+  )
+    .bind(crypto.randomUUID(), user.id, MAKEUP_CARD_ITEM_KEY, date, now)
+    .run();
+  const [pointShop, checkin, points] = await Promise.all([
+    buildPointShopState(env, user.id),
+    getCheckinState(env, user.id),
+    getAvailablePoints(env, user.id),
+  ]);
+  return jsonResponse(request, env, { pointShop, checkin, points });
 }
 
 async function handleGetPointLedger(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
-  const [checkins, earnings, purchases, workLogs, adjustments, huntRewards, customThemes] =
-    await Promise.all([
+  const [
+    checkins,
+    earnings,
+    purchases,
+    workLogs,
+    adjustments,
+    huntRewards,
+    shopPurchases,
+    customThemes,
+  ] = await Promise.all([
       env.DB.prepare(
-        'SELECT id, points, created_at FROM check_ins WHERE user_id = ? ORDER BY created_at DESC LIMIT 200',
+        'SELECT id, points, created_at FROM check_ins WHERE user_id = ? AND points > 0 ORDER BY created_at DESC LIMIT 200',
       )
         .bind(user.id)
         .all<{ id: string; points: number; created_at: string }>(),
@@ -2719,6 +3025,19 @@ async function handleGetPointLedger(request: Request, env: Env): Promise<Respons
           title: string;
           reward_points: number;
           completed_at: string;
+        }>(),
+      env.DB.prepare(
+        `SELECT id, item_key, context_json, cost, created_at
+         FROM point_shop_purchases
+         WHERE user_id = ? ORDER BY created_at DESC LIMIT 200`,
+      )
+        .bind(user.id)
+        .all<{
+          id: string;
+          item_key: string;
+          context_json: string;
+          cost: number;
+          created_at: string;
         }>(),
       env.DB.prepare('SELECT id, name, name_en FROM custom_themes').all<{
         id: string;
@@ -2776,6 +3095,24 @@ async function handleGetPointLedger(request: Request, env: Env): Promise<Respons
       reason: `找一找活动奖励：${row.title || row.activity_id}`,
       createdAt: row.completed_at,
     })),
+    ...(shopPurchases.results ?? []).map((row) => {
+      let context: { badgeId?: string; ticketId?: string; targetId?: string } = {};
+      try {
+        const parsed = JSON.parse(row.context_json || '{}') as unknown;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          context = parsed as typeof context;
+        }
+      } catch {
+        // 忽略无法解析的上下文
+      }
+      return {
+        id: `point-shop:${row.id}`,
+        type: 'point_shop_purchase' as const,
+        delta: -Number(row.cost),
+        reason: pointShopPurchaseLabel(row.item_key, context),
+        createdAt: row.created_at,
+      };
+    }),
   ].sort(
     (a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id),
   );
@@ -3037,7 +3374,8 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
      WHERE (
        (SELECT COALESCE(SUM(points), 0) FROM check_ins WHERE user_id = ?) +
        (SELECT COALESCE(SUM(amount), 0) FROM theme_earnings WHERE user_id = ?) -
-       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) +
+       (SELECT COALESCE(SUM(price_paid), 0) FROM user_themes WHERE user_id = ?) -
+       (SELECT COALESCE(SUM(cost), 0) FROM point_shop_purchases WHERE user_id = ?) +
        (SELECT COALESCE(SUM(delta), 0) FROM work_point_logs WHERE user_id = ?) +
        (SELECT COALESCE(SUM(delta), 0) FROM point_adjustments WHERE user_id = ?) +
        (SELECT COALESCE(SUM(reward_points), 0) FROM hunt_completions WHERE user_id = ?)
@@ -3047,6 +3385,7 @@ async function handleRedeemTheme(request: Request, env: Env): Promise<Response> 
     theme.id,
     theme.price,
     now,
+    user.id,
     user.id,
     user.id,
     user.id,
@@ -3490,6 +3829,22 @@ export default {
         return handleFindHuntTarget(request, env, huntId, targetId);
       }
 
+      const huntHintMatch = /^\/api\/hunts\/([^/]+)\/targets\/([^/]+)\/hint$/.exec(
+        pathname,
+      );
+      if (huntHintMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let huntId = huntHintMatch[1];
+        let targetId = huntHintMatch[2];
+        try {
+          huntId = decodeURIComponent(huntId);
+          targetId = decodeURIComponent(targetId);
+        } catch {
+          // keep raw segments
+        }
+        return handleHintHuntTarget(request, env, huntId, targetId);
+      }
+
       const huntMatch = /^\/api\/hunts\/([^/]+)$/.exec(pathname);
       if (huntMatch) {
         if (method !== 'DELETE') return methodNotAllowed(request, env);
@@ -3640,6 +3995,21 @@ export default {
         return handleRedeemTheme(request, env);
       }
 
+      if (pathname === '/api/points-shop') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleGetPointShop(request, env);
+      }
+
+      if (pathname === '/api/points-shop/buy') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleBuyPointShopItem(request, env);
+      }
+
+      if (pathname === '/api/points-shop/use') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleUseMakeupCard(request, env);
+      }
+
       if (pathname === '/api/themes') {
         if (method !== 'GET') return methodNotAllowed(request, env);
         return handleGetThemes(request, env);
@@ -3733,6 +4103,18 @@ export default {
           // keep raw segment
         }
         return handleUpdateTicketStatus(request, env, ticketId);
+      }
+
+      const ticketUrgentMatch = /^\/api\/tickets\/([^/]+)\/urgent$/.exec(pathname);
+      if (ticketUrgentMatch) {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        let ticketId = ticketUrgentMatch[1];
+        try {
+          ticketId = decodeURIComponent(ticketId);
+        } catch {
+          // keep raw segment
+        }
+        return handleMakeTicketUrgent(request, env, ticketId);
       }
 
       const ticketMatch = /^\/api\/tickets\/([^/]+)$/.exec(pathname);

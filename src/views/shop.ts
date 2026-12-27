@@ -1,5 +1,13 @@
 import { themeMarkHtml, themePreviewHtml } from '../components/theme';
 import { escapeHtml, pick } from '../lib/html';
+import {
+  BADGE_ITEM_KEY,
+  HUNT_HINT_ITEM_KEY,
+  MAKEUP_CARD_ITEM_KEY,
+  POINT_SHOP_BADGES,
+  POINT_SHOP_ITEMS,
+  TICKET_URGENT_ITEM_KEY,
+} from '../shared/point-shop';
 import { THEME_AUTHOR_SHARE } from '../shared/themes';
 import type { ThemeCatalogItem } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
@@ -95,6 +103,7 @@ export function renderShop(ctx: ViewContext): ViewResult {
       ? `<span class="shop-balance">${escapeHtml(t('shop.balance'))} <strong>${shop.points}</strong></span>`
       : '';
   const cards = themes.map((theme) => renderShopCard(theme, ctx)).join('');
+  const pointShopHtml = renderPointShop(ctx);
   return {
     title: t('shop.title'),
     html: `<div class="page-head">
@@ -108,6 +117,101 @@ export function renderShop(ctx: ViewContext): ViewResult {
         </div>
         ${balance}
       </div>
-      <div class="theme-grid shop-grid">${cards}</div>`,
+      <div class="theme-grid shop-grid">${cards}</div>
+      ${pointShopHtml}`,
   };
+}
+
+function pointShopBuyAction(
+  ctx: ViewContext,
+  price: number,
+  itemKey: string,
+  badgeId?: string,
+): string {
+  const { currentAccount, shop, pointShop, pointShopError, t } = ctx;
+  if (!currentAccount) {
+    return `<a class="primary-button small" href="#/login">${escapeHtml(t('nav.login'))}</a>`;
+  }
+  if (pointShopError || !pointShop) {
+    return `<button type="button" class="primary-button small" disabled>${escapeHtml(t('shop.pointShopUnavailable'))}</button>`;
+  }
+  if (!shop) {
+    return `<button type="button" class="primary-button small" disabled>${escapeHtml(t('shop.unavailable'))}</button>`;
+  }
+  if (shop.points < price) {
+    return `<button type="button" class="primary-button small" disabled>${escapeHtml(t('shop.pointShopInsufficient'))}</button>`;
+  }
+  return `<button type="button" class="primary-button small" data-point-shop-buy="${escapeHtml(itemKey)}"${badgeId ? ` data-badge-id="${escapeHtml(badgeId)}"` : ''}>${escapeHtml(t('shop.pointShopBuy'))} · ${price} ${escapeHtml(t('shop.pointsUnit'))}</button>`;
+}
+
+function renderPointShop(ctx: ViewContext): string {
+  const { currentAccount, pointShop, pointShopError, t, lang } = ctx;
+  const itemCards = POINT_SHOP_ITEMS.map((item) => {
+    const name = pick(item.name, lang);
+    const description = pick(item.description, lang);
+    let action = '';
+    let extra = '';
+    if (item.key === MAKEUP_CARD_ITEM_KEY) {
+      action = pointShopBuyAction(ctx, item.price, MAKEUP_CARD_ITEM_KEY);
+      const count = pointShop?.makeupCards ?? 0;
+      const missedDates = pointShop?.missedDates ?? [];
+      extra =
+        currentAccount && pointShop
+          ? `<p class="point-shop-inventory">${escapeHtml(t('shop.pointShopInventory', { count }))}</p>
+            ${
+              count > 0
+                ? missedDates.length > 0
+                  ? `<form class="point-shop-use-form" data-form="point-shop-use">
+                    <label for="point-shop-makeup-date">${escapeHtml(t('shop.pointShopMakeupDate'))}</label>
+                    <select id="point-shop-makeup-date" name="date">${missedDates
+                      .map((date) => `<option value="${escapeHtml(date)}">${escapeHtml(date)}</option>`)
+                      .join('')}</select>
+                    <button type="submit" class="primary-button small">${escapeHtml(t('shop.pointShopUseMakeup'))}</button>
+                  </form>`
+                  : `<p class="field-hint">${escapeHtml(t('shop.pointShopNoMissedDates'))}</p>`
+                : ''
+            }`
+          : '';
+    } else if (item.key === HUNT_HINT_ITEM_KEY) {
+      action = `<a class="text-link" href="#/activities">${escapeHtml(t('shop.pointShopGoActivities'))}</a>`;
+    } else if (item.key === TICKET_URGENT_ITEM_KEY) {
+      action = `<a class="text-link" href="#/tickets">${escapeHtml(t('shop.pointShopGoTickets'))}</a>`;
+    }
+    return `<article class="point-shop-card card">
+      <div class="point-shop-card-head">
+        <h3 class="point-shop-name">${escapeHtml(name)}</h3>
+        <span class="shop-price">${item.price} ${escapeHtml(t('shop.pointsUnit'))}</span>
+      </div>
+      <p class="theme-desc">${escapeHtml(description)}</p>
+      ${extra}
+      <div class="point-shop-card-foot">${action}</div>
+    </article>`;
+  }).join('');
+  const badgeCards = POINT_SHOP_BADGES.map((badge) => {
+    const owned = Boolean(pointShop?.badges.includes(badge.id));
+    const action = owned
+      ? `<span class="shop-price">${escapeHtml(t('shop.pointShopOwned'))}</span>`
+      : pointShopBuyAction(ctx, badge.price, BADGE_ITEM_KEY, badge.id);
+    return `<article class="point-shop-card card">
+      <div class="point-shop-card-head">
+        <h3 class="point-shop-name">${escapeHtml(pick(badge.name, lang))}</h3>
+        <span class="shop-price">${badge.price} ${escapeHtml(t('shop.pointsUnit'))}</span>
+      </div>
+      <p class="theme-desc">${escapeHtml(pick(badge.description, lang))}</p>
+      <div class="point-shop-card-foot">${action}</div>
+    </article>`;
+  }).join('');
+  const stateHint = !currentAccount
+    ? `<p class="section-hint">${escapeHtml(t('shop.pointShopLogin'))}</p>`
+    : pointShopError
+      ? `<p class="section-hint">${escapeHtml(t('shop.pointShopUnavailable'))}</p>`
+      : `<p class="section-hint">${escapeHtml(t('shop.pointShopHint'))}</p>`;
+  return `<section class="point-shop" aria-labelledby="point-shop-title">
+    <h2 class="section-title" id="point-shop-title">${escapeHtml(t('shop.pointShopTitle'))}</h2>
+    ${stateHint}
+    <div class="point-shop-grid">${itemCards}</div>
+    <h3 class="settings-subhead-title">${escapeHtml(t('shop.badgesTitle'))}</h3>
+    <p class="section-hint">${escapeHtml(t('shop.badgesHint'))}</p>
+    <div class="point-shop-grid">${badgeCards}</div>
+  </section>`;
 }

@@ -1,4 +1,6 @@
 import { escapeHtml, pick } from '../lib/html';
+import { HUNT_HINT_ITEM_KEY, pointShopItemDef } from '../shared/point-shop';
+import { buildHuntRandomPool, resolveHuntTargetPage } from '../shared/hunts';
 import type { Hunt, HuntTarget } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
 
@@ -80,6 +82,10 @@ export function renderHunts(ctx: ViewContext): ViewResult {
   }
 
   const list = hunts ?? [];
+  const hintItem = pointShopItemDef(HUNT_HINT_ITEM_KEY);
+  const hintPrice = hintItem?.price ?? 0;
+  const hintPool = currentAccount ? buildHuntRandomPool(ctx.content, ctx.themes) : [];
+  const currentUserId = currentAccount?.id ?? currentAccount?.handle ?? '';
   const cards = list
     .map((hunt) => {
       const found = new Set(hunt.foundTargetIds);
@@ -88,9 +94,27 @@ export function renderHunts(ctx: ViewContext): ViewResult {
       const targetHtml = hunt.targets
         .map((target) => {
           const isFound = found.has(target.id);
+          const hinted = Boolean(hunt.hintedTargetIds?.includes(target.id));
+          let hintHtml = '';
+          if (currentAccount && !isFound && !hunt.completed) {
+            if (hinted) {
+              const hintPath = resolveHuntTargetPage(
+                target,
+                hunt.id,
+                currentUserId,
+                hintPool,
+              );
+              if (hintPath) {
+                hintHtml = `<p class="hunt-target-hint">${escapeHtml(t('hunts.hintLabel'))} <a class="text-link" href="${escapeHtml(hintPath)}">${escapeHtml(hintPath)}</a></p>`;
+              }
+            } else {
+              hintHtml = `<button type="button" class="text-link hunt-hint-button" data-hunt-hint data-hunt-id="${escapeHtml(hunt.id)}" data-hunt-target="${escapeHtml(target.id)}">${escapeHtml(t('hunts.hintButton', { points: hintPrice }))}</button>`;
+            }
+          }
           return `<div class="hunt-target${isFound ? ' is-found' : ''}">
             ${huntTargetHtml(target)}
             <span class="hunt-target-state">${escapeHtml(t(isFound ? 'hunts.found' : 'hunts.notFound'))}</span>
+            ${hintHtml}
           </div>`;
         })
         .join('');

@@ -1,6 +1,7 @@
 import { icon } from '../components/icons';
 import { roleLabelKey } from '../i18n';
 import { escapeHtml, pick } from '../lib/html';
+import { pointShopBadgeDef } from '../shared/point-shop';
 import type { Account, IconName } from '../shared/types';
 import type { ViewContext, ViewResult } from './context';
 
@@ -65,6 +66,13 @@ export function renderAccountProfile(account: Account, ctx: ViewContext): ViewRe
     .join('<span class="link-sep" aria-hidden="true">·</span>');
   const bioText = pick(account.bio, lang);
   const roleText = pick(account.role, lang);
+  const badgesHtml = (account.badges ?? [])
+    .map((id) => {
+      const badge = pointShopBadgeDef(id);
+      if (!badge) return '';
+      return `<span class="profile-badge">${escapeHtml(pick(badge.name, lang))}</span>`;
+    })
+    .join('');
   const findMeHtml =
     account.links.length > 0
       ? `<section class="find-me" aria-labelledby="find-me-title">
@@ -82,6 +90,7 @@ export function renderAccountProfile(account: Account, ctx: ViewContext): ViewRe
           <h2 class="profile-name">${escapeHtml(account.name)}<span class="role-badge">${escapeHtml(t(roleLabelKey(account.accessRole)))}</span></h2>
           ${roleText ? `<p class="profile-role">${escapeHtml(roleText)}</p>` : ''}
           ${bioText ? `<p class="profile-bio">${escapeHtml(bioText)}</p>` : ''}
+          ${badgesHtml ? `<div class="profile-badges"><span class="profile-badges-label">${escapeHtml(t('profile.badgesTitle'))}</span>${badgesHtml}</div>` : ''}
         </div>
       </article>
       <div class="stats">${statsHtml}</div>
@@ -92,7 +101,10 @@ export function renderAccountProfile(account: Account, ctx: ViewContext): ViewRe
 /** `#/profile`：当前登录账号的主页入口；没有登录态时显示提示页，不展示任何账号资料。 */
 export function renderMyProfile(ctx: ViewContext): ViewResult {
   if (ctx.currentAccount) {
-    return renderAccountProfile(ctx.currentAccount, ctx);
+    const account =
+      ctx.content.accounts.find((item) => item.handle === ctx.currentAccount?.handle) ??
+      ctx.currentAccount;
+    return renderAccountProfile(account, ctx);
   }
   const { t } = ctx;
   return {

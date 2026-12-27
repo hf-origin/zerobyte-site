@@ -21,6 +21,7 @@ import type {
   PointAdjustment,
   PointLedgerType,
   PointLedgerResponse,
+  PointShopState,
   SetRoleInput,
   SiteContent,
 } from '../shared/types';
@@ -65,6 +66,7 @@ import {
   updateSetting,
 } from './store';
 import { WorkBridgeHost } from './works-bridge';
+import { mountStickmanGame } from '../game';
 
 type FormKind =
   | 'login'
@@ -77,6 +79,7 @@ type FormKind =
   | 'announcement-edit'
   | 'hunt'
   | 'checkin'
+  | 'point-shop-use'
   | 'password'
   | 'points-adjust'
   | 'role'
@@ -157,6 +160,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
 
   let checkinState: CheckinState | null = null;
   let shopState: ShopState | null = null;
+  let pointShop: PointShopState | null = null;
+  let pointShopError = false;
   let tickets: TicketSummary[] | null = null;
   let ticketsError = false;
   let ticket: TicketDetail | null = null;
@@ -175,6 +180,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let inviteCodes: InviteCode[] | null = null;
   let inviteCodesError = false;
   let workBridgeHost: WorkBridgeHost | null = null;
+  let disposeGame: (() => void) | null = null;
   let announcementReads = loadGuestAnnouncementReads();
   let adminTab: AdminTab = 'content';
   let pointLedger: PointLedgerResponse | null = null;
@@ -539,6 +545,22 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function refreshPointShop(): Promise<void> {
+    if (!currentAccount) {
+      pointShop = null;
+      pointShopError = false;
+      return;
+    }
+    try {
+      pointShop = await contentApi.getPointShop();
+      pointShopError = false;
+    } catch (error) {
+      console.warn('Point shop unavailable', error);
+      pointShop = null;
+      pointShopError = true;
+    }
+  }
+
   async function refreshThemes(): Promise<void> {
     try {
       const list = await siteApi.getThemes();
@@ -630,6 +652,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     await Promise.all([
       refreshCheckin(),
       refreshShop(),
+      refreshPointShop(),
       refreshAnnouncementReads(),
       refreshHuntsData(),
     ]);
@@ -652,6 +675,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
   loadNotificationSeenState();
 
   function render(options: { entering?: boolean; focusSetting?: string } = {}): void {
+    if (disposeGame) {
+      disposeGame();
+      disposeGame = null;
+    }
     if (route.name === 'themePreview' && previewTheme) {
       applyPreviewTheme(previewTheme, previewAppearance);
     } else {
@@ -667,6 +694,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       content,
       currentAccount,
       checkin: checkinState,
+      pointShop,
+      pointShopError,
       shop: shopState,
       tickets,
       ticketsError,
@@ -715,6 +744,24 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (route.name === 'workPlay') {
       root.innerHTML = view.html;
       setupWorkBridge();
+      const siteName = content.site.name;
+      document.title =
+        view.title && view.title !== siteName ? `${view.title} · ${siteName}` : siteName;
+      return;
+    }
+
+    if (route.name === 'game') {
+      root.innerHTML = view.html;
+      const mountEl = root.querySelector<HTMLElement>('#sg-root');
+      if (mountEl) {
+        try {
+          disposeGame = mountStickmanGame(mountEl);
+        } catch (error) {
+          console.error('Stickman game failed to start', error);
+          mountEl.innerHTML =
+            '<div class="sg-fallback">霓虹火柴人乱斗加载失败：当前浏览器可能不支持 WebGL。<br /><a href="#/home">返回个人站</a></div>';
+        }
+      }
       const siteName = content.site.name;
       document.title =
         view.title && view.title !== siteName ? `${view.title} · ${siteName}` : siteName;
@@ -920,6 +967,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void loadHomeNotificationData();
       void loadThemeSubmissionsRouteData();
       void loadPromotionsRouteData();
+      void loadPointShopRouteData();
       void loadThemePreviewRouteData();
       void loadMyWorksRouteData();
       void loadWorkReviewsRouteData();
@@ -1038,6 +1086,30 @@ export async function startApp(root: HTMLElement): Promise<void> {
       if (route.name === currentRoute.name) {
         promotions = null;
         promotionsError = true;
+        render({ entering: false });
+      }
+    }
+  }
+
+  async function loadPointShopRouteData(): Promise<void> {
+    if (route.name !== 'shop') return;
+    if (!currentAccount) {
+      pointShop = null;
+      pointShopError = false;
+      return;
+    }
+    try {
+      const state = await contentApi.getPointShop();
+      if (route.name === 'shop') {
+        pointShop = state;
+        pointShopError = false;
+        render({ entering: false });
+      }
+    } catch (error) {
+      console.warn('Point shop unavailable', error);
+      if (route.name === 'shop') {
+        pointShop = null;
+        pointShopError = true;
         render({ entering: false });
       }
     }
@@ -1333,6 +1405,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
             refreshContent(),
             refreshCheckin(),
             refreshShop(),
+            refreshPointShop(),
             refreshAnnouncementReads(),
             refreshHuntsData(),
           ]);
@@ -1368,6 +1441,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
             refreshContent(),
             refreshCheckin(),
             refreshShop(),
+            refreshPointShop(),
             refreshAnnouncementReads(),
             refreshHuntsData(),
           ]);
@@ -1403,6 +1477,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
             refreshContent(),
             refreshCheckin(),
             refreshShop(),
+            refreshPointShop(),
             refreshAnnouncementReads(),
             refreshHuntsData(),
           ]);
@@ -1549,6 +1624,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
             refreshContent(),
             refreshCheckin(),
             refreshShop(),
+            refreshPointShop(),
           ]);
           pointAdjustments = adjustments.adjustments;
           pointAdjustmentsError = false;
@@ -1669,6 +1745,21 @@ export async function startApp(root: HTMLElement): Promise<void> {
               }),
             );
           }
+          break;
+        }
+        case 'point-shop-use': {
+          const date = get('date');
+          if (!date) {
+            showError(t('shop.makeupDateRequired'));
+            restoreButton();
+            break;
+          }
+          const result = await contentApi.useMakeupCard(date);
+          pointShop = result.pointShop;
+          checkinState = result.checkin;
+          if (shopState) shopState = { ...shopState, points: result.points };
+          render({ entering: false });
+          if (getSettings().notifications) showToast(t('shop.makeupUsedSuccess'));
           break;
         }
         case 'role': {
@@ -1812,6 +1903,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
     adminTab = 'content';
     checkinState = null;
     shopState = null;
+    pointShop = null;
+    pointShopError = false;
     tickets = null;
     ticketsError = false;
     ticket = null;
@@ -2073,6 +2166,74 @@ export async function startApp(root: HTMLElement): Promise<void> {
     }
   }
 
+  async function handleHuntHint(button: HTMLButtonElement): Promise<void> {
+    const huntId = button.dataset.huntId ?? '';
+    const targetId = button.dataset.huntTarget ?? '';
+    if (!huntId || !targetId) return;
+    const t = translate.bind(null, getSettings().language);
+    button.disabled = true;
+    try {
+      const result = await contentApi.hintHuntTarget(huntId, targetId);
+      if (hunts) {
+        hunts = hunts.map((hunt) => (hunt.id === result.hunt.id ? result.hunt : hunt));
+      }
+      pointShop = result.pointShop;
+      if (shopState) shopState = { ...shopState, points: result.points };
+      render({ entering: false });
+      if (getSettings().notifications) showToast(t('hunts.hintToast'));
+    } catch (error) {
+      console.error('Hunt hint failed', error);
+      button.disabled = false;
+      showToast(errorMessage(error, t));
+    }
+  }
+
+  async function handlePointShopBuy(button: HTMLButtonElement): Promise<void> {
+    const itemKey = button.dataset.pointShopBuy ?? '';
+    const badgeId = button.dataset.badgeId;
+    if (!itemKey) return;
+    const t = translate.bind(null, getSettings().language);
+    button.disabled = true;
+    try {
+      const result = await contentApi.buyPointShopItem(
+        badgeId ? { itemKey, badgeId } : { itemKey },
+      );
+      pointShop = result.pointShop;
+      if (shopState) shopState = { ...shopState, points: result.points };
+      if (badgeId) await refreshContent();
+      render({ entering: false });
+      if (getSettings().notifications) showToast(t('shop.pointBuySuccess'));
+    } catch (error) {
+      console.error('Point shop purchase failed', error);
+      button.disabled = false;
+      showToast(errorMessage(error, t));
+    }
+  }
+
+  async function handleTicketUrgent(button: HTMLButtonElement): Promise<void> {
+    const ticketId = button.dataset.ticketUrgent ?? '';
+    if (!ticketId) return;
+    const t = translate.bind(null, getSettings().language);
+    button.disabled = true;
+    try {
+      const result = await contentApi.makeTicketUrgent(ticketId);
+      ticket = result.ticket;
+      if (tickets) {
+        tickets = tickets.map((item) =>
+          item.id === result.ticket.id ? { ...item, urgent: true } : item,
+        );
+      }
+      pointShop = result.pointShop;
+      if (shopState) shopState = { ...shopState, points: result.points };
+      render({ entering: false });
+      if (getSettings().notifications) showToast(t('tickets.urgentToast'));
+    } catch (error) {
+      console.error('Ticket urgent failed', error);
+      button.disabled = false;
+      showToast(errorMessage(error, t));
+    }
+  }
+
   async function handleHuntToggle(button: HTMLElement): Promise<void> {
     const id = button.dataset.huntToggle ?? '';
     if (!id) return;
@@ -2164,6 +2325,24 @@ export async function startApp(root: HTMLElement): Promise<void> {
     if (huntFindButton) {
       event.preventDefault();
       void handleHuntFind(huntFindButton);
+      return;
+    }
+    const huntHintButton = target?.closest<HTMLButtonElement>('[data-hunt-hint]');
+    if (huntHintButton) {
+      event.preventDefault();
+      void handleHuntHint(huntHintButton);
+      return;
+    }
+    const pointShopBuy = target?.closest<HTMLButtonElement>('[data-point-shop-buy]');
+    if (pointShopBuy) {
+      event.preventDefault();
+      void handlePointShopBuy(pointShopBuy);
+      return;
+    }
+    const ticketUrgentButton = target?.closest<HTMLButtonElement>('[data-ticket-urgent]');
+    if (ticketUrgentButton) {
+      event.preventDefault();
+      void handleTicketUrgent(ticketUrgentButton);
       return;
     }
     const huntToggleButton = target?.closest<HTMLElement>('[data-hunt-toggle]');
@@ -2465,6 +2644,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     void loadHomeNotificationData();
     void loadThemeSubmissionsRouteData();
     void loadPromotionsRouteData();
+    void loadPointShopRouteData();
     void loadThemePreviewRouteData();
     void loadMyWorksRouteData();
     void loadWorkReviewsRouteData();
@@ -2480,6 +2660,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   void loadHomeNotificationData();
   void loadThemeSubmissionsRouteData();
   void loadPromotionsRouteData();
+    void loadPointShopRouteData();
   void loadThemePreviewRouteData();
   void loadMyWorksRouteData();
   void loadWorkReviewsRouteData();
@@ -2551,6 +2732,7 @@ const POINT_TYPE_MESSAGE_KEYS: Record<PointLedgerType, MessageKey> = {
   work_points: 'points.types.work_points',
   admin_adjustment: 'points.types.admin_adjustment',
   activity_reward: 'points.types.activity_reward',
+  point_shop_purchase: 'points.types.point_shop_purchase',
 };
 
 const TICKET_STATUS_MESSAGE_KEYS: Record<TicketStatus, MessageKey> = {

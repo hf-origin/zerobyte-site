@@ -11,6 +11,7 @@ const TYPE_LABEL_KEYS: Record<PointLedgerType, MessageKey> = {
   work_points: 'points.types.work_points',
   admin_adjustment: 'points.types.admin_adjustment',
   activity_reward: 'points.types.activity_reward',
+  point_shop_purchase: 'points.types.point_shop_purchase',
 };
 
 export function renderPoints(ctx: ViewContext): ViewResult {

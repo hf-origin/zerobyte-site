@@ -500,6 +500,78 @@
   border-color: var(--accent);
 }
 
+.point-shop {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 34px;
+}
+
+.point-shop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 14px;
+}
+
+.point-shop-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+}
+
+.point-shop-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.point-shop-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.point-shop-card-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.point-shop-inventory {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: 12px;
+}
+
+.point-shop-use-form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.point-shop-use-form label {
+  width: 100%;
+  color: var(--text-sub);
+  font-size: 12px;
+}
+
+.point-shop-use-form select {
+  flex: 1;
+  min-width: 120px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+}
+
 .checkin-panel {
   display: flex;
   flex-direction: column;
@@ -1026,6 +1098,29 @@
   color: var(--text-muted);
   font-size: 14px;
   line-height: 1.7;
+}
+
+.profile-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.profile-badges-label {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.profile-badge {
+  padding: 2px 9px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
 }
 
 .stats {
@@ -1601,6 +1696,23 @@ a.profile-link:hover {
 .hunt-target-state {
   color: var(--text-muted);
   font-size: 11px;
+}
+
+.hunt-target-hint {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.hunt-hint-button {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 11px;
+  cursor: pointer;
 }
 
 .hunt-target.is-found .hunt-target-state {

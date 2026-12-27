@@ -358,6 +358,8 @@ export interface Account {
   role: Localized;
   bio: Localized;
   links: AccountLink[];
+  /** 已购买的积分商店个人主页徽章 id */
+  badges?: string[];
 }
 
 export interface SiteMeta {
@@ -492,7 +494,8 @@ export type PointLedgerType =
   | 'theme_purchase'
   | 'work_points'
   | 'admin_adjustment'
-  | 'activity_reward';
+  | 'activity_reward'
+  | 'point_shop_purchase';
 
 export interface PointLedgerEntry {
   id: string;
@@ -555,6 +558,8 @@ export interface Hunt {
   endsAt?: string;
   targets: HuntTarget[];
   foundTargetIds: string[];
+  /** 当前用户已购买提示的目标 id（仅登录用户） */
+  hintedTargetIds?: string[];
   completed: boolean;
   completedAt?: string;
   /** 仅管理端返回：完成人数 */
@@ -590,6 +595,20 @@ export interface HuntFindResponse {
   newlyCompleted: boolean;
 }
 
+/** 积分商店权益状态。 */
+export interface PointShopState {
+  /** 未使用的补签卡数量 */
+  makeupCards: number;
+  /** 已购买的主页徽章 id */
+  badges: string[];
+  /** 已购买提示的目标 id */
+  hintedTargetIds: string[];
+  /** 已加急的本人工单 id */
+  urgentTicketIds: string[];
+  /** 最近 7 天内可补签的缺失日期（YYYY-MM-DD） */
+  missedDates: string[];
+}
+
 /** 积分商店状态：points 为可用积分（已获得减去已消费）。 */
 export interface ShopState {
   points: number;
@@ -599,6 +618,32 @@ export interface ShopState {
 
 export interface ShopResponse {
   shop: ShopState;
+}
+
+export interface PointShopResponse {
+  pointShop: PointShopState;
+}
+
+export interface PointShopPurchaseResponse {
+  pointShop: PointShopState;
+  points: number;
+}
+
+export interface PointShopUseResponse extends PointShopPurchaseResponse {
+  checkin: CheckinState;
+}
+
+export interface HuntHintResponse extends PointShopPurchaseResponse {
+  hunt: Hunt;
+}
+
+export interface TicketUrgentResponse extends PointShopPurchaseResponse {
+  ticket: TicketDetail;
+}
+
+export interface BuyPointShopItemInput {
+  itemKey: string;
+  badgeId?: string;
 }
 
 export interface CreateAnnouncementInput {
@@ -648,6 +693,8 @@ export interface TicketSummary {
   category: TicketCategory;
   status: TicketStatus;
   replies: number;
+  /** 是否已加急 */
+  urgent?: boolean;
   createdAt: string;
   updatedAt: string;
 }

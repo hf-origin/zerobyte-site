@@ -7,6 +7,17 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-27-point-shop',
+    kind: 'update',
+    title: { zh: '积分商店上线：补签卡、找一找提示、工单加急与主页徽章', en: 'Points shop is live: check-in make-up cards, hunt hints, ticket priority and profile badges' },
+    body: {
+      zh: '商店页新增「积分商店」，让积分有更多消费途径：补签卡（20 积分，补签最近 7 天内漏签日期）、找一找提示卡（10 积分/次，在活动页对未找到的目标显示所在页面）、工单加急（20 积分，管理员列表优先显示）和个人主页徽章（20–60 积分，购买后永久展示在主页）。积分商店消费会写入积分流水并计入积分变更通知。',
+      en: 'The shop now has a Points Shop with more ways to spend points: check-in make-up cards (20 points, make up a missed date within the last 7 days), hunt hint cards (10 points per use, reveal an unfound target page in Activities), ticket priority (20 points, urgent tickets appear first for admins) and profile badges (20–60 points, permanently displayed on your profile). Points shop purchases appear in the points ledger and points notifications.',
+    },
+    author: 'system',
+    createdAt: '2026-12-27T12:24:00.000Z',
+  },
+  {
     id: 'update-2026-12-26-activities-notifications',
     kind: 'update',
     title: {

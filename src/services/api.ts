@@ -14,6 +14,7 @@ import type {
   CreateAnnouncementInput,
   AnnouncementPinInput,
   AnnouncementReadsResponse,
+  BuyPointShopItemInput,
   CreateDiscussionInput,
   CreateHuntInput,
   CreateInviteCodeInput,
@@ -30,12 +31,17 @@ import type {
   InviteCodeListResponse,
   Hunt,
   HuntFindResponse,
+  HuntHintResponse,
   HuntListResponse,
   InviteCodeResponse,
   LoginInput,
   MeResponse,
   PointAdjustmentListResponse,
   PointLedgerResponse,
+  PointShopPurchaseResponse,
+  PointShopResponse,
+  PointShopState,
+  PointShopUseResponse,
   RegisterInput,
   ReplyResponse,
   ReviewThemeSubmissionInput,
@@ -60,6 +66,7 @@ import type {
   TicketReply,
   TicketReplyResponse,
   TicketSummary,
+  TicketUrgentResponse,
   UpdateTicketStatusInput,
   UpdateWorkInput,
   Work,
@@ -72,6 +79,7 @@ import type {
   WorkSaveResponse,
 } from '../shared/types';
 import { builtinThemeCatalog } from '../shared/themes';
+import { MAKEUP_CARD_ITEM_KEY } from '../shared/point-shop';
 
 /** API 调用错误；`code === 'offline'` 表示当前为离线静态模式。 */
 export class ApiError extends Error {
@@ -182,6 +190,10 @@ export interface ContentApi {
   setHuntActive(id: string, input: { active: boolean }): Promise<void>;
   deleteHunt(id: string): Promise<void>;
   findHuntTarget(huntId: string, targetId: string): Promise<HuntFindResponse>;
+  hintHuntTarget(huntId: string, targetId: string): Promise<HuntHintResponse>;
+  getPointShop(): Promise<PointShopState>;
+  buyPointShopItem(input: BuyPointShopItemInput): Promise<PointShopPurchaseResponse>;
+  useMakeupCard(date: string): Promise<PointShopUseResponse>;
   getShop(): Promise<ShopState>;
   redeemTheme(themeId: ThemeId): Promise<ShopState>;
   getThemeSubmissions(scope: 'mine' | 'all'): Promise<ThemeSubmission[]>;
@@ -196,6 +208,7 @@ export interface ContentApi {
   createTicket(input: CreateTicketInput): Promise<TicketDetail>;
   createTicketReply(ticketId: string, input: CreateTicketReplyInput): Promise<TicketReply>;
   updateTicketStatus(ticketId: string, input: UpdateTicketStatusInput): Promise<TicketDetail>;
+  makeTicketUrgent(ticketId: string): Promise<TicketUrgentResponse>;
   setRole(handle: string, input: SetRoleInput): Promise<Account>;
   deleteWork(id: string): Promise<void>;
   deleteDiscussion(id: string): Promise<void>;
@@ -379,6 +392,22 @@ export class StaticContentApi implements ContentApi {
     return Promise.reject(offlineError());
   }
 
+  hintHuntTarget(_huntId: string, _targetId: string): Promise<HuntHintResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  getPointShop(): Promise<PointShopState> {
+    return Promise.reject(offlineError());
+  }
+
+  buyPointShopItem(_input: BuyPointShopItemInput): Promise<PointShopPurchaseResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  useMakeupCard(_date: string): Promise<PointShopUseResponse> {
+    return Promise.reject(offlineError());
+  }
+
   getShop(): Promise<ShopState> {
     return Promise.reject(offlineError());
   }
@@ -435,6 +464,10 @@ export class StaticContentApi implements ContentApi {
   }
 
   updateTicketStatus(_ticketId: string, _input: UpdateTicketStatusInput): Promise<TicketDetail> {
+    return Promise.reject(offlineError());
+  }
+
+  makeTicketUrgent(_ticketId: string): Promise<TicketUrgentResponse> {
     return Promise.reject(offlineError());
   }
 
@@ -880,6 +913,42 @@ export class HttpContentApi implements ContentApi {
     return payload;
   }
 
+  async hintHuntTarget(huntId: string, targetId: string): Promise<HuntHintResponse> {
+    const payload = await requestJson<HuntHintResponse>(
+      this.baseUrl,
+      `/api/hunts/${encodeURIComponent(huntId)}/targets/${encodeURIComponent(targetId)}/hint`,
+      { method: 'POST' },
+    );
+    if (!payload?.hunt || !payload.pointShop) throw new ApiError(500, '活动响应异常');
+    return payload;
+  }
+
+  async getPointShop(): Promise<PointShopState> {
+    const payload = await requestJson<PointShopResponse>(this.baseUrl, '/api/points-shop');
+    if (!payload?.pointShop) throw new ApiError(500, '积分商店响应异常');
+    return payload.pointShop;
+  }
+
+  async buyPointShopItem(input: BuyPointShopItemInput): Promise<PointShopPurchaseResponse> {
+    const payload = await requestJson<PointShopPurchaseResponse>(
+      this.baseUrl,
+      '/api/points-shop/buy',
+      { method: 'POST', body: JSON.stringify(input) },
+    );
+    if (!payload?.pointShop) throw new ApiError(500, '积分商店响应异常');
+    return payload;
+  }
+
+  async useMakeupCard(date: string): Promise<PointShopUseResponse> {
+    const payload = await requestJson<PointShopUseResponse>(
+      this.baseUrl,
+      '/api/points-shop/use',
+      { method: 'POST', body: JSON.stringify({ itemKey: MAKEUP_CARD_ITEM_KEY, date }) },
+    );
+    if (!payload?.pointShop || !payload.checkin) throw new ApiError(500, '积分商店响应异常');
+    return payload;
+  }
+
   async getShop(): Promise<ShopState> {
     const payload = await requestJson<ShopResponse>(this.baseUrl, '/api/shop');
     if (!payload?.shop) throw new ApiError(500, '商店响应异常');
@@ -1009,6 +1078,16 @@ export class HttpContentApi implements ContentApi {
     );
     if (!payload?.ticket) throw new ApiError(500, '工单响应异常');
     return payload.ticket;
+  }
+
+  async makeTicketUrgent(ticketId: string): Promise<TicketUrgentResponse> {
+    const payload = await requestJson<TicketUrgentResponse>(
+      this.baseUrl,
+      `/api/tickets/${encodeURIComponent(ticketId)}/urgent`,
+      { method: 'POST' },
+    );
+    if (!payload?.ticket || !payload.pointShop) throw new ApiError(500, '工单响应异常');
+    return payload;
   }
 
   async setRole(handle: string, input: SetRoleInput): Promise<Account> {
