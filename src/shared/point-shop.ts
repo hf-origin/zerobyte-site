@@ -2,7 +2,7 @@ import type { Localized } from './types';
 
 /** 库存型商品：购买后得到补签卡，可在最近 7 天漏签日期中使用。 */
 export const MAKEUP_CARD_ITEM_KEY = 'makeup_card';
-/** 找一找提示卡：在活动页对某个尚未找到的目标使用，显示目标所在页面。 */
+/** 活动提示卡：在活动页对某个尚未找到的目标使用，显示目标所在页面。 */
 export const HUNT_HINT_ITEM_KEY = 'hunt_hint';
 /** 工单加急：为自己的待处理工单加急，管理员列表优先显示。 */
 export const TICKET_URGENT_ITEM_KEY = 'ticket_urgent';
@@ -35,7 +35,7 @@ export const POINT_SHOP_ITEMS: readonly PointShopItemDef[] = [
   },
   {
     key: HUNT_HINT_ITEM_KEY,
-    name: { zh: '找一找提示卡', en: 'Hunt hint card' },
+    name: { zh: '活动提示卡', en: 'Hunt hint card' },
     description: {
       zh: '在活动页对某个尚未找到的目标使用，显示该目标当前所在的页面（页面内具体位置仍需自己寻找）。',
       en: 'Use it on an unfound target in an activity to reveal which page the target is currently on (you still need to find its position on that page).',
