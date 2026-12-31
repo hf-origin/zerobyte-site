@@ -15,6 +15,8 @@ import type {
   PointAdjustment,
   PointLedgerEntry,
   PointShopState,
+  NewyearState,
+  NewyearWish,
   PromotionScope,
   ShopPromotion,
   ShopState,
@@ -45,6 +47,11 @@ import {
   checkinMilestoneReward,
   nextCheckinMilestone,
 } from '../../src/shared/checkin';
+import {
+  NEWYEAR_EVENT_END_MS,
+  NEWYEAR_EVENT_START_MS,
+  NEWYEAR_WISH_MAX_LENGTH,
+} from '../../src/shared/newyear';
 import {
   isValidHuntPlacement,
   isSpecificWorkPage,
@@ -3739,6 +3746,89 @@ async function handleDelistThemeSubmission(
   return jsonResponse(request, env, { submission });
 }
 
+interface NewyearWishRow {
+  body: string;
+  created_at: string;
+  updated_at: string;
+  author: string;
+  name: string;
+}
+
+function mapNewyearWish(row: NewyearWishRow): NewyearWish {
+  return {
+    author: row.author,
+    name: row.name || row.author,
+    body: row.body,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  };
+}
+
+async function buildNewyearState(
+  env: Env,
+  userId: string | null,
+): Promise<NewyearState> {
+  const wishSelect = `SELECT w.body, w.created_at, w.updated_at,
+      u.handle AS author, u.name AS name
+    FROM newyear_wishes w JOIN users u ON u.id = w.user_id`;
+  const [wishesResult, totalRow, myRow] = await Promise.all([
+    env.DB.prepare(`${wishSelect} ORDER BY w.updated_at DESC LIMIT 60`).all<NewyearWishRow>(),
+    env.DB.prepare('SELECT COUNT(*) AS n FROM newyear_wishes').first<{ n: number }>(),
+    userId
+      ? env.DB.prepare(`${wishSelect} WHERE w.user_id = ?`)
+          .bind(userId)
+          .first<NewyearWishRow>()
+      : Promise.resolve(null),
+  ]);
+  return {
+    wishes: (wishesResult.results ?? []).map(mapNewyearWish),
+    total: Number(totalRow?.n ?? 0),
+    myWish: myRow ? mapNewyearWish(myRow) : null,
+    now: new Date().toISOString(),
+  };
+}
+
+async function handleGetNewyear(request: Request, env: Env): Promise<Response> {
+  if (request.method !== 'GET') return methodNotAllowed(request, env);
+  const user = await getSessionUser(env, request);
+  const state = await buildNewyearState(env, user?.id ?? null);
+  return jsonResponse(request, env, { state });
+}
+
+async function handleSubmitNewyearWish(request: Request, env: Env): Promise<Response> {
+  const user = await getSessionUser(env, request);
+  if (!user) return errorResponse(request, env, 401, '请先登录');
+  const nowMs = Date.now();
+  if (nowMs < NEWYEAR_EVENT_START_MS) {
+    return errorResponse(request, env, 400, '跨年活动尚未开始');
+  }
+  if (nowMs > NEWYEAR_EVENT_END_MS) {
+    return errorResponse(request, env, 400, '跨年活动已结束');
+  }
+  const body = await readJson(request);
+  if (!body) return errorResponse(request, env, 400, '请求格式错误');
+  const content = typeof body.body === 'string' ? body.body.trim() : '';
+  if (!content) return errorResponse(request, env, 400, '请填写你的跨年愿望');
+  if (content.length > NEWYEAR_WISH_MAX_LENGTH) {
+    return errorResponse(
+      request,
+      env,
+      400,
+      `愿望最长 ${NEWYEAR_WISH_MAX_LENGTH} 个字符`,
+    );
+  }
+  const now = new Date(nowMs).toISOString();
+  await env.DB.prepare(
+    `INSERT INTO newyear_wishes (user_id, body, created_at, updated_at)
+     VALUES (?, ?, ?, ?)
+     ON CONFLICT(user_id) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at`,
+  )
+    .bind(user.id, content, now, now)
+    .run();
+  const state = await buildNewyearState(env, user.id);
+  return jsonResponse(request, env, { state }, 201);
+}
+
 async function handleGetCheckin(request: Request, env: Env): Promise<Response> {
   const user = await getSessionUser(env, request);
   if (!user) return errorResponse(request, env, 401, '请先登录');
@@ -3864,6 +3954,16 @@ export default {
       if (pathname === '/api/health') {
         if (method !== 'GET') return methodNotAllowed(request, env);
         return jsonResponse(request, env, { ok: true });
+      }
+
+      if (pathname === '/api/newyear') {
+        if (method !== 'GET') return methodNotAllowed(request, env);
+        return handleGetNewyear(request, env);
+      }
+
+      if (pathname === '/api/newyear/wishes') {
+        if (method !== 'POST') return methodNotAllowed(request, env);
+        return handleSubmitNewyearWish(request, env);
       }
 
       if (pathname === '/api/site') {

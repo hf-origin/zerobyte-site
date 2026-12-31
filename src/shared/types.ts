@@ -200,6 +200,25 @@ export interface AnnouncementLink {
   label?: Localized;
 }
 
+export interface NewyearWish {
+  author: string;
+  name: string;
+  body: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface NewyearState {
+  wishes: NewyearWish[];
+  total: number;
+  myWish: NewyearWish | null;
+  now: string;
+}
+
+export interface NewyearResponse {
+  state: NewyearState;
+}
+
 export type HomeNotificationKind =
   | 'announcement'
   | 'checkin'

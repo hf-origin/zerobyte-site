@@ -4,6 +4,7 @@ import type {
   Account,
   CheckinState,
   HomeNotification,
+  NewyearState,
   Hunt,
   InviteCode,
   Lang,
@@ -70,6 +71,8 @@ export interface ViewContext {
   /** 积分商店权益状态；未登录或服务不可用时为 null。 */
   pointShop: PointShopState | null;
   pointShopError: boolean;
+  newyear: NewyearState | null;
+  newyearError: boolean;
   /** 管理页当前分类标签 */
   adminTab: AdminTab;
   /** 当前账号积分流水；未加载或不可用时为 null。 */

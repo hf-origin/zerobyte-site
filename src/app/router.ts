@@ -38,6 +38,7 @@ export type Route =
   | { name: 'admin' }
   | { name: 'login' }
   | { name: 'register' }
+  | { name: 'newyear' }
   | { name: 'workNew' }
   | { name: 'discussionNew' }
   | { name: 'notFound' };
@@ -110,6 +111,8 @@ export function parseRoute(hash: string): Route {
       return id ? { name: 'notFound' } : { name: 'login' };
     case 'register':
       return id ? { name: 'notFound' } : { name: 'register' };
+    case 'newyear':
+      return id ? { name: 'notFound' } : { name: 'newyear' };
     case 'admin':
       return id ? { name: 'notFound' } : { name: 'admin' };
     case 'shop':

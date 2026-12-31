@@ -22,11 +22,14 @@ import type {
   PointLedgerType,
   PointLedgerResponse,
   PointShopState,
+  NewyearState,
   SetRoleInput,
   SiteContent,
 } from '../shared/types';
 import { builtinThemeCatalog } from '../shared/themes';
 import { compareAnnouncementsForDisplay, withAnnouncementNumbers } from '../shared/announcements';
+import { NEWYEAR_WISH_MAX_LENGTH } from '../shared/newyear';
+import { startNewyearEffects } from './newyear-effects';
 import type {
   ShopState,
   ShopPromotion,
@@ -79,6 +82,7 @@ type FormKind =
   | 'hunt'
   | 'checkin'
   | 'point-shop-use'
+  | 'newyear-wish'
   | 'password'
   | 'points-adjust'
   | 'role'
@@ -189,6 +193,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
   let huntsError = false;
   let adminHunts: Hunt[] | null = null;
   let adminHuntsError = false;
+  let newyear: NewyearState | null = null;
+  let newyearError = false;
+  let stopNewyearEffects: (() => void) | null = null;
   let notifications: HomeNotification[] = [];
   let notificationSeen: NotificationSeenState = createNotificationSeenState();
   let notificationSeenKey = '';
@@ -673,6 +680,10 @@ export async function startApp(root: HTMLElement): Promise<void> {
   loadNotificationSeenState();
 
   function render(options: { entering?: boolean; focusSetting?: string } = {}): void {
+    if (stopNewyearEffects) {
+      stopNewyearEffects();
+      stopNewyearEffects = null;
+    }
     if (route.name === 'themePreview' && previewTheme) {
       applyPreviewTheme(previewTheme, previewAppearance);
     } else {
@@ -720,6 +731,8 @@ export async function startApp(root: HTMLElement): Promise<void> {
       huntsError,
       adminHunts,
       adminHuntsError,
+      newyear,
+      newyearError,
       settings,
       lang,
       t,
@@ -755,6 +768,9 @@ export async function startApp(root: HTMLElement): Promise<void> {
     setupWorkBridge();
     applyAdminListControls();
     applyHuntMarkers();
+    if (route.name === 'newyear') {
+      stopNewyearEffects = startNewyearEffects(root);
+    }
     const siteName = content.site.name;
     document.title = view.title && view.title !== siteName ? `${view.title} · ${siteName}` : siteName;
 
@@ -944,6 +960,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
       void loadThemeSubmissionsRouteData();
       void loadPromotionsRouteData();
       void loadPointShopRouteData();
+      void loadNewyearRouteData();
       void loadThemePreviewRouteData();
       void loadMyWorksRouteData();
       void loadWorkReviewsRouteData();
@@ -1062,6 +1079,28 @@ export async function startApp(root: HTMLElement): Promise<void> {
       if (route.name === currentRoute.name) {
         promotions = null;
         promotionsError = true;
+        render({ entering: false });
+      }
+    }
+  }
+
+  async function loadNewyearRouteData(): Promise<void> {
+    if (route.name !== 'newyear') return;
+    newyear = null;
+    newyearError = false;
+    render({ entering: false });
+    try {
+      const state = await contentApi.getNewyearState();
+      if (route.name === 'newyear') {
+        newyear = state;
+        newyearError = false;
+        render({ entering: false });
+      }
+    } catch (error) {
+      console.warn('Newyear event unavailable', error);
+      if (route.name === 'newyear') {
+        newyear = null;
+        newyearError = true;
         render({ entering: false });
       }
     }
@@ -1753,6 +1792,25 @@ export async function startApp(root: HTMLElement): Promise<void> {
           if (shopState) shopState = { ...shopState, points: result.points };
           render({ entering: false });
           if (getSettings().notifications) showToast(t('shop.makeupUsedSuccess'));
+          break;
+        }
+        case 'newyear-wish': {
+          const body = raw('body').trim();
+          if (!body) {
+            showError(t('newyear.wishRequired'));
+            restoreButton();
+            break;
+          }
+          if (body.length > NEWYEAR_WISH_MAX_LENGTH) {
+            showError(t('newyear.wishTooLong', { max: NEWYEAR_WISH_MAX_LENGTH }));
+            restoreButton();
+            break;
+          }
+          const state = await contentApi.submitNewyearWish(body);
+          newyear = state;
+          newyearError = false;
+          render({ entering: false });
+          if (getSettings().notifications) showToast(t('newyear.wishSuccess'));
           break;
         }
         case 'role': {
@@ -2639,6 +2697,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
     void loadThemeSubmissionsRouteData();
     void loadPromotionsRouteData();
     void loadPointShopRouteData();
+    void loadNewyearRouteData();
     void loadThemePreviewRouteData();
     void loadMyWorksRouteData();
     void loadWorkReviewsRouteData();
@@ -2655,6 +2714,7 @@ export async function startApp(root: HTMLElement): Promise<void> {
   void loadThemeSubmissionsRouteData();
   void loadPromotionsRouteData();
     void loadPointShopRouteData();
+    void loadNewyearRouteData();
   void loadThemePreviewRouteData();
   void loadMyWorksRouteData();
   void loadWorkReviewsRouteData();

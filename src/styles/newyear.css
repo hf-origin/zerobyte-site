@@ -1,0 +1,362 @@
+/* 2027 跨年活动 */
+.newyear-page {
+  --accent: #ffcf70;
+  --on-accent: #3a1c00;
+  --accent-soft: rgba(255, 207, 112, 0.16);
+  --accent-softer: rgba(255, 207, 112, 0.08);
+  --text: #f9f2e2;
+  --text-sub: #c9c0d8;
+  --text-muted: #9c94b5;
+  --border: rgba(255, 255, 255, 0.14);
+  --surface: rgba(15, 19, 42, 0.84);
+  --bg: #070a1b;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  overflow: hidden;
+  padding: 28px;
+  border: 1px solid rgba(255, 207, 112, 0.22);
+  border-radius: 24px;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(255, 110, 140, 0.18), transparent 45%),
+    radial-gradient(circle at 85% 20%, rgba(110, 150, 255, 0.16), transparent 40%),
+    #070a1b;
+  color: var(--text);
+}
+
+.newyear-fireworks {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.newyear-hero {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 30px 12px 18px;
+  text-align: center;
+}
+
+.newyear-eyebrow {
+  margin: 0;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.28em;
+}
+
+.newyear-title {
+  margin: 0;
+  color: #fff6dc;
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', serif;
+  font-size: clamp(32px, 5vw, 52px);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-shadow: 0 2px 26px rgba(255, 180, 80, 0.32);
+}
+
+.newyear-sub {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: 14px;
+}
+
+.newyear-phase {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+
+.newyear-page[data-phase='before'] .newyear-phase-after,
+.newyear-page[data-phase='before'] .newyear-phase-ended,
+.newyear-page[data-phase='after'] .newyear-phase-before,
+.newyear-page[data-phase='after'] .newyear-phase-ended,
+.newyear-page[data-phase='ended'] .newyear-phase-before,
+.newyear-page[data-phase='ended'] .newyear-phase-after {
+  display: none;
+}
+
+.newyear-countdown-label {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: 13px;
+}
+
+.newyear-countdown {
+  display: flex;
+  align-items: stretch;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.newyear-time {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 78px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 207, 112, 0.28);
+  border-radius: 14px;
+  background: rgba(10, 14, 34, 0.68);
+  backdrop-filter: blur(6px);
+}
+
+.newyear-time strong {
+  color: #fff3cf;
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: 32px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.newyear-time span {
+  margin-top: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.newyear-celebrate {
+  margin: 0;
+  color: #fff3cf;
+  font-family: Georgia, 'Songti SC', 'Noto Serif SC', serif;
+  font-size: clamp(24px, 3.4vw, 36px);
+  font-weight: 700;
+  text-shadow: 0 2px 24px rgba(255, 180, 80, 0.38);
+}
+
+.newyear-hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.newyear-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.newyear-wishes {
+  position: relative;
+  z-index: 1;
+  background: var(--surface);
+  border-color: var(--border);
+  backdrop-filter: blur(8px);
+}
+
+.newyear-wishes-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.newyear-wishes .section-title {
+  margin: 0 0 4px;
+  color: var(--text);
+}
+
+.newyear-wishes .section-hint,
+.newyear-wishes .field-hint {
+  color: var(--text-muted);
+}
+
+.newyear-wish-count {
+  flex: 0 0 auto;
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 207, 112, 0.3);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.newyear-wish-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.newyear-page[data-phase='ended'] .newyear-wish-form {
+  display: none;
+}
+
+.newyear-wish-form label {
+  color: var(--text-sub);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.newyear-wish-form textarea {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+.newyear-wish-form .form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.newyear-wish-login {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+  padding-bottom: 16px;
+  border-bottom: 1px dashed var(--border);
+}
+
+.newyear-wish-login p {
+  margin: 0;
+  color: var(--text-sub);
+  font-size: 13px;
+}
+
+.newyear-wish-login-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.newyear-wish-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 10px;
+}
+
+.newyear-wish {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.newyear-wish.is-mine {
+  border-color: rgba(255, 207, 112, 0.55);
+  background: rgba(255, 207, 112, 0.07);
+}
+
+.newyear-wish-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.newyear-wish-meta .text-link {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.newyear-wish-handle,
+.newyear-wish-meta time {
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.newyear-wish-meta time {
+  margin-left: auto;
+}
+
+.newyear-wish-text {
+  margin: 0;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.newyear-wish-empty {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 13px;
+}
+
+.newyear-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  max-width: 860px;
+  margin: 14px 0 4px;
+  padding: 18px 20px;
+  border: 1px solid rgba(255, 207, 112, 0.32);
+  border-radius: 16px;
+  background:
+    radial-gradient(circle at 85% 20%, rgba(255, 170, 100, 0.22), transparent 45%),
+    linear-gradient(135deg, rgba(26, 20, 52, 0.96), rgba(8, 12, 34, 0.96));
+  color: #f9f2e2;
+  text-decoration: none;
+}
+
+.newyear-banner h2 {
+  margin: 0 0 4px;
+  color: #fff3cf;
+  font-family: Georgia, 'Songti SC', serif;
+  font-size: 18px;
+}
+
+.newyear-banner p {
+  margin: 0;
+  color: #c9c0d8;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.newyear-banner .newyear-banner-eyebrow {
+  color: #ffcf70;
+  font-size: 10px;
+  letter-spacing: 0.2em;
+}
+
+@media (max-width: 640px) {
+  .newyear-page {
+    padding: 16px;
+    border-radius: 18px;
+  }
+
+  .newyear-time {
+    min-width: 62px;
+    padding: 10px;
+  }
+
+  .newyear-time strong {
+    font-size: 24px;
+  }
+}

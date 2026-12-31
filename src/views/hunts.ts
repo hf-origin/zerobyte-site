@@ -74,10 +74,18 @@ export function renderHunts(ctx: ViewContext): ViewResult {
   const head = `<div class="page-head">
       <h1 class="page-title">${escapeHtml(t('hunts.title'))}</h1>
     </div>`;
+  const newyearBanner = `<a class="newyear-banner" href="#/newyear">
+    <div>
+      <p class="newyear-banner-eyebrow">2026 → 2027</p>
+      <h2>${escapeHtml(t('newyear.bannerTitle'))}</h2>
+      <p>${escapeHtml(t('newyear.bannerText'))}</p>
+    </div>
+    <span class="primary-button small">${escapeHtml(t('newyear.bannerCta'))}</span>
+  </a>`;
   if (huntsError && !hunts) {
     return {
       title: t('hunts.title'),
-      html: `${head}<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.unavailable'))}</p></div>${renderActivityPromotions(ctx)}`,
+      html: `${head}${newyearBanner}<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.unavailable'))}</p></div>${renderActivityPromotions(ctx)}`,
     };
   }
 
@@ -161,6 +169,7 @@ export function renderHunts(ctx: ViewContext): ViewResult {
   return {
     title: t('hunts.title'),
     html: `${head}
+      ${newyearBanner}
       <p class="section-hint">${escapeHtml(t('hunts.pageHint'))}</p>
       ${cards ? `<div class="hunt-list">${cards}</div>` : `<div class="admin-list card"><p class="admin-empty">${escapeHtml(t('hunts.empty'))}</p></div>`}
       ${renderActivityPromotions(ctx)}`,

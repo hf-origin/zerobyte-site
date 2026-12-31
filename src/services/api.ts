@@ -36,6 +36,8 @@ import type {
   InviteCodeResponse,
   LoginInput,
   MeResponse,
+  NewyearResponse,
+  NewyearState,
   PointAdjustmentListResponse,
   PointLedgerResponse,
   PointShopPurchaseResponse,
@@ -181,6 +183,8 @@ export interface ContentApi {
   markAnnouncementRead(id: string): Promise<void>;
   getCheckin(): Promise<CheckinState>;
   checkIn(): Promise<CheckinResponse>;
+  getNewyearState(): Promise<NewyearState>;
+  submitNewyearWish(body: string): Promise<NewyearState>;
   getPointLedger(): Promise<PointLedgerResponse>;
   getPointAdjustments(): Promise<PointAdjustmentListResponse>;
   adjustPoints(input: AdjustPointsInput): Promise<AdjustPointsResponse>;
@@ -353,6 +357,14 @@ export class StaticContentApi implements ContentApi {
   }
 
   checkIn(): Promise<CheckinResponse> {
+    return Promise.reject(offlineError());
+  }
+
+  getNewyearState(): Promise<NewyearState> {
+    return Promise.reject(offlineError());
+  }
+
+  submitNewyearWish(_body: string): Promise<NewyearState> {
     return Promise.reject(offlineError());
   }
 
@@ -839,6 +851,21 @@ export class HttpContentApi implements ContentApi {
     });
     if (!payload?.checkin) throw new ApiError(500, '签到响应异常');
     return payload;
+  }
+
+  async getNewyearState(): Promise<NewyearState> {
+    const payload = await requestJson<NewyearResponse>(this.baseUrl, '/api/newyear');
+    if (!payload?.state) throw new ApiError(500, '跨年活动响应异常');
+    return payload.state;
+  }
+
+  async submitNewyearWish(body: string): Promise<NewyearState> {
+    const payload = await requestJson<NewyearResponse>(this.baseUrl, '/api/newyear/wishes', {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    });
+    if (!payload?.state) throw new ApiError(500, '跨年活动响应异常');
+    return payload.state;
   }
 
   async getPointLedger(): Promise<PointLedgerResponse> {

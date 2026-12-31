@@ -7,6 +7,18 @@ import type { Announcement } from '../shared/types';
  */
 export const siteUpdates: Announcement[] = [
   {
+    id: 'update-2026-12-31-newyear-event',
+    kind: 'update',
+    title: { zh: '2027 跨年活动上线：倒计时、烟花与许愿墙', en: '2027 New Year event: countdown, fireworks and a wish wall' },
+    body: {
+      zh: '跨年夜，惊澜上线「2027 跨年活动」：页面包含距离 2027 的实时倒计时、烟花动画和跨年许愿墙。登录后每人可以保存一条新年愿望，并可随时修改；活动持续到 2027-01-10 23:59（北京时间）。活动页还可直达「喜迎2027」主题活动和主题预览。',
+      en: 'The 2027 New Year event is live: a live countdown to 2027, fireworks and a New Year wish wall. After signing in, each account can keep one wish and edit it anytime; the event runs until 2027-01-10 23:59 (Beijing time). The page also links to the Hello 2027 activity and theme preview.',
+    },
+    link: { url: '#/newyear', label: { zh: '进入跨年活动', en: 'Open the New Year event' } },
+    author: 'system',
+    createdAt: '2026-12-31T14:09:00.000Z',
+  },
+  {
     id: 'update-2026-12-27-quick-login',
     kind: 'update',
     title: { zh: '新增快速登录：关闭浏览器后登录态失效', en: 'Quick login added: sign-in ends when the browser closes' },
